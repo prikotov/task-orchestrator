@@ -195,12 +195,14 @@ final class ChainSessionWriter
      * с опциональными полями rounds[i]. Семантика значения — latest-wins
      * (см. logInvocation()).
      *
-     * Нормализация error_message: в rounds[i] отсутствие ключа, пустая строка
-     * и значение не строкового типа эквивалентны «нет сообщения» — при разборе
-     * такой ключ отбрасывается, последующая перезапись session.json его не
-     * восстанавливает. Информация не теряется: поле опционально (форма
-     * error_message?: string), файл артефакта ошибки (rounds[i].error)
-     * сохраняется.
+     * Нормализация строковых полей rounds[i]: для опциональных response/error/
+     * error_message отсутствие ключа, пустая строка и значение не строкового
+     * типа эквивалентны «нет значения» — при разборе такой ключ отбрасывается,
+     * последующая перезапись session.json его не восстанавливает. Информация
+     * не теряется: поля опциональны (формы response?: string, error?: string,
+     * error_message?: string), файлы артефактов в каталоге сессии сохраняются.
+     * Обязательные system/user/role приводятся к объявленной форме string:
+     * не-строка (включая null) эквивалентна отсутствию ключа — fallback ''.
      *
      * @throws RuntimeException если каталог не найден или session.json повреждён
      */
@@ -310,11 +312,14 @@ final class ChainSessionWriter
      *
      * Модельные поля и кэш-токены опциональны: старые сессии (до появления полей)
      * читаются без ошибок — отсутствие данных даёт null/0 и «н/д» в отчёте.
-     * error_message нормализуется к «нет сообщения»: пустая строка ('' ≡
-     * «нет сообщения») и значения не строкового типа (вне контракта формы
-     * error_message?: string) отбрасываются как отсутствие ключа —
-     * последующая перезапись session.json их не восстанавливает
-     * (см. resumeSession()).
+     * Опциональные строковые поля response/error/error_message нормализуются
+     * к «нет значения»: пустая строка ('' ≡ «нет артефакта»/«нет сообщения»)
+     * и значения не строкового типа (вне контракта форм response?: string,
+     * error?: string, error_message?: string) отбрасываются как отсутствие
+     * ключа — последующая перезапись session.json их не восстанавливает
+     * (см. resumeSession()). Обязательные строковые поля system/user/role
+     * приводятся к объявленной форме string: не-строка (включая null)
+     * эквивалентна отсутствию ключа — fallback ''.
      *
      * Форма записи канонизирована в DynamicLoopSessionReaderInterface::getRoundFiles();
      * все копии формы объявляются байт-в-байт — при изменении формы правятся все объявления.
@@ -328,9 +333,13 @@ final class ChainSessionWriter
         $result = [];
         foreach ($roundsData as $rd) {
             $step = (int) ($rd['step'] ?? 0);
+            $systemPromptFile = $rd['system_prompt_file'] ?? null;
+            $userPromptFile = $rd['user_prompt_file'] ?? null;
+            $role = $rd['role'] ?? null;
             $roundFile = [
-                'system' => $rd['system_prompt_file'] ?? '', 'user' => $rd['user_prompt_file'] ?? '',
-                'role' => $rd['role'] ?? '',
+                'system' => is_string($systemPromptFile) ? $systemPromptFile : '',
+                'user' => is_string($userPromptFile) ? $userPromptFile : '',
+                'role' => is_string($role) ? $role : '',
                 'is_facilitator' => $rd['is_facilitator'] ?? false, 'round' => (int) ($rd['round'] ?? 0),
                 'duration' => (float) ($rd['duration'] ?? 0), 'input_tokens' => (int) ($rd['input_tokens'] ?? 0),
                 'output_tokens' => (int) ($rd['output_tokens'] ?? 0), 'cost' => (float) ($rd['cost'] ?? 0),
@@ -340,10 +349,10 @@ final class ChainSessionWriter
                 'cache_read_tokens' => (int) ($rd['cache_read_tokens'] ?? 0),
                 'cache_write_tokens' => (int) ($rd['cache_write_tokens'] ?? 0),
             ];
-            if (($rd['response_file'] ?? '') !== '') {
+            if (isset($rd['response_file']) && is_string($rd['response_file']) && $rd['response_file'] !== '') {
                 $roundFile['response'] = $rd['response_file'];
             }
-            if (($rd['error_file'] ?? '') !== '') {
+            if (isset($rd['error_file']) && is_string($rd['error_file']) && $rd['error_file'] !== '') {
                 $roundFile['error'] = $rd['error_file'];
             }
             if (isset($rd['error_message']) && is_string($rd['error_message']) && $rd['error_message'] !== '') {
