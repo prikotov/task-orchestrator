@@ -24,6 +24,10 @@ use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Service\ChainSessi
  *   эквивалентна отсутствию ключа ('' ≡ «нет сообщения»); перезапись
  *   session.json ключ не возвращает — поведение задокументировано док-гардом
  *   в resumeSession() и закреплено тестом emptyErrorMessageOnResumeIsEquivalentToMissingKey().
+ * - OBS-1 (Пуаро, верификационное ревью PR #530): значение error_message
+ *   не строкового типа при разборе отбрасывается как отсутствие ключа
+ *   (is_string-гейт, симметрично соседним опциональным полям model/provider/
+ *   thinking/invocation); закреплено тестом nonStringErrorMessageOnResumeBehavesAsMissingKey().
  */
 #[CoversClass(ChainSessionWriter::class)]
 #[CoversClass(ChainSessionLogger::class)]
@@ -148,6 +152,58 @@ final class ChainSessionWriterStateResetTest extends TestCase
         self::assertSame('', $written['rounds'][0]['error_message']);
 
         // Act/Assert: resume нормализует '' к отсутствию ключа;
+        // артефакт ошибки при этом сохраняется.
+        $this->logger->resumeSession($sessionDir);
+        $roundFiles = $this->logger->getRoundFiles();
+        self::assertCount(1, $roundFiles);
+        self::assertArrayHasKey('error', $roundFiles[0]);
+        self::assertArrayNotHasKey('error_message', $roundFiles[0]);
+
+        // Идемпотентность: перезапись session.json ключ не возвращает.
+        $this->logger->updateSessionState(1);
+        $rewritten = $this->decodeSessionJson($sessionDir);
+        self::assertArrayHasKey('error_file', $rewritten['rounds'][0]);
+        self::assertArrayNotHasKey('error_message', $rewritten['rounds'][0]);
+    }
+
+    #[Test]
+    public function nonStringErrorMessageOnResumeBehavesAsMissingKey(): void
+    {
+        // Arrange: error-раунд с сообщением; в session.json вручную подменяем
+        // error_message на нестроковое значение (повреждённый/сторонний файл).
+        $sessionDir = $this->logger->startSession(
+            chainName: 'brainstorm',
+            topic: 'Non-string error message',
+            facilitator: 'team_lead_alex',
+            participants: ['backend_developer_levsha'],
+            maxRounds: 5,
+            complexity: 3,
+        );
+        $this->logger->logRound(
+            step: 1,
+            round: 1,
+            role: 'backend_developer_levsha',
+            isFacilitator: false,
+            systemPrompt: 'System prompt',
+            userPrompt: 'User prompt',
+            response: 'not used for error rounds',
+            duration: 1.0,
+            inputTokens: 10,
+            outputTokens: 5,
+            cost: 0.001,
+            isError: true,
+            errorMessage: 'original message',
+        );
+        $this->logger->updateSessionState(1);
+
+        $damaged = $this->decodeSessionJson($sessionDir);
+        $damaged['rounds'][0]['error_message'] = 123;
+        file_put_contents(
+            $sessionDir . '/session.json',
+            (string) json_encode($damaged, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
+        );
+
+        // Act/Assert: нестрока отбрасывается как отсутствие ключа;
         // артефакт ошибки при этом сохраняется.
         $this->logger->resumeSession($sessionDir);
         $roundFiles = $this->logger->getRoundFiles();

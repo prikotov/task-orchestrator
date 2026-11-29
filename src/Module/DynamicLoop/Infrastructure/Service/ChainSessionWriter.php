@@ -195,11 +195,12 @@ final class ChainSessionWriter
      * с опциональными полями rounds[i]. Семантика значения — latest-wins
      * (см. logInvocation()).
      *
-     * Нормализация пустого error_message: в rounds[i] пустая строка и
-     * отсутствие ключа эквивалентны «нет сообщения» — при разборе ключ с
-     * пустым значением отбрасывается, последующая перезапись session.json
-     * его не восстанавливает. Информация не теряется: поле опционально,
-     * файл артефакта ошибки (rounds[i].error) сохраняется.
+     * Нормализация error_message: в rounds[i] отсутствие ключа, пустая строка
+     * и значение не строкового типа эквивалентны «нет сообщения» — при разборе
+     * такой ключ отбрасывается, последующая перезапись session.json его не
+     * восстанавливает. Информация не теряется: поле опционально (форма
+     * error_message?: string), файл артефакта ошибки (rounds[i].error)
+     * сохраняется.
      *
      * @throws RuntimeException если каталог не найден или session.json повреждён
      */
@@ -309,8 +310,11 @@ final class ChainSessionWriter
      *
      * Модельные поля и кэш-токены опциональны: старые сессии (до появления полей)
      * читаются без ошибок — отсутствие данных даёт null/0 и «н/д» в отчёте.
-     * Пустая строка error_message нормализуется к отсутствию ключа
-     * ('' ≡ «нет сообщения», см. resumeSession()).
+     * error_message нормализуется к «нет сообщения»: пустая строка ('' ≡
+     * «нет сообщения») и значения не строкового типа (вне контракта формы
+     * error_message?: string) отбрасываются как отсутствие ключа —
+     * последующая перезапись session.json их не восстанавливает
+     * (см. resumeSession()).
      *
      * Форма записи канонизирована в DynamicLoopSessionReaderInterface::getRoundFiles();
      * все копии формы объявляются байт-в-байт — при изменении формы правятся все объявления.
@@ -342,7 +346,7 @@ final class ChainSessionWriter
             if (($rd['error_file'] ?? '') !== '') {
                 $roundFile['error'] = $rd['error_file'];
             }
-            if (($rd['error_message'] ?? '') !== '') {
+            if (isset($rd['error_message']) && is_string($rd['error_message']) && $rd['error_message'] !== '') {
                 $roundFile['error_message'] = $rd['error_message'];
             }
             if (isset($rd['invocation']) && is_string($rd['invocation'])) {
