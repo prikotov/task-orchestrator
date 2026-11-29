@@ -3,7 +3,7 @@
 **Роль:** Ревьювер бэка Пуаро
 **Дата:** 2026-11-29
 **Объект:** ветка `task/round-file-fields-string-gate`, HEAD `848becdc` (`docs(todo): start TASK-techdebt-round-file-fields-string-gate`) + незакоммиченный рабочий диф; база — `main` `4d0b1e24` (сестринский гейт `error_message`, PR #533), ветка на 1 коммит впереди, расхождения с базой нет (`git rev-list --left-right --count main...HEAD` → `0 1`).
-**Задача:** [`todo/TASK-techdebt-round-file-fields-string-gate.todo.md`](../../../../todo/TASK-techdebt-round-file-fields-string-gate.todo.md) — CR-4 ревью ветки `round-error-message-string-gate` (вариант «б»: отдельная задача техдолга).
+**Задача:** [`todo/TASK-techdebt-round-file-fields-string-gate.todo.md`](../../../../todo/done/TASK-techdebt-round-file-fields-string-gate.todo.md) — CR-4 ревью ветки `round-error-message-string-gate` (вариант «б»: отдельная задача техдолга).
 
 | Файл | Тип | Содержание |
 | :--- | :--- | :--- |
@@ -175,7 +175,7 @@
 
 ### 🟡 CR-2. Файл задачи не актуализирован результатами (процедурный, до PR)
 
-**Файл/строки:** [`todo/TASK-techdebt-round-file-fields-string-gate.todo.md:69-71`](../../../../todo/TASK-techdebt-round-file-fields-string-gate.todo.md) (MoSCoW), `:82-85` (DoD), `:90-94` (§6 — «фактический: не прогонялось (Правило A)»), `:110+` (История изменений).
+**Файл/строки:** [`todo/TASK-techdebt-round-file-fields-string-gate.todo.md:69-71`](../../../../todo/done/TASK-techdebt-round-file-fields-string-gate.todo.md) (MoSCoW), `:82-85` (DoD), `:90-94` (§6 — «фактический: не прогонялось (Правило A)»), `:110+` (История изменений).
 
 **Суть:** §6 содержит маркер «не прогонялось (Правило A)», относящийся к моменту публикации постановки, а не к реализации; отметок `[x]` в §3/§5 и записи о реализации в Истории изменений нет. Тот же дефект ловился ревью PR #526 и ретро PR #530 («запись причин по памяти»).
 
@@ -277,7 +277,7 @@
 
 Замечаний к доработке по CR-1 и QA-1 нет — **оба устранены**. Вне scope верификации остаются процедурные пункты к финализации:
 
-* **CR-2** — файл задачи [§6](../../../../todo/TASK-techdebt-round-file-fields-string-gate.todo.md) по-прежнему «фактический: не прогонялось (Правило A)», `status: in_progress`; факты для актуализации — §3 полного ревью + §В-4 этого раздела.
+* **CR-2** — файл задачи [§6](../../../../todo/done/TASK-techdebt-round-file-fields-string-gate.todo.md) по-прежнему «фактический: не прогонялось (Правило A)», `status: in_progress`; факты для актуализации — §3 полного ревью + §В-4 этого раздела.
 * **CR-3** — порядок: кодовый коммит → `make check` → маркер `.make-check.json` последним коммитом кодовой части.
 
 Наблюдения §11 (OBS-1…OBS-8) и §8 QA-отчёта остаются в силе как необязательные; блокирующими не были и не стали.

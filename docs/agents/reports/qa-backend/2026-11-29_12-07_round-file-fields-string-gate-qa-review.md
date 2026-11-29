@@ -3,7 +3,7 @@
 **Роль:** Тестировщик бэка Хаус
 **Дата:** 2026-11-29
 **Объект:** ветка `task/round-file-fields-string-gate`, HEAD `848becdc` (`docs(todo): start TASK-techdebt-round-file-fields-string-gate`) + незакоммиченный рабочий диф; база — `main` `4d0b1e24` (сестринский гейт `error_message`, PR #533).
-**Задача:** [`todo/TASK-techdebt-round-file-fields-string-gate.todo.md`](../../../../todo/TASK-techdebt-round-file-fields-string-gate.todo.md)
+**Задача:** [`todo/TASK-techdebt-round-file-fields-string-gate.todo.md`](../../../../todo/done/TASK-techdebt-round-file-fields-string-gate.todo.md)
 **Контекст:** [полное ревью Пуаро от 2026-11-29 11:55](../code-reviewer-backend/2026-11-29_11-55_round-file-fields-string-gate-review.md) — CR-1 (тест не чувствителен к гейту `role`), CR-2/CR-3 (процедурные, к финализации), OBS-1–OBS-8.
 
 | Файл | Тип | Содержание |
@@ -167,4 +167,4 @@
 * **Мутационный стенд:** Python-скрипт во `/tmp` (7 мутаций Q-M1–Q-M8, Q-M5), резервная копия Writer в `/tmp`, замена с контролем `count(old) == 1`, прогон `Chain/` на каждую мутацию, restore с контролем `sha256` после каждой. Скрипт и копия удалены; `/tmp/chain_session_string_gate_test_*` остатков нет (`ls | grep -c` → 0).
 * **Целостность объекта ревью:** до стенда и после — `sha256 ChainSessionWriter.php` = `3f9b9941…08d3a2`; `git diff | sha256sum` = `e9f309e4…7858c`; оба совпали с отчётом Пуаро → оба ревью выполнены на байт-идентичном диффе. `git status --porcelain -uall`: `M` Writer, `??` тест, `??` отчёт Пуаро (+ данный отчёт).
 * **Прогоны:** `Chain/` — `OK (170 tests, 640 assertions)` (трижды: до стенда, после стенда, финально); полный `vendor/bin/phpunit` — `Tests: 1800, Assertions: 5511, Skipped: 2` (пропуска — `PharSmokeScriptTest`, предсуществующие, проверены `--display-skipped` отдельно).
-* **Ссылки на правила:** [конвенции тестирования](../../../conventions/testing/index.md), [отчёт Пуаро](../code-reviewer-backend/2026-11-29_11-55_round-file-fields-string-gate-review.md), [постановка задачи](../../../../todo/TASK-techdebt-round-file-fields-string-gate.todo.md).
+* **Ссылки на правила:** [конвенции тестирования](../../../conventions/testing/index.md), [отчёт Пуаро](../code-reviewer-backend/2026-11-29_11-55_round-file-fields-string-gate-review.md), [постановка задачи](../../../../todo/done/TASK-techdebt-round-file-fields-string-gate.todo.md).
