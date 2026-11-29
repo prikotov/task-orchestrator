@@ -2,7 +2,7 @@
 type: fix
 created: 2026-11-29 04:13:58 (1795925638)
 due: 
-started: 
+started: 2026-11-29 04:35:22 (1795926922)
 completed: 
 cancelled: 
 value: V1
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: 
 author: Тимлид Алекс (pi)
-assignee: 
+assignee: Бэкендер Левша (pi)
 consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
+branch: task/round-file-fields-string-gate
 pr: 
-status: todo
+status: in_progress
 ---
 
 # TASK-techdebt-round-file-fields-string-gate: is_string-гейты для response_file/error_file и типизация system/user/role в parseRoundFiles()
