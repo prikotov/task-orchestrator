@@ -3,7 +3,7 @@ type: fix
 created: 2026-11-29 02:13:49 (1795918429)
 due: 
 started: 2026-11-29 03:42:54 (1795923774)
-completed: 
+completed: 2026-11-29 04:19:24 (1795925964)
 cancelled: 
 value: V1
 complexity: C1
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/round-error-message-string-gate
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/533
+status: done
 ---
 
 # TASK-techdebt-round-error-message-string-gate: is_string-гейт для опционального error_message в parseRoundFiles()
@@ -59,7 +59,7 @@ status: in_progress
 *   **Где делаем:** `src/Module/DynamicLoop/Infrastructure/Service/ChainSessionWriter.php` (`parseRoundFiles()` — условие попадания `error_message` в форму; док-гарды в `parseRoundFiles()` и `resumeSession()` — только текст); тест — `tests/Unit/Infrastructure/Service/Chain/`.
 *   **Текущее поведение:** `error_message` попадает в форму при любом не-пустом значении независимо от типа; не-строка проходит в `error_message?: string` и перезаписывается в файл как есть.
 *   **Прецеденты для гейтов:** соседние поля `model`/`provider`/`thinking` (`:331-333`), `invocation` (`:346`) — `isset() && is_string()`.
-*   **Критичные конвенции:** [Infrastructure](../docs/conventions/layers/infrastructure.md); [Тестирование](../docs/conventions/testing/index.md).
+*   **Критичные конвенции:** [Infrastructure](../../docs/conventions/layers/infrastructure.md); [Тестирование](../../docs/conventions/testing/index.md).
 *   **Границы (Out of Scope):** не менять формат `session.json` и публичные контракты (`getRoundFiles()`, `resumeSession()`); не менять нормализацию пустой строки `''` (закреплена PR #530, тест `ChainSessionWriterTest`/`ChainSessionWriterStateResetTest`); не трогать сторож- и roundtrip-тесты PR #527/#530; не вводить подавления Psalm/PHPStan; не расширять гейты на неопциональные поля (они приводятся кастом приведением по конвенции формы).
 
 ## 3. Требования, MoSCoW (Requirements)
@@ -88,7 +88,7 @@ status: in_progress
 ## 5. Критерии приёмки (Definition of Done)
 - [x] Тест добавлен и подтверждён мутационной проверкой. — исполнителем и независимо ревью (отчёт §3, включая обратную мутацию M2).
 - [x] Диф ограничен `ChainSessionWriter.php` + тесты + задача. — 3 файла кода/тестов/маркера + todo-файл + отчёт ревью (границы проверены ревью, отчёт §7).
-- [ ] Статический анализ и полный PHPUnit зелёные; отдельный PR от актуального `main`; задача переведена в `done` по регламенту. — статанализ и PHPUnit зелёные (§6); PR и перевод в `done` — до запроса апрува, по регламенту.
+- [x] Статический анализ и полный PHPUnit зелёные; отдельный PR от актуального `main`; задача переведена в `done` по регламенту. — PR #533 от актуального `main` (коммиты код → доки → `make check` → маркер); задача переведена в `done`, файл в `todo/done/`.
 
 ## 6. Самопроверка (Verification)
 
@@ -110,8 +110,8 @@ php vendor/bin/todo-md validate TASK-techdebt-round-error-message-string-gate # 
 - Зависимости: нет внешних; результат строится поверх состояния `main` после PR #530.
 
 ## 8. Источники (Sources)
-- [Полное + верификационное ревью PR #530 (OBS-1)](../docs/agents/reports/code-reviewer-backend/2026-11-28_21-15_writer-session-reset-review.md)
-- [Задача TASK-techdebt-writer-session-reset](done/TASK-techdebt-writer-session-reset.todo.md) — предшествующая задача, в ревью которой найдено наблюдение
+- [Полное + верификационное ревью PR #530 (OBS-1)](../../docs/agents/reports/code-reviewer-backend/2026-11-28_21-15_writer-session-reset-review.md)
+- [Задача TASK-techdebt-writer-session-reset](TASK-techdebt-writer-session-reset.todo.md) — предшествующая задача, в ревью которой найдено наблюдение
 
 ## 9. Комментарии (Comments)
 - Задача создана Тимлидом по наблюдению OBS-1 ревью Пуаро PR #530; согласована с пользователем при финализации PR #530.
@@ -123,4 +123,5 @@ php vendor/bin/todo-md validate TASK-techdebt-round-error-message-string-gate # 
 | :--- | :--- | :--- |
 | 2026-11-29 02:13:49 (1795918429) | Тимлид Алекс (pi) | Создание задачи |
 | 2026-11-29 | Бэкендер Левша (pi) | Реализация в ветке `task/round-error-message-string-gate`: `is_string`-гейт `error_message` в `parseRoundFiles()` (с сохранением контракта `'' ≡ «нет сообщения»`), док-гарды `resumeSession()`/`parseRoundFiles()`, тест `nonStringErrorMessageOnResumeBehavesAsMissingKey()` с мутационной проверкой; psalm/phpstan/phpunit зелёные, `make check` зелёный. Коммит — за тимлидом. |
-| 2026-11-29 | Тимлид Алекс (pi) | Самопроверка исполнителя — подтверждение без замечаний; полное ревью Пуаро — approve-with-notes (отчёт `docs/agents/reports/code-reviewer-backend/2026-11-29_11-06_round-error-message-string-gate-review.md`). Доработка: CR-2 — актуализация §3/§4/§5/§6 и Истории изменений; CR-3 — формат `assignee`; CR-4 — расхождение оформлено вариантом «б» (создана `TASK-techdebt-round-file-fields-string-gate`); CR-1 — порядок коммитов: код → отчёт/задачи → `make check` → маркер последним. |
+| 2026-11-29 | Тимлид Алекс (pi) | Доработка по ревью: CR-2 — актуализация §3/§4/§5/§6 и Истории изменений; CR-3 — формат `assignee`; CR-4 — расхождение оформлено вариантом «б» (создана `TASK-techdebt-round-file-fields-string-gate`); CR-1 — порядок коммитов: код → отчёт/задачи → `make check` → маркер последним. |
+| 2026-11-29 | Тимлид Алекс (pi) | Перевод в `done`: PR [#533](https://github.com/prikotov/task-orchestrator/pull/533), файл перенесён в `todo/done/`; merge — после явного подтверждения владельца. |
