@@ -13,7 +13,7 @@ cost_fact:
 depends_on: 
 epic: 
 author: Тимлид Алекс (pi)
-assignee: Бэкендер Левша
+assignee: Бэкендер Левша (pi)
 consultants: []
 reviewer: 
 approver: 
@@ -64,9 +64,9 @@ status: in_progress
 
 ## 3. Требования, MoSCoW (Requirements)
 ### 🔴 Обязательно (Must Have)
-- [ ] `parseRoundFiles()`: значения `error_message` не строкового типа не попадают в форму `getRoundFiles()` (семантика «нет сообщения», симметрично соседним опциональным полям); unit-тест «нестроковое значение = отсутствие ключа после resume и после перезаписи» с мутационной проверкой (удаление гейта роняет тест).
-- [ ] Док-гарды в `parseRoundFiles()` и `resumeSession()` дополнены описанием гейта (только текст).
-- [ ] `vendor/bin/psalm --no-progress`, `vendor/bin/phpstan analyse --no-progress`, полный `vendor/bin/phpunit` — зелёные без новых подавлений.
+- [x] `parseRoundFiles()`: значения `error_message` не строкового типа не попадают в форму `getRoundFiles()` (семантика «нет сообщения», симметрично соседним опциональным полям); unit-тест «нестроковое значение = отсутствие ключа после resume и после перезаписи» с мутационной проверкой (удаление гейта роняет тест). — гейт `isset() && is_string() && !== ''` (`ChainSessionWriter.php:349`, с сохранением контракта `'' ≡ «нет сообщения»`); тест `nonStringErrorMessageOnResumeBehavesAsMissingKey()` (`ChainSessionWriterStateResetTest.php:169-219`); мутация M1 (возврат старого условия) роняет тест — воспроизведена исполнителем и независимо ревью (отчёт §3).
+- [x] Док-гарды в `parseRoundFiles()` и `resumeSession()` дополнены описанием гейта (только текст). — `resumeSession()` (`ChainSessionWriter.php:198-203`) и `parseRoundFiles()` (`:313-317`); соответствие коду сверено ревью probe'ом (отчёт §5).
+- [x] `vendor/bin/psalm --no-progress`, `vendor/bin/phpstan analyse --no-progress`, полный `vendor/bin/phpunit` — зелёные без новых подавлений. — psalm `No errors found!`, phpstan `[OK] No errors`, phpunit 1797 тестов / 5484 утверждений / 2 предсуществующих пропуска (PharSmokeScriptTest); новых подавлений нет, конфиги анализаторов не менялись (отчёт §2).
 
 ### 🟡 Желательно (Should Have)
 - [ ] Нет.
@@ -80,25 +80,29 @@ status: in_progress
 - [ ] Не трогать сторож- и roundtrip-тесты PR #527/#530.
 
 ## 4. План реализации (Implementation Plan)
-1. [ ] Добавить `is_string`-гейт в условие попадания `error_message` в форму. **Проверка:** unit-тест зелёный; мутация «убрать гейт» роняет тест.
-2. [ ] Дополнить док-гарды (текст). **Проверка:** описание соответствует коду.
-3. [ ] Прогнать `vendor/bin/psalm --no-progress`, `vendor/bin/phpstan analyse --no-progress`, `vendor/bin/phpunit`. **Проверка:** зелёные, без новых подавлений.
+1. [x] Добавить `is_string`-гейт в условие попадания `error_message` в форму. **Проверка:** unit-тест зелёный; мутация «убрать гейт» роняет тест. — выполнено; мутационная проверка исполнителя подтверждена независимой мутацией ревью (отчёт §3).
+2. [x] Дополнить док-гарды (текст). **Проверка:** описание соответствует коду. — выполнено; соответствие сверено ревью (отчёт §5).
+3. [x] Прогнать `vendor/bin/psalm --no-progress`, `vendor/bin/phpstan analyse --no-progress`, `vendor/bin/phpunit`. **Проверка:** зелёные, без новых подавлений. — прогоны исполнителя и ревью зелёные (отчёт §2); финальный `make check` — на кодовом коммите перед PR.
 4. [ ] Оформить отдельный PR по Conventional Commits, обновить задачу (История изменений).
 
 ## 5. Критерии приёмки (Definition of Done)
-- [ ] Тест добавлен и подтверждён мутационной проверкой.
-- [ ] Диф ограничен `ChainSessionWriter.php` + тесты + задача.
-- [ ] Статический анализ и полный PHPUnit зелёные; отдельный PR от актуального `main`; задача переведена в `done` по регламенту.
+- [x] Тест добавлен и подтверждён мутационной проверкой. — исполнителем и независимо ревью (отчёт §3, включая обратную мутацию M2).
+- [x] Диф ограничен `ChainSessionWriter.php` + тесты + задача. — 3 файла кода/тестов/маркера + todo-файл + отчёт ревью (границы проверены ревью, отчёт §7).
+- [ ] Статический анализ и полный PHPUnit зелёные; отдельный PR от актуального `main`; задача переведена в `done` по регламенту. — статанализ и PHPUnit зелёные (§6); PR и перевод в `done` — до запроса апрува, по регламенту.
 
 ## 6. Самопроверка (Verification)
 
 ```bash
-vendor/bin/psalm --no-progress                                     # ожидаемый вывод: No errors found!; фактический: не прогонялось (Правило A)
-vendor/bin/phpstan analyse --no-progress                           # ожидаемый вывод: [OK] No errors; фактический: не прогонялось (Правило A)
-vendor/bin/phpunit tests/Unit/Infrastructure/Service/Chain/        # ожидаемый вывод: OK; фактический: не прогонялось (Правило A)
-vendor/bin/phpunit                                                 # ожидаемый вывод: OK, регрессий нет; фактический: не прогонялось (Правило A)
+vendor/bin/psalm --no-progress                                     # ожидаемый вывод: No errors found!; фактический: No errors found! (167 info — как до правки; прогоны исполнителя и ревью)
+vendor/bin/phpstan analyse --no-progress                           # ожидаемый вывод: [OK] No errors; фактический: [OK] No errors (прогоны исполнителя и ревью)
+vendor/bin/phpunit tests/Unit/Infrastructure/Service/Chain/        # ожидаемый вывод: OK; фактический: OK (3 tests, 29 assertions) — ChainSessionWriterStateResetTest
+vendor/bin/phpunit                                                 # ожидаемый вывод: OK, регрессий нет; фактический: OK, but skipped — 1797 тестов / 5484 утверждения / 2 предсуществующих пропуска (PharSmokeScriptTest, env-зависимые)
 php vendor/bin/todo-md validate TASK-techdebt-round-error-message-string-gate # ожидаемый вывод: 0 errors; фактический: 0 errors (прогон при постановке)
 ```
+
+Дополнительно:
+- Мутационная проверка M1 (возврат старого условия `($rd['error_message'] ?? '') !== ''`): тест `nonStringErrorMessageOnResumeBehavesAsMissingKey` падает (`Failed asserting that an array does not have the key 'error_message'`) — воспроизведена исполнителем и независимо ревью; после проверки правка восстановлена (sha256 совпадает).
+- `make check` — полностью зелёный (прогоны исполнителя и самопроверки; финальный прогон — на кодовом коммите перед PR, маркер — последним коммитом).
 
 ## 7. Риски и зависимости (Risks and Dependencies)
 - Риск: сторона, записавшая в `session.json` осмысленную нестроку в `error_message`, перестанет видеть её в форме — принимается: форма декларирует `error_message?: string`, нестрока вне контракта.
@@ -112,8 +116,11 @@ php vendor/bin/todo-md validate TASK-techdebt-round-error-message-string-gate # 
 ## 9. Комментарии (Comments)
 - Задача создана Тимлидом по наблюдению OBS-1 ревью Пуаро PR #530; согласована с пользователем при финализации PR #530.
 - Оценка консервативная: V1/C1/P3 — одна проверка + тест, по образцу оценки парных техдолговых задач (round-shape-guard, writer-session-reset).
+- Решение по CR-4 ревью (расхождение «Ожидаемого результата» с фактическим объёмом: passthrough не-строк сохраняется для `response_file`/`error_file`, а `system`/`user`/`role` строятся без кастов — подтверждено probe ревью): оформлено вариантом «б» — создана follow-up задача `TASK-techdebt-round-file-fields-string-gate` (P3, backlog очереди); формулировки задачи не переписывались, код ветки не менялся (по рекомендации ревью).
 
 ## История изменений (Change History)
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |
 | 2026-11-29 02:13:49 (1795918429) | Тимлид Алекс (pi) | Создание задачи |
+| 2026-11-29 | Бэкендер Левша (pi) | Реализация в ветке `task/round-error-message-string-gate`: `is_string`-гейт `error_message` в `parseRoundFiles()` (с сохранением контракта `'' ≡ «нет сообщения»`), док-гарды `resumeSession()`/`parseRoundFiles()`, тест `nonStringErrorMessageOnResumeBehavesAsMissingKey()` с мутационной проверкой; psalm/phpstan/phpunit зелёные, `make check` зелёный. Коммит — за тимлидом. |
+| 2026-11-29 | Тимлид Алекс (pi) | Самопроверка исполнителя — подтверждение без замечаний; полное ревью Пуаро — approve-with-notes (отчёт `docs/agents/reports/code-reviewer-backend/2026-11-29_11-06_round-error-message-string-gate-review.md`). Доработка: CR-2 — актуализация §3/§4/§5/§6 и Истории изменений; CR-3 — формат `assignee`; CR-4 — расхождение оформлено вариантом «б» (создана `TASK-techdebt-round-file-fields-string-gate`); CR-1 — порядок коммитов: код → отчёт/задачи → `make check` → маркер последним. |
