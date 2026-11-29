@@ -2,7 +2,7 @@
 type: fix
 created: 2026-11-29 02:13:49 (1795918429)
 due: 
-started: 
+started: 2026-11-29 03:42:54 (1795923774)
 completed: 
 cancelled: 
 value: V1
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: 
 author: Тимлид Алекс (pi)
-assignee: 
+assignee: Бэкендер Левша
 consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
+branch: task/round-error-message-string-gate
 pr: 
-status: todo
+status: in_progress
 ---
 
 # TASK-techdebt-round-error-message-string-gate: is_string-гейт для опционального error_message в parseRoundFiles()
