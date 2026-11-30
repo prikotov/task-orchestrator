@@ -72,14 +72,10 @@ md-links: ## Валидация внутренних ссылок в Markdown
 validate-todo: ## Валидация задач todo-md (только активные)
 	@echo
 	@echo "Validate-Todo:"
-	@files=$$(find todo/ -maxdepth 1 -name '*.todo.md' 2>/dev/null); \
-	if [ -z "$$files" ]; then \
-		echo "  No active task files found in todo/. Skipping."; \
-	else \
-		for f in $$files; do \
-			vendor/bin/todo-md validate "$$f"; \
-		done; \
-	fi
+	@# Рекурсивная выборка из todo/: активные задачи и эпики; архивные каталоги (backlog/cancelled/done) исключены;
+	@# агрегированный код возврата: любые ошибки в выборке дают exit ≠ 0.
+	@# Каноническое место политики исключений — .todo-md.php (exclude done/cancelled); флаг --exclude добавляет backlog; слияние идемпотентно.
+	@php vendor/bin/todo-md validate todo --exclude=backlog,cancelled,done
 
 .PHONY: validate-roles
 validate-roles: ## Валидация файлов ролей AI-агентов
