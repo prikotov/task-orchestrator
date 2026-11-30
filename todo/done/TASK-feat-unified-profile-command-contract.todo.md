@@ -3,7 +3,7 @@ type: feat
 created: 2026-11-22 13:40:00 (1795326000)
 due:
 started: 2026-11-30 16:21:42 (1796055702)
-completed:
+completed: 2026-11-30 18:59:15 (1796065155)
 cancelled:
 value: V3
 complexity: C3
@@ -19,8 +19,8 @@ reviewer:
 approver:
 informed: []
 branch: task/unified-profile-command-contract
-pr:
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/544
+status: done
 ---
 
 # TASK-feat-unified-profile-command-contract: Единый контракт consumption command_profiles (профиль = команда с плейсхолдерами, без per-runner шаблонов)
