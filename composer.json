@@ -29,7 +29,7 @@
         "psr/clock": "^1.0"
     },
     "require-dev": {
-        "prikotov/coding-standard": "^0.35.0",
+        "prikotov/coding-standard": "^0.36",
         "phpunit/phpunit": "^13.3",
         "prikotov/todo-md": "^0.7.0",
         "prikotov/git-workflow": "^0.4.3",
