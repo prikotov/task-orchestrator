@@ -3,7 +3,7 @@ type: chore
 created: 2026-11-30 04:51:39 (1796014299)
 due: 
 started: 2026-11-30 04:52:26 (1796014346)
-completed: 
+completed: 2026-11-30 06:29:34 (1796020174)
 cancelled: 
 value: V2
 complexity: C1
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/validate-todo-single-call
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/539
+status: done
 ---
 
 # TASK-chore-validate-todo-single-call: Цель validate-todo: один вызов todo-md validate с агрегированным кодом возврата
@@ -115,6 +115,7 @@ php vendor/bin/todo-md validate TASK-chore-validate-todo-single-call  # ожид
 ## История изменений (Change History)
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |
+| 2026-11-30 13:29:34 (1796020174) | Тимлид Алекс (pi) | Финализация: PR #539, CI зелёный, задача в done |
 | 2026-11-30 04:51:39 (1796014299) | Тимлид Алекс (pi) | Создание задачи |
 | 2026-11-30 04:52:26 (1796014346) | Тимлид Алекс (pi) | Старт: назначен исполнитель Бэкендер Тони (pi), ветка `task/validate-todo-single-call`, статус `in_progress` (коммит `1e476b5e`) |
 | 2026-11-30 12:17:45 (1796015865) | Бэкендер Тони (pi) | Реализация: `Makefile` — цель `validate-todo` переписана на один вызов `todo-md validate todo --exclude=backlog,cancelled,done`; негативный A/B-тест — старая цель exit 0 при битом файле в середине выборки (дефект воспроизведён), новая exit 2, после удаления пробы зелёный; `make validate-todo` — 13 файлов, 0 ошибок |
