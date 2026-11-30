@@ -102,6 +102,7 @@ flowchart LR
 
 - [x] [TASK-research-why-software-factories-fail](done/TASK-research-why-software-factories-fail.todo.md) — Dex Horthy «Why Software Factories Fail» (Harness Engineering is not Enough), AI Engineer World's Fair. Подход: front-loaded alignment (4 шага), dark vs lit factory, провал maintainability-награды.
 - [x] [TASK-research-agents-crew](done/TASK-research-agents-crew.todo.md) — Rai220/agents_crew: «сотрудник — это каталог, а не промпт». Подход: роль-каталог с регламентом, память по специальности (`lessons.md`, `projects/`), мета-харнес, консультации соседей. Проверка гипотезы про отсутствие персистентной памяти у наших ролей.
+- [ ] [TASK-research-majento-dark-factory](TASK-research-majento-dark-factory.todo.md) — Majento «Dark Factory»: работающая автономная фабрика (управление из Telegram, AGENTS.md как индекс, TLA+ в DoD, 5 схем общения агентов, доказательная приёмка, самопересборка). Контрастная пара к Horthy: при каких условиях dark factory жизнеспособна.
 
 ### Этап 2: Сводный анализ (после завершения серии исследований)
 
@@ -139,5 +140,6 @@ flowchart LR
 | 2026-07-27 | Тимлид (Алекс) | Stage 1: TASK-research-why-software-factories-fail выполнена — вердикт **adapt** (23/24). Гипотеза про `program design` подтверждена: шаг не формализован в шаблоне `task.md`. Файл задачи перенесён в `todo/done/`. Эпик остаётся в работе (Этап 2 — сводный анализ — после накопления подходов). |
 | 2026-08-16 | Тимлид (Алекс) | Добавлена задача TASK-research-agents-crew (Rai220/agents_crew, предложен пользователем): роль-каталог + память по специальности + мета-харнес. |
 | 2026-08-16 | Тимлид (Алекс) | Stage 1: TASK-research-agents-crew выполнена (PR #350) — вердикт **adapt** (22/24). Гипотеза про персистентную память ролей подтверждена. Файл задачи перенесён в `todo/done/`. Эпик остаётся в работе (Этап 2 — сводный анализ — после накопления подходов). |
+| 2026-11-30 | Тимлид Алекс (pi) | Добавлена задача TASK-research-majento-dark-factory (Majento «Dark Factory», предложено владельцем): автономная фабрика разработки end-to-end — контрастная пара к тезису Horthy о провале dark factory. Гипотеза: расхождение объясняется механизмом приёмки (доказательные артефакты + TLA+ в DoD + проверка другим семейством моделей), а не уровнем автономии. |
 | 2026-08-16 | Бэкендер Левша (pi) | Миграция на формат todo-md 0.0.10: файл переименован в `EPIC-*.todo.md`, добавлены разделы Human Brief и поле `pr`, формат author/assignee приведён к виду «Роль (агент)». |
 | 2026-09-13 | Тимлид Алекс (pi) | По решению владельца за эпиком закреплён evergreen-режим: новые подходы/процессы оркестрации пополняют трек задачами Этапа 1; закрытие — только явным решением владельца, а не автоматически по исчерпанию задач. |
