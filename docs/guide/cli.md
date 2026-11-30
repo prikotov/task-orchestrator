@@ -90,7 +90,7 @@ php vendor/bin/task-orchestrator agent:orchestrate "Implement feature" --complex
 ### Проверка запуска ролей из chains.yaml (`validate:connectivity`)
 
 Проверяет, что top-level `roles` из `chains.yaml` запускаются и возвращают непустой stdout.
-Команда читает только секцию `roles`, резолвит `@system-prompt`/`@append-system-prompt`, запускает каждую `command` как argv array (без shell-строки) и добавляет user prompt последним argv-аргументом: `Ответь ровно ok без Markdown.`
+Команда читает только секцию `roles`, резолвит слоты `@system-prompt`/`@append-system-prompt`, запускает каждую `command` как argv array (без shell-строки) и добавляет user prompt последним argv-аргументом: `Ответь ровно ok без Markdown.` Если команда содержит слот `@user-prompt`, промпт подставляется на его позиции вместо добавления в конец; повтор слота `@user-prompt` — ошибка валидации (реальные потребители отклоняют дубль до запуска; слот-контракт — `docs/guide/roles.md`).
 
 ```bash
 php vendor/bin/task-orchestrator validate:connectivity [options]

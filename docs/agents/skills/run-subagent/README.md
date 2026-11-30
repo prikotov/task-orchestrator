@@ -32,10 +32,10 @@ docs/agents/skills/run-subagent/
 | `--stall-timeout` | Нет событий N секунд → агент завис → завершить принудительно | 360 для всех раннеров |
 | `--output`        | Формат вывода через запятую: `raw`, `text`, `tools`, `files`                   | `raw`        |
 | `--role-file`     | Путь к файлу описания роли (обязателен)                                        | —            |
-| `--runner`        | Раннер: `pi` или `codex` (приоритеты резолва см. ниже)                         | профиль роли, иначе `pi` |
-| `--provider`      | Провайдер для `pi` (только для pi)                                             | профиль роли |
-| `--model`         | Модель                                                                          | профиль роли |
-| `--reasoning`     | Усилие рассуждения/обдумывания (pi: `--thinking`, codex: `model_reasoning_effort=…`) | профиль роли |
+| `--runner`        | Раннер fallback-шаблона: `pi` или `codex` (приоритеты резолва см. ниже)        | профиль роли, иначе `pi` |
+| `--provider`      | Провайдер для `pi`; только fallback-режим (для раннеров кроме `pi` — ошибка запуска); в дословном режиме игнорируется с предупреждением | профиль роли |
+| `--model`         | Модель; только fallback-режим (в дословном режиме игнорируется с предупреждением) | профиль роли |
+| `--reasoning`     | Усилие рассуждения/обдумывания; только fallback-режим (pi: `--thinking`, codex: `model_reasoning_effort=…`; в дословном режиме игнорируется с предупреждением) | профиль роли |
 | `--task-id`       | `TASK-*`; сложность читается из файла задачи | — |
 | `--complexity`    | Явная сложность `C0–C5`; приоритет над `--task-id` | — |
 | `[prompt text]`   | Промпт. Если не указан — читается из стандартного ввода                                     | —            |
@@ -48,12 +48,11 @@ docs/agents/skills/run-subagent/
 
 Профиль роли выбирается из `config/chains.yaml` по сложности: базовый `roles.<role>.command_profile` или `command` соответствует `C3`, а `commands_by_complexity` задаёт отклонения. Если точного уровня нет, выбирается ближайший выше, затем ближайший ниже. Имя роли вычисляется по `--role-file`, например `docs/agents/roles/team/backend_developer_levsha.ru.md` → `backend_developer_levsha`.
 
-Из выбранной команды извлекаются runner (первый элемент), provider (`--provider`), model (`--model`), reasoning (`--thinking`/`--reasoning` или `model_reasoning_effort=…`).
+Из выбранной команды извлекаются runner (первый элемент), provider (`--provider`), model (`--model`), reasoning (`--thinking`/`--reasoning` или `model_reasoning_effort=…`) — метаданные для приоритетов CLI/env и run-лога.
 
-Явные значения не затираются профилем роли. `provider`/`model`/`reasoning` из
-профиля применяются как связанная группа с profile-runner: если раннер задан
-явно и **отличается** от profile-runner — профильные provider/model/reasoning не
-применяются.
+**Исполнение профиля (contract v2):** если раннер не задан явно или совпал с исполняемым профиля — команда профиля исполняется **дословно**, подставляются только слоты `@system-prompt`/`@append-system-prompt`/`@user-prompt` (контракт слотов — `docs/guide/roles.md`). Явные `--model`/`--provider`/`--reasoning` в этом режиме игнорируются с предупреждением: профиль — единственный источник истины.
+
+**Fallback-режим (deprecated):** раннер задан явно и отличается от profile-runner, либо у роли пустой профиль — используется hard-coded шаблон pi/codex с предупреждением; здесь явные значения применяются. Раннеры, отличные от pi/codex, исполняются дословно с generic-семантикой (успех — по exit-коду процесса, формат вывода только `raw`).
 
 ## Переменные окружения
 
@@ -61,10 +60,10 @@ docs/agents/skills/run-subagent/
 
 | Переменная  | Назначение |
 |-------------|------------|
-| `RUNNER`    | Раннер по умолчанию (`pi`/`codex`) |
-| `PROVIDER`  | Провайдер pi по умолчанию |
-| `MODEL`     | Модель по умолчанию |
-| `REASONING` | Усилие рассуждения/обдумывания по умолчанию |
+| `RUNNER`    | Раннер fallback-шаблона по умолчанию (`pi`/`codex`) |
+| `PROVIDER`  | Провайдер pi по умолчанию (только fallback-режим) |
+| `MODEL`     | Модель по умолчанию (только fallback-режим) |
+| `REASONING` | Усилие рассуждения/обдумывания по умолчанию (только fallback-режим) |
 
 ### Наблюдаемость
 
@@ -76,7 +75,7 @@ docs/agents/skills/run-subagent/
 | `WATCH_SOFT_WARN_ONLY=1`| мягкий лимит времени только предупреждать, НЕ убивать (только для экспериментов) |
 | `WATCH_WATCHER_INTERVAL`| Интервал опроса фонового наблюдателя в секундах (default: 5) |
 | `WATCH_STALL_RESPECT_LIVENESS=0` | Отключить liveness-проверку stall-порога |
-| `WATCH_CODEX_EPHEMERAL=1` | Добавить `--ephemeral`; по умолчанию codex сохраняет rollout-журналы |
+| `WATCH_CODEX_EPHEMERAL=1` | Добавить `--ephemeral` в fallback codex-шаблон; по умолчанию codex сохраняет rollout-журналы (в дословном режиме не действует) |
 
 ## Контроль таймаутов
 
@@ -135,6 +134,11 @@ Stall-порог по умолчанию — 360 секунд для всех р
 `watcher_heartbeat elapsed=… stall_gap=… agent_alive=…` (каждые N сек),
 при срабатывании — `watcher_fired reason=…`,
 и финальный `=== RUN SUMMARY === … === END SUMMARY ===`.
+
+Полный текст промпта в `run.log` не пишется (секреты/объём): в дословном режиме
+элемент argv со слотом `@user-prompt` маскируется (`runner_cmd_redacted:`), вместо
+значения — `prompt_fingerprint:` (длина + SHA-256). В fallback-режиме промпт идёт
+через stdin и в argv/лог не попадает.
 
 **`watcher_heartbeat` — главная улика зависания:** растущий `stall_gap` при
 `agent_alive=yes` означает «основной цикл завис, агент жив».

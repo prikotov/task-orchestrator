@@ -1,7 +1,27 @@
 #!/usr/bin/env bash
-# CONTRACT: v1
+# CONTRACT: v2
 #
-# watch-subagent.sh — запуск AI-агента (pi/codex) с контролем таймаутов по потоку событий.
+# watch-subagent.sh — запуск AI-агента по командному профилю роли с контролем таймаутов по потоку событий.
+#
+# ЕДИНЫЙ КОНТРАКТ КОМАНДНЫХ ПРОФИЛЕЙ (v2, docs/guide/roles.md):
+#   Профиль = ПОЛНАЯ команда (argv-массив в config/chains.yaml) с именованными слотами.
+#   Скрипт исполняет команду профиля ДОСЛОВНО, подставляя значения слотов:
+#     @system-prompt         — путь к файлу базового системного промпта
+#                              (roles.<role>.system_prompt_file или пакетный subagent_system.txt);
+#     @append-system-prompt  — путь к файлу роли (--role-file);
+#     @user-prompt           — финальный промпт задачи (новый, опциональный).
+#   Слот распознаётся в целом элементе argv; допускается подстановка внутри элемента
+#   (встроенные значения — TOML codex). Повтор @user-prompt — fail-fast до запуска.
+#   Без слота @user-prompt промпт передаётся через stdin (обратная совместимость);
+#   со слотом — только в слот (stdin не подаётся).
+#   Профиль с любой консольной командой (не только pi/codex) запускается без правок
+#   скрипта: для раннеров, отличных от pi/codex, событийного контракта нет — успех
+#   определяется по exit-коду процесса после закрытия потока (generic-семантика),
+#   форматы text/tools/files недоступны (только raw).
+#   DEPRECATED FALLBACK: hard-coded шаблоны pi/codex используются ТОЛЬКО если у роли
+#   пустой командный профиль или явный --runner не совпал с исполняемым профиля —
+#   с предупреждением в stderr. Явные --model/--provider/--reasoning действуют только
+#   в fallback-режиме: в дословном режиме профиль — единственный источник истины.
 #
 # Использование:
 #   ./watch-subagent.sh -s <soft-timeout> --runner <pi|codex> [options] <<'PROMPT'
@@ -19,10 +39,12 @@
 #                            (default: 360 для всех раннеров).
 #   -o, --output         — формат вывода через запятую: raw, text, tools, files (default: raw).
 #   -r, --role-file <file> — путь к файлу описания роли (обязателен).
-#   --runner <pi|codex>  — раннер (priority: CLI > env RUNNER > role profile > pi).
-#   --provider <string>  — провайдер pi (priority: CLI > env PROVIDER > role profile).
-#   --model <string>     — модель (priority: CLI > env MODEL > role profile).
-#   --reasoning <string> — reasoning/thinking effort (priority: CLI > env REASONING > role profile).
+#   --runner <pi|codex>  — раннер fallback-шаблона (priority: CLI > env RUNNER > role profile > pi).
+#                          Дословный режим: совпадает с исполняемым профиля — профиль;
+#                          не совпал — команда профиля игнорируется, fallback-шаблон (deprecated).
+#   --provider <string>  — провайдер pi, только fallback-режим (priority: CLI > env PROVIDER > role profile).
+#   --model <string>     — модель, только fallback-режим (priority: CLI > env MODEL > role profile).
+#   --reasoning <string> — reasoning/thinking effort, только fallback-режим (priority: CLI > env REASONING > role profile).
 #   --task-id <TASK-*>   — прочитать complexity из файла задачи.
 #   --complexity <C0-C5> — явно задать сложность (приоритет над --task-id).
 #   Обязателен хотя бы один источник уровня: --task-id или --complexity
@@ -71,8 +93,11 @@
 #
 # Наблюдаемость: каждый запуск пишет run-log в WATCH_LOG_DIR/<ts>-<runner>-<role>.log
 # (RUN START с runner-cmd/timeouts, RUN SUMMARY с reason/duration/event-counts/
-# max-gap). При ненормальном завершении (timeout/stall/missing_agent_end/внешний
-# сигнал) TMPDIR архивируется в WATCH_LOG_DIR/<run-id>/events/ для постмортема.
+# max-gap). Полный текст промпта в run-log не пишется (секреты/объём): в дословном
+# режиме элемент argv со слотом @user-prompt маскируется, вместо значения —
+# отпечаток (длина + SHA-256). При ненормальном завершении (timeout/stall/
+# missing_agent_end/внешний сигнал) TMPDIR архивируется в
+# WATCH_LOG_DIR/<run-id>/events/ для постмортема.
 #
 # ⚠️ ВАЖНО про внешние обёртки (bash `timeout` и т.п.): НЕ оборачивайте запуск в
 # внешний timeout МЕНЬШЕ hard-timeout скрипта — скрипт сам корректно завершится
@@ -202,6 +227,11 @@ if [[ ! -f "$ROLE_FILE" ]]; then
     echo "Ошибка: файл роли не найден: $ROLE_FILE" >&2
     exit 1
 fi
+
+# Абсолютный путь к файлу роли: слот @append-system-prompt подставляет ROLE_FILE
+# в argv дословно — относительный --role-file зависел бы от рабочей директории
+# запуска (O-4 ревью 2026-12-01). PHP-потребитель передаёт путь из prompt_file.
+ROLE_FILE="$(cd "$(dirname "$ROLE_FILE")" && pwd)/$(basename "$ROLE_FILE")"
 
 # Обязателен один из параметров --task-id/--complexity: он выбирает командный
 # профиль роли (commands_by_complexity в chains.yaml). Fail-fast до старта
@@ -412,6 +442,11 @@ $systemPromptFile = $role['system_prompt_file'] ?? '';
 echo is_string($systemPromptFile) ? $systemPromptFile : '', "\n";
 // Строка 6: резолв-уровень сложности C<n> — для строки complexity в RUN START.
 echo 'C', $complexity, "\n";
+// Строка 7: полная резолвнутая команда профиля (NUL-разделённая, base64) — единый
+// контракт v2: скрипт исполняет команду профиля дословно, подставляя слоты
+// (@system-prompt, @append-system-prompt, @user-prompt). Пустая строка = профиля нет
+// (устаревший fallback-шаблон).
+echo base64_encode(implode("\0", $command)), "\n";
 PHP
 }
 
@@ -420,6 +455,7 @@ apply_role_profile_defaults() {
     local profile_output profile_runner profile_provider profile_model profile_reasoning profile_system_prompt
     local apply_profile_pair=true
     local resolved_system_prompt
+    local profile_command_b64
 
     profile_output="$(load_role_profile "$role_name")"
     profile_runner="$(sed -n '1p' <<< "$profile_output")"
@@ -430,6 +466,22 @@ apply_role_profile_defaults() {
     # Глобальная (не local): читается в RUN START. Пусто, если конфигурация
     # ролей недоступна (нет chains.yaml/php) — тогда профиль не выбирался.
     PROFILE_COMPLEXITY="$(sed -n '6p' <<< "$profile_output")"
+
+    # Глобальные: резолвнутая команда профиля (строка 7) и её исполняемый файл.
+    # Пустой PROFILE_COMMAND = у роли нет командного профиля → fallback-шаблон.
+    PROFILE_RUNNER="$profile_runner"
+    PROFILE_COMMAND=()
+    profile_command_b64="$(sed -n '7p' <<< "$profile_output")"
+    if [[ -n "$profile_command_b64" ]]; then
+        mapfile -d '' PROFILE_COMMAND < <(printf '%s' "$profile_command_b64" | base64 -d)
+        # Сбой base64 -d не прерывает mapfile (process substitution): при ошибке
+        # декодирования профиль молча стал бы пустым и запуск ушёл бы в deprecated
+        # fallback-шаблон вместо команды роли (O-7 ревью 2026-12-01).
+        if [[ ${#PROFILE_COMMAND[@]} -eq 0 ]]; then
+            echo "Ошибка: команда профиля роли '$role_name' пуста после декодирования base64 (строка 7 непуста) — проверьте chains.yaml" >&2
+            exit 1
+        fi
+    fi
 
     # Override базового системного промпта из chains.yaml: единый промпт для
     # skill и PHP-оркестратора. Ключ отсутствует — дефолт (subagent_system.txt);
@@ -471,24 +523,114 @@ apply_role_profile_defaults() {
 ROLE_NAME="$(derive_role_name "$ROLE_FILE")"
 apply_role_profile_defaults "$ROLE_NAME"
 
-if [[ -z "$RUNNER" ]]; then
-    RUNNER="pi"
+# ============================================================================
+# Выбор режима исполнения: дословный профиль или deprecated fallback-шаблон
+# ============================================================================
+# Дословный режим: у роли есть командный профиль И явный --runner не указан
+# ИЛИ совпадает с исполняемым профиля. Иначе — fallback-шаблон pi/codex
+# (deprecated; совместимость с ролями без профиля).
+PROFILE_VERBATIM=false
+PROFILE_HAS_USER_PROMPT_SLOT=false
+# Индекс элемента RUNNER_CMD с подставленным промптом (слот @user-prompt);
+# -1 — слота нет. Используется для маскирования промпта в run-log (CR-4).
+USER_PROMPT_ARG_INDEX=-1
+if [[ ${#PROFILE_COMMAND[@]} -gt 0 ]]; then
+    if [[ "$RUNNER_EXPLICIT" == false || "$RUNNER" == "$PROFILE_RUNNER" ]]; then
+        PROFILE_VERBATIM=true
+        RUNNER="$PROFILE_RUNNER"
+    fi
 fi
 
-case "$RUNNER" in
-    pi|codex) ;;
-    *)
-        echo "Ошибка: неизвестный раннер '$RUNNER' (допустимо: pi, codex)" >&2
+if [[ "$PROFILE_VERBATIM" == true ]]; then
+    # Слот @user-prompt: подсчёт ВХОЖДЕНИЙ, не элементов (подстановка внутри
+    # элемента тоже считается; два слота в одном элементе — тоже дубль: промпт
+    # был бы подставлен дважды — O-1 ревью 2026-12-01).
+    user_prompt_slot_count=0
+    for profile_arg in "${PROFILE_COMMAND[@]}"; do
+        slot_scan="$profile_arg"
+        while [[ "$slot_scan" == *'@user-prompt'* ]]; do
+            user_prompt_slot_count=$((user_prompt_slot_count + 1))
+            slot_scan="${slot_scan#*@user-prompt}"
+        done
+    done
+    if (( user_prompt_slot_count > 1 )); then
+        echo "Ошибка: слот @user-prompt встречается в командном профиле роли '$ROLE_NAME' более одного раза ($user_prompt_slot_count)" >&2
         exit 1
-        ;;
-esac
+    fi
+    if (( user_prompt_slot_count == 1 )); then
+        PROFILE_HAS_USER_PROMPT_SLOT=true
+    fi
 
-if [[ "$RUNNER" != "pi" && "$PROVIDER_CLI_EXPLICIT" == true && -n "$PROVIDER" ]]; then
-    echo "Ошибка: --provider поддерживается только для раннера pi" >&2
-    exit 1
+    # Явные переопределения модели/провайдера/reasoning в дословном режиме
+    # игнорируются: профиль — единственный источник истины (contract v2).
+    if [[ "$MODEL_EXPLICIT" == true || "$PROVIDER_EXPLICIT" == true || "$REASONING_EXPLICIT" == true ]]; then
+        echo "Предупреждение: профиль роли '$ROLE_NAME' исполняется дословно — --model/--provider/--reasoning игнорируются; измените командный профиль" >&2
+    fi
+
+    # Валидатор профиля (Should Have): pi без машиночитаемых флагов --mode json -p
+    # даёт пустой поток (класс дефекта host TasK 21.11.2026). Некритично: запуск продолжается.
+    # Пара --mode json распознаётся в обеих формах — раздельные элементы и
+    # встроенная --mode=json (CR-6 ревью 2026-12-01: equals-форма валидна,
+    # ложный warning приучает игнорировать предупреждения).
+    if [[ "$(basename "${PROFILE_COMMAND[0]}")" == "pi" ]]; then
+        pi_mode_json=false
+        pi_prev_arg=""
+        for profile_arg in "${PROFILE_COMMAND[@]}"; do
+            if [[ "$profile_arg" == "--mode=json" ]]; then
+                pi_mode_json=true
+            elif [[ "$profile_arg" == "json" && "$pi_prev_arg" == "--mode" ]]; then
+                pi_mode_json=true
+            fi
+            pi_prev_arg="$profile_arg"
+        done
+        pi_print_present=false
+        for profile_arg in "${PROFILE_COMMAND[@]}"; do
+            if [[ "$profile_arg" == "-p" ]]; then
+                pi_print_present=true
+                break
+            fi
+        done
+        pi_missing_flags=""
+        if [[ "$pi_mode_json" == false ]]; then
+            pi_missing_flags="--mode json"
+        fi
+        if [[ "$pi_print_present" == false ]]; then
+            pi_missing_flags="${pi_missing_flags:+$pi_missing_flags }-p"
+        fi
+        if [[ -n "$pi_missing_flags" ]]; then
+            echo "Предупреждение: профиль pi роли '$ROLE_NAME' без флагов --mode json -p (отсутствуют: $pi_missing_flags) — pi запустится без потока JSONL, ответ будет пустым; дополните командный профиль" >&2
+        fi
+    fi
+else
+    if [[ ${#PROFILE_COMMAND[@]} -eq 0 ]]; then
+        if [[ -z "$RUNNER" ]]; then
+            RUNNER="pi"
+        fi
+        echo "Предупреждение: у роли '$ROLE_NAME' пустой командный профиль — используется deprecated fallback-шаблон '$RUNNER'; перенесите флаги в командный профиль роли (contract v2, docs/guide/roles.md)" >&2
+    else
+        echo "Предупреждение: --runner '$RUNNER' не совпадает с исполняемым командного профиля роли ('$PROFILE_RUNNER') — команда профиля игнорируется, используется deprecated fallback-шаблон '$RUNNER'" >&2
+    fi
+
+    case "$RUNNER" in
+        pi|codex) ;;
+        *)
+            echo "Ошибка: неизвестный раннер fallback-шаблона '$RUNNER' (допустимо: pi, codex)" >&2
+            exit 1
+            ;;
+    esac
 fi
-if [[ "$RUNNER" != "pi" ]]; then
-    PROVIDER=""
+
+# --provider применим только к pi-шаблону fallback-режима. В дословном режиме
+# профиль — единственный источник истины: значение игнорируется с предупреждением
+# (см. выше), ошибка не нужна (verbatim-профиль codex/generic + --provider валиден).
+if [[ "$PROFILE_VERBATIM" == false ]]; then
+    if [[ "$RUNNER" != "pi" && "$PROVIDER_CLI_EXPLICIT" == true && -n "$PROVIDER" ]]; then
+        echo "Ошибка: --provider поддерживается только для раннера pi" >&2
+        exit 1
+    fi
+    if [[ "$RUNNER" != "pi" ]]; then
+        PROVIDER=""
+    fi
 fi
 
 IFS=',' read -ra FORMATS <<< "$OUTPUT"
@@ -514,7 +656,52 @@ has_format() {
 
 RUNNER_CMD=()
 
+# Generic-раннер (не pi/codex): событийного контракта нет (неизвестен формат потока);
+# успех определяется по exit-коду процесса (см. пост-цикловую обработку EOF).
+is_known_event_runner() {
+    case "$RUNNER" in
+        pi|codex) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 build_runner_command() {
+    # Дословный режим (contract v2): команда профиля исполняется как есть,
+    # подставляются только именованные слоты. Подстановка — в каждый элемент
+    # (поддерживает и встроенные значения вида model_instructions_file=@system-prompt).
+    if [[ "$PROFILE_VERBATIM" == true ]]; then
+        RUNNER_CMD=()
+        USER_PROMPT_ARG_INDEX=-1
+        local profile_arg slot_index=0 patsub_was_on=0
+        # patsub_replacement (bash >= 5.2, включён по умолчанию) разворачивает '&'
+        # в replacement как совпавший паттерн, а '\&' — как литеральный '&': промпт
+        # «make check && push» молча превращался в мусор при подстановке
+        # ${var//slot/value} (CR-1 ревью 2026-12-01). Отключаем опцию на время
+        # подстановки слотов и восстанавливаем исходное состояние; на bash < 5.2
+        # и при выключенной опции — no-op.
+        if shopt -q patsub_replacement 2>/dev/null; then
+            patsub_was_on=1
+            shopt -u patsub_replacement
+        fi
+        for profile_arg in "${PROFILE_COMMAND[@]}"; do
+            if [[ "$profile_arg" == *'@user-prompt'* ]]; then
+                USER_PROMPT_ARG_INDEX=$slot_index
+            fi
+            profile_arg="${profile_arg//@system-prompt/$SYSTEM_PROMPT_FILE}"
+            profile_arg="${profile_arg//@append-system-prompt/$ROLE_FILE}"
+            profile_arg="${profile_arg//@user-prompt/$PROMPT}"
+            RUNNER_CMD+=("$profile_arg")
+            slot_index=$((slot_index + 1))
+        done
+        if [[ "$patsub_was_on" == 1 ]]; then
+            shopt -s patsub_replacement
+        fi
+        return 0
+    fi
+
+    # DEPRECATED FALLBACK (только пустой профиль или явный --runner, не совпавший
+    # с профилем): hard-coded шаблоны знают тонкости pi/codex и будут удалены;
+    # переносите флаги в командный профиль роли (contract v2, docs/guide/roles.md).
     case "$RUNNER" in
         pi)
             # Собственный упрощённый промпт; схемы инструментов и навыки Pi сохраняются.
@@ -694,6 +881,17 @@ log_run() {
     printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$RUN_LOG" 2>/dev/null || true
 }
 
+prompt_fingerprint() {
+    # Отпечаток промпта для run-log без утечки содержимого (секреты/объём,
+    # CR-4 ревью 2026-12-01): длина + SHA-256 (sha256sum, fallback — shasum).
+    local hash
+    hash=$(printf '%s' "$PROMPT" | sha256sum 2>/dev/null | awk '{print $1}')
+    if [[ -z "$hash" ]]; then
+        hash=$(printf '%s' "$PROMPT" | shasum -a 256 2>/dev/null | awk '{print $1}')
+    fi
+    printf 'bytes=%s sha256=%s' "$(printf '%s' "$PROMPT" | wc -c | xargs)" "${hash:-unavailable}"
+}
+
 log_run "=== RUN START ==="
 log_run "runner=$RUNNER role=$ROLE_FILE role_slug=$RUN_ROLE_SLUG"
 log_run "system_prompt=$SYSTEM_PROMPT_FILE"
@@ -814,6 +1012,7 @@ is_runner_success_event() {
         codex)
             jq -Rre 'fromjson? | select(type == "object" and .type == "turn.completed")' <<< "$line" >/dev/null 2>&1
             ;;
+        *) return 1 ;;
     esac
 }
 
@@ -827,6 +1026,7 @@ is_runner_failure_event() {
         codex)
             jq -Rre 'fromjson? | select(type == "object" and .type == "turn.failed")' <<< "$line" >/dev/null 2>&1
             ;;
+        *) return 1 ;;
     esac
 }
 
@@ -838,6 +1038,7 @@ outfile_has_success_event() {
         codex)
             jq -Rre 'fromjson? | select(type == "object" and .type == "turn.completed")' "$OUTFILE" >/dev/null 2>&1
             ;;
+        *) return 1 ;;
     esac
 }
 
@@ -849,6 +1050,7 @@ outfile_has_failure_event() {
         codex)
             jq -Rre 'fromjson? | select(type == "object" and .type == "turn.failed")' "$OUTFILE" >/dev/null 2>&1
             ;;
+        *) return 1 ;;
     esac
 }
 
@@ -1089,11 +1291,38 @@ trap '_EXIT_REASON="external_signal"; exit 130' INT
 build_runner_command
 apply_proxy_env_defaults
 
-# Запускаем
-"${RUNNER_CMD[@]}" <<< "$PROMPT" > "$PIPE" 2> "$ERRFILE" &
+# Для generic-раннера (не pi/codex) событийные фильтры text/tools/files недоступны:
+# формат потока неизвестен, парсить его скрипт не может (contract v2).
+if ! is_known_event_runner && [[ "$OUTPUT" != "raw" ]]; then
+    echo "Предупреждение: для раннера '$RUNNER' нет событийных фильтров (известны только pi, codex) — формат вывода '$OUTPUT' вернёт пустой результат" >&2
+fi
+
+# Запускаем. Со слотом @user-prompt промпт уже в команде — stdin не подаётся,
+# иначе раннер с позиционным промптом мог бы получить его дважды.
+if [[ "$PROFILE_HAS_USER_PROMPT_SLOT" == true ]]; then
+    "${RUNNER_CMD[@]}" </dev/null > "$PIPE" 2> "$ERRFILE" &
+else
+    "${RUNNER_CMD[@]}" <<< "$PROMPT" > "$PIPE" 2> "$ERRFILE" &
+fi
 AGENT_PID=$!
 log_run "agent_started pid=$AGENT_PID prompt_bytes=$(printf '%s' "$PROMPT" | wc -c)"
-log_run "runner_cmd: ${RUNNER_CMD[*]}"
+log_run "profile_mode=$([[ "$PROFILE_VERBATIM" == true ]] && echo verbatim || echo fallback_template) user_prompt_slot=$([[ "$PROFILE_HAS_USER_PROMPT_SLOT" == true ]] && echo yes || echo no)"
+# Полный промпт в run-log не пишется (секреты/объём, CR-4): в дословном режиме
+# элемент argv со слотом @user-prompt маскируется, вместо значения — отпечаток.
+if [[ "$USER_PROMPT_ARG_INDEX" -ge 0 ]]; then
+    runner_cmd_redacted=()
+    for cmd_index in "${!RUNNER_CMD[@]}"; do
+        if [[ "$cmd_index" -eq "$USER_PROMPT_ARG_INDEX" ]]; then
+            runner_cmd_redacted+=("<user-prompt masked>")
+        else
+            runner_cmd_redacted+=("${RUNNER_CMD[$cmd_index]}")
+        fi
+    done
+    log_run "runner_cmd_redacted: ${runner_cmd_redacted[*]}"
+    log_run "prompt_fingerprint: $(prompt_fingerprint)"
+else
+    log_run "runner_cmd: ${RUNNER_CMD[*]}"
+fi
 
 # Вычисляем таймауты: soft — основной, hard — абсолютный потолок
 # SOFT_TIMEOUT обязателен, hard не может быть < soft
@@ -1220,6 +1449,21 @@ elapsed=$((now - last_event_time))
 if [[ $elapsed -ge $STALL_TIMEOUT ]]; then
     echo '{"type":"_watch_timeout","reason":"stall","stalled":'${elapsed}',"limit":'${STALL_TIMEOUT}'}' >&2
     _EXIT_REASON="stall"
+    exit 1
+fi
+
+# Generic-раннер (не pi/codex, contract v2): событийного контракта нет —
+# успех определяется по exit-коду процесса после закрытия потока.
+if ! is_known_event_runner; then
+    runner_exit_code=0
+    wait_agent || runner_exit_code=$?
+    if [[ $runner_exit_code -eq 0 ]]; then
+        _EXIT_REASON="success_exit_code"
+        print_filtered_output
+        exit 0
+    fi
+    print_runner_error "runner_failed" "$runner_exit_code"
+    _EXIT_REASON="runner_failed_exit_code"
     exit 1
 fi
 

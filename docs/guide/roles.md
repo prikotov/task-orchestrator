@@ -3,6 +3,77 @@
 Роли конфигурируются в секции `roles` YAML-конфигурации (параметр `%task_orchestrator.chains_yaml%`).
 Каждая роль ссылается на `.md` файл и определяет CLI-команду для запуска.
 
+## Контракт командных профилей (слоты)
+
+Профиль роли — **полная CLI-команда** (argv-массив) с необязательными именованными слотами.
+Оба потребителя — PHP-оркестратор (`PiAgentRunnerService`) и `watch-subagent.sh` (навык
+run-subagent) — исполняют команду профиля дословно, подставляя значения слотов. Для
+pi-профилей один и тот же профиль даёт эквивалентные вызовы у обоих потребителей (это
+закреплено интеграционным тестом `ProfileContractEquivalenceTest`). Для codex-профилей
+есть одно задокументированное исключение по значению слота `@append-system-prompt`
+(см. таблицу ниже и раздел «Примеры профилей для разных CLI»; унификация — техдолг
+`todo/backlog/TASK-techdebt-codex-user-prompt-slot.todo.md`). Добавление нового runner-CLI
+в навык run-subagent не требует правок — только нового профиля; PHP-оркестратору
+дополнительно нужен зарегистрированный раннер: неизвестный исполняемый в команде
+вызывает `RunnerNotFoundException` (O-5 ревью 2026-12-01).
+
+| Слот | Подставляемое значение | Источник в PHP | Источник в watch-subagent.sh |
+|---|---|---|---|
+| `@system-prompt` | путь к файлу базового системного промпта | `systemPrompt` запроса (если существующий файл) | `roles.<role>.system_prompt_file` или пакетный `subagent_system.txt` |
+| `@append-system-prompt` | путь к файлу ролевого промпта. Исключение (A-CR-3 ревью 2026-12-01): PHP codex-раннер подставляет СОДЕРЖИМОЕ файла, TOML-экранированное | `runnerArgs --append-system-prompt` (`prompt_file` роли) | файл роли из `--role-file` (абсолютный путь) |
+| `@user-prompt` | финальный пользовательский промпт | previous context + `[Задача]: task` | промпт, переданный навыку |
+
+Ограничение (CR-5 ревью 2026-12-01): слот `@user-prompt` в PHP-оркестраторе поддержан
+только раннером pi (`PiAgentRunnerService`). Codex-раннер (`CodexAgentRunnerService`)
+слот не подставляет: промпт добавляется последним позиционным аргументом, литерал слота
+в codex-профиле уйдёт в CLI как есть. Навык run-subagent подставляет слот для любого
+профиля. Поддержка в codex-раннере — техдолг (`@techdebt` в `CodexAgentRunnerService`),
+до его закрытия не используйте `@user-prompt` в PHP-профилях codex-ролей.
+
+Правила контракта:
+
+- Слот распознаётся в целом элементе argv; допускается подстановка внутри элемента
+  (встроенные значения — например, TOML codex: `model_instructions_file=@system-prompt`).
+  В одном элементе подставляются ВСЕ вхождения слотов; элемент может нести несколько
+  разных слотов — семантика всех потребителей одинаковая (A-CR-2 ревью 2026-12-01).
+- Слот без резолвнутого значения — fail-fast до запуска (A-CR-1 ревью 2026-12-01):
+  PHP-оркестратор бросает `InvalidArgumentException` (например, слот `@system-prompt`
+  при отсутствии существующего `system_prompt_file` роли; слот `@append-system-prompt`
+  при отсутствии `prompt_file`). Литерал слота никогда не уходит в CLI. В
+  `watch-subagent.sh` значения слотов есть всегда (файл роли и базовый промпт
+  обязательны).
+- Слот `@user-prompt` опционален: без него промпт доставляется по умолчанию —
+  PHP добавляет его последним позиционным аргументом, навык передаёт через stdin
+  (обратная совместимость). Со слотом промпт подставляется в позицию слота;
+  навык не дублирует его в stdin. Повтор слота — fail-fast до запуска.
+- Именованные слоты приоритетнее резолва `@файл → содержимое`: файл с именем
+  `user-prompt` в рабочей директории не перехватит слот.
+- Значение подставляется как один элемент argv без пересканирования; экранирование
+  shell не требуется (команда — argv-массив, не строка shell).
+- Профиль таргетирует один runner: runner-специфика (например, `-c model_instructions_file=...`
+  codex) остаётся внутри профиля.
+- Профиль без слота не получает соответствующую подстановку вовсе: если профиль
+  не содержит `@system-prompt`, потребители ведут себя по-разному —
+  PHP-оркестратор при заданном `system_prompt_file` роли сам добавляет пару
+  `--system-prompt <путь>` (если в команде ещё нет ни слота `@system-prompt` в любой
+  форме встраивания, ни флага — подавление пары симметрично append-паре); скилл
+  run-subagent базовый промпт не передаёт. Профиль обязан быть самодостаточным.
+- `watch-subagent.sh` исполняет профиль дословно; явные `--model/--provider/--reasoning`
+  в этом режиме игнорируются с предупреждением (профиль — единственный источник истины).
+  Переопределения действуют только в fallback-режиме — когда у роли пустой профиль или
+  явный `--runner` не совпал с исполняемым профиля. Hard-coded шаблоны pi/codex в этом
+  случае используются с предупреждением (deprecated): они будут удалены, переносите
+  флаги в командные профили ролей.
+- Раннер, отличный от pi/codex, запускается с generic-семантикой: у скрипта нет
+  событийного контракта для неизвестного CLI, успех определяется по exit-коду процесса,
+  форматы вывода `text/tools/files` недоступны (только `raw`).
+
+Валидатор профилей: pi-команда без машиночитаемых флагов `--mode json -p` вызывает
+предупреждение (не ошибку) в оркестраторе (logger) и в `watch-subagent.sh` (stderr):
+такой запуск даёт пустой поток без JSONL-событий (пустой ответ, 0 токенов). Пара
+`--mode json` распознаётся в обеих формах — раздельные элементы и встроенная
+`--mode=json` (CR-6 ревью 2026-12-01: equals-форма валидна, ложный warning устранён).
+
 ## Конфигурация роли
 
 ```yaml
@@ -39,7 +110,7 @@ roles:
 |---|---|---|
 | `prompt_file` | да | Путь к .md файлу роли. При наличии `system_prompt_file` передаётся через `--append-system-prompt` |
 | `system_prompt_file` | нет | Собственный упрощённый системный промпт вместо штатного. Схемы инструментов и навыки Pi сохраняются, текстовые разделы штатного промпта не добавляются. Применяется PHP-оркестратором и `watch-subagent.sh`; путь относительный от корня проекта, отсутствующий файл — ошибка запуска |
-| `command` | нет | Явная CLI-команда; считается базовой командой уровня `C3` |
+| `command` | нет | Полная CLI-команда с необязательными слотами (см. «Контракт командных профилей»); считается базовой командой уровня `C3` |
 | `command_profile` | нет | Имя профиля из верхнеуровневой `command_profiles`; альтернатива явной `command` |
 | `commands_by_complexity` | нет | Отклонения от базовой команды: уровень → имя профиля или inline-команда. Применяются и `watch-subagent.sh` (навык run-subagent), и PHP-оркестратором `agent:orchestrate` |
 | `fallback` | нет | Альтернативная команда при недоступности основного runner |
@@ -56,11 +127,53 @@ roles:
 ```yaml
 command_profiles:
   glm_flash_high:
-    command: [pi, -p, --model, glm-5.3-flash, --thinking, high]
+    command:
+      - pi
+      - --mode
+      - json
+      - -p
+      - --provider
+      - zai
+      - --model
+      - glm-5.3-flash
+      - --thinking
+      - high
+      - --system-prompt
+      - "@system-prompt"
+      - --append-system-prompt
+      - "@append-system-prompt"
   glm_flash_max:
-    command: [pi, -p, --model, glm-5.3-flash, --thinking, max]
+    command:
+      - pi
+      - --mode
+      - json
+      - -p
+      - --provider
+      - zai
+      - --model
+      - glm-5.3-flash
+      - --thinking
+      - max
+      - --system-prompt
+      - "@system-prompt"
+      - --append-system-prompt
+      - "@append-system-prompt"
   kimi_high:
-    command: [pi, -p, --model, k3.1-pro, --thinking, high]
+    command:
+      - pi
+      - --mode
+      - json
+      - -p
+      - --provider
+      - kimi-coding
+      - --model
+      - k3.1-pro
+      - --thinking
+      - high
+      - --system-prompt
+      - "@system-prompt"
+      - --append-system-prompt
+      - "@append-system-prompt"
 
 roles:
   backend_developer_levsha:
@@ -71,9 +184,101 @@ roles:
       C5: kimi_high
 ```
 
+Слоты `@system-prompt`/`@append-system-prompt` резолвятся обоими потребителями в пути к
+файлам промптов (читать файлы раннеры умеют сами; исключение — PHP codex-раннер для
+`@append-system-prompt`, см. раздел «Примеры профилей для разных CLI»). Слот
+`@user-prompt` подставляет финальный промпт задачи на своей позиции — удобен для CLI без
+потоковой передачи stdin.
+
 Базовая `command` или `command_profile` считается уровнем `C3`. Выбирается точный уровень либо ближайший настроенный уровень выше; если выше ничего нет — ближайший ниже. Поэтому `C0–C1` используют профиль из `C0`, `C2–C3` — базовый `glm_flash_max`, `C4–C5` — `kimi_high`. Крайние `C0` и `C5` удобно использовать для нижнего и верхнего профилей; промежуточные уровни также поддерживаются. Без отклонений базовая команда используется для всех уровней. Явные (inline) команды в `commands_by_complexity` также поддерживаются для обратной совместимости.
 
 Отклонения `commands_by_complexity` применяют оба исполнителя: `watch-subagent.sh` (навык run-subagent) и PHP-оркестратор `agent:orchestrate` — правило выбора у них единое. В PHP отклонения резолвятся в `RoleConfigVo::resolveCommandByComplexity()` на ACL-границе мапперов ChainExecution/DynamicLoop: в Execution/DynamicLoop VO уходит уже выбранная целая команда. При загрузке YAML лоадер валидирует поле fail-fast: уровни строго `C0`–`C5`, значения — существующие профили из `command_profiles` либо непустые inline-команды; в `RoleConfigVo` сохраняются только полные команды.
+
+## Примеры профилей для разных CLI
+
+Каждый профиль таргетирует один runner: runner-специфика живёт внутри профиля. Слоты
+`@system-prompt`/`@append-system-prompt`/`@user-prompt` подставляются обоими
+потребителями контракта (PHP-оркестратор и навык run-subagent).
+
+**pi** (машиночитаемый поток JSONL обязателен — `--mode json -p`):
+
+```yaml
+command_profiles:
+  glm_flash_max:
+    command:
+      - pi
+      - --mode
+      - json
+      - -p
+      - --provider
+      - zai
+      - --model
+      - glm-5.3-flash
+      - --thinking
+      - max
+      - --system-prompt
+      - "@system-prompt"
+      - --append-system-prompt
+      - "@append-system-prompt"
+```
+
+**codex** (TOML-конфигурация через `-c`; значения TOML — в кавычках):
+
+```yaml
+command_profiles:
+  codex_high:
+    command:
+      - codex
+      - exec
+      - --json
+      - --dangerously-bypass-approvals-and-sandbox
+      - --skip-git-repo-check
+      - --model
+      - gpt-5.1-codex
+      - -c
+      - 'model_reasoning_effort="high"'
+      - -c
+      - model_instructions_file=@system-prompt
+```
+
+Значение слота `@append-system-prompt` для codex-профилей зависит от потребителя —
+расхождение зафиксировано как техдолг (A-CR-3 ревью 2026-12-01,
+`todo/backlog/TASK-techdebt-codex-user-prompt-slot.todo.md`):
+
+- PHP-оркестратор (`CodexAgentRunnerService`) подставляет СОДЕРЖИМОЕ файла роли,
+  TOML-экранированное: встроенная форма `developer_instructions=@append-system-prompt`
+  работает, а `model_instructions_file=@append-system-prompt` — нет (содержимое уйдёт
+  как имя файла);
+- навык run-subagent подставляет ПУТЬ к файлу роли — ровно наоборот.
+
+До унификации семантики переносить codex-профиль со слотом `@append-system-prompt`
+между потребителями нельзя. Рекомендация: инструкцию роли доставляйте через
+`model_instructions_file=@system-prompt` (путь, семантика одинаковая у всех
+потребителей), в сам профиль или в промпт задачи — не во встроенное значение
+`developer_instructions`.
+
+**Другой CLI** (пример: вымышленный `worker`; добавление нового runner — только новый
+профиль, без правок потребителей):
+
+```yaml
+command_profiles:
+  worker_high:
+    command:
+      - worker
+      - run
+      - --model
+      - worker-pro
+      - --no-confirm
+      - --system-instructions
+      - "@system-prompt"
+      - --task
+      - "@user-prompt"
+```
+
+Слот `@user-prompt` здесь подставляет промпт задачи на своей позиции — навык не будет
+передавать его через stdin (для CLI, не читающих stdin, это рабочий способ доставки
+промпта). Раннеры, отличные от pi/codex, в навыке run-subagent работают с
+generic-семантикой (успех по exit-коду, формат вывода только `raw`).
 
 ## Маппинг имени → файл
 

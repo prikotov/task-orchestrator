@@ -6,6 +6,7 @@ namespace TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Pi;
 
 use InvalidArgumentException;
 use Override;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Process\Process;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\Service\PiAgentRunnerServiceInterface;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject\AgentResultVo;
@@ -22,6 +23,31 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Lifecycle\
  * как абсолютные пути — Pi читает файлы самостоятельно через existsSync-эвристику.
  * Значения с префиксом @ разрешаются как пути к файлам (содержимое подставляется inline).
  *
+ * Слот-контракт командных профилей (единый с навыком run-subagent,
+ * docs/guide/roles.md): профиль = полная CLI-команда, исполняется дословно,
+ * именованные слоты подставляются при сборке:
+ * - `@system-prompt` → путь к файлу базового системного промпта;
+ * - `@append-system-prompt` → путь к файлу ролевого промпта;
+ * - `@user-prompt` → финальный пользовательский промпт. Слот опционален:
+ *   без него промпт добавляется последним позиционным аргументом (совместимость).
+ * Все именованные слоты распознаются внутри элемента command (substring-семантика —
+ * единая с watch-subagent.sh, CodexAgentRunnerService и connectivity-резолвером:
+ * `--system-prompt=@system-prompt`, `-c model_instructions_file=@append-system-prompt`);
+ * подставляются ВСЕ вхождения в элементе — один элемент может нести несколько разных
+ * слотов (A-CR-2 ревью 2026-12-01: семантика единая с watch-subagent.sh и codex-раннером).
+ * Слот без резолвнутого значения — fail-fast InvalidArgumentException (A-CR-1 ревью
+ * 2026-12-01): литерал слота в CLI — тихая порча запуска. Проверки «флаг уже присутствует»
+ * учитывают любое вхождение слота (не только флаговые формы --system-prompt=...), чтобы
+ * пара флаг/значение не дублировалась (подавление пары system симметрично append-паре).
+ * Повторное вхождение `@user-prompt` — fail-fast (по вхождениям, не элементам).
+ * Именованные слоты имеют приоритет над резолвом `@file → содержимое`: файл `user-prompt`
+ * в рабочей директории не перехватывает слот.
+ * Ограничение: `@user-prompt` в PHP поддержан только Pi-раннером (codex-раннер
+ * слот не подставляет — @techdebt в CodexAgentRunnerService).
+ *
+ * Совместим с watch-subagent.sh (общий тест-фикстура профилей:
+ * ProfileContractEquivalenceTest).
+ *
  * Runtime-жизненный цикл (создание Process, прокси-окружение, буферизация
  * stdout, liveness-ожидание, остановка) делегирован общему
  * {@see RunAgentProcessLifecycleServiceInterface}; здесь остаётся только
@@ -35,9 +61,27 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Lifecycle\
  */
 final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterface
 {
+    /** Слот финального пользовательского промпта в командном профиле. */
+    private const string USER_PROMPT_SLOT = '@user-prompt';
+
+    /** Слот пути к файлу базового системного промпта в командном профиле. */
+    private const string SYSTEM_PROMPT_SLOT = '@system-prompt';
+
+    /** Слот пути к файлу ролевого промпта в командном профиле. */
+    private const string APPEND_PROMPT_SLOT = '@append-system-prompt';
+
+    /**
+     * Именованные слоты контракта профилей. Слот распознаётся внутри элемента
+     * (substring-семантика — как в watch-subagent.sh); элементы, содержащие
+     * слот, пропускаются в resolveCommandFiles(), чтобы @file-резолв не
+     * перехватил слот файлом с совпадающим именем.
+     */
+    private const array NAMED_PROMPT_SLOTS = [self::SYSTEM_PROMPT_SLOT, self::APPEND_PROMPT_SLOT, self::USER_PROMPT_SLOT];
+
     public function __construct(
         private PiJsonlParser $parser,
         private RunAgentProcessLifecycleServiceInterface $processLifecycle,
+        private readonly ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -75,6 +119,11 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
     {
         $command = $request->getCommand();
 
+        // Валидатор профиля (Should Have): pi без --mode json -p — warning до запуска.
+        if ($command !== []) {
+            $this->warnOnIncompletePiMode($command);
+        }
+
         if ($command === []) {
             $command = ['pi', '--mode', 'json', '-p'];
         } elseif ($command[0] !== 'pi' && !str_contains($command[0], 'pi')) {
@@ -85,9 +134,14 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
             ));
         }
 
-        // Доп. аргументы runner'а. Если command уже содержит слот append-промпта,
+        // Доп. аргументы runner'а. Если command уже содержит слот append-промпта
+        // (точный элемент или встроенная форма, напр. --append-system-prompt=@append-system-prompt),
         // он резолвится из runnerArgs ниже; повторная пара аргументов не нужна.
-        $hasAppendPromptSlot = in_array('@append-system-prompt', $command, true);
+        $hasAppendPromptSlot = $this->containsNamedSlot($command, self::APPEND_PROMPT_SLOT);
+        // Слот system-промпта фиксируется до резолва: он может быть встроен в значение
+        // элемента (напр. model_instructions_file=@system-prompt) — тогда после резолва
+        // литерала в command уже не будет, а дублировать пару из request всё равно нельзя.
+        $hasSystemPromptSlot = $this->containsNamedSlot($command, self::SYSTEM_PROMPT_SLOT);
         $runnerArgs = $request->getRunnerArgs();
         for ($i = 0, $count = count($runnerArgs); $i < $count; ++$i) {
             if ($hasAppendPromptSlot && $runnerArgs[$i] === '--append-system-prompt' && isset($runnerArgs[$i + 1])) {
@@ -106,6 +160,15 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
         // маркеры — это слоты prompt_file роли, резолвятся из request, не из FS.
         $command = $this->resolvePromptMarkers($command, $request);
 
+        // Слот @user-prompt → финальный промпт (повтор вхождения — fail-fast).
+        // Без слота промпт добавляется последним позиционным аргументом ПОСЛЕ
+        // всех дополнений (см. конец метода) — историческое поведение для
+        // профилей без слота.
+        [$hasUserPromptSlot, $command] = $this->resolveUserPromptSlot(
+            $command,
+            $this->processLifecycle->buildUserPrompt($request),
+        );
+
         // Model — только если не задан в command
         if ($request->getModel() !== null && !in_array('--model', $command, true)) {
             $command[] = '--model';
@@ -120,9 +183,13 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
             $command[] = $request->getTools();
         }
 
-        // System prompt — только если не задан в command
+        // System prompt — только если не задан в command в любой форме: отдельный флаг,
+        // встроенное значение (--system-prompt=...) или слот @system-prompt (в т.ч. не-флаговое
+        // встраивание в значение элемента, напр. model_instructions_file=@system-prompt —
+        // A-CR-2 ревью 2026-12-01: подавление пары симметрично append-паре, по любому
+        // вхождению слота, иначе systemPrompt доставлялся бы дважды).
         // Собственный упрощённый промпт; схемы инструментов и навыки Pi сохраняются.
-        if ($request->getSystemPrompt() !== null && !in_array('--system-prompt', $command, true)) {
+        if ($request->getSystemPrompt() !== null && !$hasSystemPromptSlot && !$this->hasSystemPromptFlag($command)) {
             $command[] = '--system-prompt';
             $command[] = $request->getSystemPrompt();
         }
@@ -132,9 +199,11 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
             $command[] = '-nc';
         }
 
-        // User prompt: previous context + task
-        $prompt = $this->processLifecycle->buildUserPrompt($request);
-        $command[] = $prompt;
+        // User prompt: previous context + task — последним позиционным аргументом
+        // (поведение по умолчанию, совместимость с профилями без слота).
+        if (!$hasUserPromptSlot) {
+            $command[] = $this->processLifecycle->buildUserPrompt($request);
+        }
 
         return $command;
     }
@@ -190,16 +259,176 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
     }
 
     /**
-     * Резолвит маркеры @system-prompt и @append-system-prompt в элементах command
+     * Резолвит слот @user-prompt в финальный пользовательский промпт.
+     *
+     * Единый проход: считает вхождения слота по всем элементам (подстановка
+     * внутри элемента тоже считается — substring-семантика с watch-subagent.sh
+     * и connectivity-резолвером). Повторное вхождение (в разных элементах или
+     * дважды в одном) — fail-fast (InvalidArgumentException): промпт был бы
+     * продублирован. Единственное вхождение заменяется значением; отсутствие
+     * слота — команда возвращается без изменений с флагом false: промпт
+     * добавляет вызывающая сторона последним позиционным аргументом после
+     * всех дополнений (историческое поведение, см. buildCommand).
+     *
+     * @param list<string> $command
+     * @param string $userPrompt финальный промпт (previous context + задача)
+     *
+     * @return array{bool, list<string>} [слот присутствует, команда после подстановки]
+     */
+    private function resolveUserPromptSlot(array $command, string $userPrompt): array
+    {
+        $slotElementIndices = array_keys(
+            array_map(
+                static fn (string $value): bool => str_contains($value, self::USER_PROMPT_SLOT),
+                $command,
+            ),
+            true,
+        );
+
+        if ($slotElementIndices === []) {
+            return [false, $command];
+        }
+
+        $occurrences = 0;
+        foreach ($slotElementIndices as $slotIndex) {
+            $occurrences += substr_count($command[$slotIndex], self::USER_PROMPT_SLOT);
+        }
+
+        if ($occurrences > 1) {
+            throw new InvalidArgumentException(sprintf(
+                'AgentRunRequestVo::$command must contain the %s slot at most once, got %d occurrences.',
+                self::USER_PROMPT_SLOT,
+                $occurrences,
+            ));
+        }
+
+        $slotIndex = $slotElementIndices[0];
+
+        $resolved = [];
+        foreach ($command as $index => $value) {
+            $resolved[] = $index === $slotIndex
+                ? str_replace(self::USER_PROMPT_SLOT, $userPrompt, $value)
+                : $value;
+        }
+
+        return [true, $resolved];
+    }
+
+    /**
+     * Содержит ли command слот в любом месте любого элемента (substring-семантика).
+     *
+     * @param list<string> $command
+     */
+    private function containsNamedSlot(array $command, string $slot): bool
+    {
+        foreach ($command as $value) {
+            if (str_contains($value, $slot)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Задан ли в command флаг --system-prompt в любой форме: отдельный элемент
+     * или встроенное значение (--system-prompt=...). Нужен, чтобы не дублировать
+     * пару флаг/значение из request после substring-резолва встроенного слота.
+     *
+     * @param list<string> $command
+     */
+    private function hasSystemPromptFlag(array $command): bool
+    {
+        foreach ($command as $value) {
+            if ($value === '--system-prompt' || str_starts_with($value, '--system-prompt=')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Предупреждает (logger->warning), если командный профиль таргетирует pi,
+     * но в команде отсутствуют машиночитаемые флаги `--mode json -p`.
+     *
+     * Класс дефекта host TasK (21.11.2026): профиль без этих флагов запускал pi
+     * без JSONL-потока — пустой ответ, 0 токенов. Ловится на точке потребления
+     * профиля до запуска процесса.
+     *
+     * Пара `--mode json` распознаётся в обеих формах — раздельные элементы и
+     * встроенная `--mode=json` (CR-6 ревью 2026-12-01: equals-форма валидна).
+     *
+     * @param list<string> $command командный профиль (как сконфигурирован, без резолва слотов)
+     */
+    private function warnOnIncompletePiMode(array $command): void
+    {
+        if ($this->logger === null || basename($command[0] ?? '') !== 'pi') {
+            return;
+        }
+
+        $missing = [];
+        if (!$this->hasPiModeJsonFlag($command)) {
+            $missing[] = '--mode json';
+        }
+        if (!in_array('-p', $command, true)) {
+            $missing[] = '-p';
+        }
+
+        if ($missing !== []) {
+            $this->logger->warning(sprintf(
+                'Command profile targets pi without machine-readable flags (%s missing): '
+                . 'pi starts without a JSONL stream, producing an empty output and 0 tokens. '
+                . 'Add "--mode json -p" to the command profile.',
+                implode(' ', $missing),
+            ));
+        }
+    }
+
+    /**
+     * Проверяет машиночитаемую пару --mode json в обеих формах: раздельные
+     * элементы (`--mode`, `json`) и встроенную (`--mode=json`).
+     *
+     * @param list<string> $command
+     */
+    private function hasPiModeJsonFlag(array $command): bool
+    {
+        $count = count($command);
+        for ($i = 0; $i < $count; ++$i) {
+            if ($command[$i] === '--mode=json') {
+                return true;
+            }
+            if ($command[$i] === '--mode' && isset($command[$i + 1]) && $command[$i + 1] === 'json') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Резолвит слоты @system-prompt и @append-system-prompt в элементах command
      * в пути к prompt-файлам роли (pi читает файлы сам, как codex model_instructions_file).
      *
-     * Симметрично CodexAgentRunnerService::resolvePromptSlots. Источники путей:
+     * Слоты распознаются внутри элемента (substring-семантика — CR-2 ревью
+     * 2026-12-01: встроенные формы `--system-prompt=@system-prompt`,
+     * `-c model_instructions_file=@append-system-prompt` подставляются так же,
+     * как в watch-subagent.sh и CodexAgentRunnerService::resolvePromptSlots).
+     * Подставляются ВСЕ вхождения в элементе (A-CR-2 ревью 2026-12-01): один элемент
+     * может нести несколько разных слотов, как в watch-subagent.sh и codex-раннере —
+     * раньше резолвился только первый слот элемента и argv потребителей расходился.
+     * Слот без резолвнутого значения — fail-fast (A-CR-1 ревью 2026-12-01,
+     * InvalidArgumentException): литерал слота в CLI — тихая порча запуска
+     * (pi получил бы, например, `--system-prompt '@system-prompt'`).
+     * Источники путей:
      * - @system-prompt → request.systemPrompt (если это путь к существующему файлу)
      * - @append-system-prompt → runnerArgs[--append-system-prompt] (если значение — путь)
      *
      * @param list<string> $command
      *
      * @return list<string>
+     *
+     * @throws InvalidArgumentException слот присутствует в профиле, но значение не резолвится
      */
     private function resolvePromptMarkers(array $command, AgentRunRequestVo $request): array
     {
@@ -208,14 +437,30 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
 
         $resolved = [];
         foreach ($command as $value) {
-            if ($systemPath !== null && $value === '@system-prompt') {
-                $resolved[] = $systemPath;
-                continue;
+            if (str_contains($value, self::SYSTEM_PROMPT_SLOT)) {
+                if ($systemPath === null) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Command profile contains the %s slot, but no resolvable system prompt file: '
+                        . 'request.systemPrompt must be a path to an existing file (role system_prompt_file). '
+                        . 'Provide the file or remove the slot from the command profile.',
+                        self::SYSTEM_PROMPT_SLOT,
+                    ));
+                }
+                $value = str_replace(self::SYSTEM_PROMPT_SLOT, $systemPath, $value);
             }
-            if ($appendPath !== null && $value === '@append-system-prompt') {
-                $resolved[] = $appendPath;
-                continue;
+
+            if (str_contains($value, self::APPEND_PROMPT_SLOT)) {
+                if ($appendPath === null) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Command profile contains the %s slot, but no resolvable append prompt file: '
+                        . 'runnerArgs must contain "--append-system-prompt <existing file>" (role prompt_file). '
+                        . 'Provide the file or remove the slot from the command profile.',
+                        self::APPEND_PROMPT_SLOT,
+                    ));
+                }
+                $value = str_replace(self::APPEND_PROMPT_SLOT, $appendPath, $value);
             }
+
             $resolved[] = $value;
         }
 
@@ -258,7 +503,11 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
         $resolved = [];
 
         foreach ($command as $value) {
-            if (str_starts_with($value, '@')) {
+            // Элементы со слотами контракта профилей резолвятся из request
+            // (resolvePromptMarkers/resolveUserPromptSlot), а не из FS:
+            // @file-резолв их не перехватывает — включая встроенные значения
+            // вида "@user-prompt=extra".
+            if (str_starts_with($value, '@') && !$this->elementContainsNamedSlot($value)) {
                 $path = substr($value, 1);
 
                 if ($workingDir !== null && !str_starts_with($path, '/')) {
@@ -278,5 +527,23 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
         }
 
         return $resolved;
+    }
+
+    /**
+     * Содержит ли элемент слот контракта профилей (в любом месте строки).
+     *
+     * Элементы со слотами резолвятся из request, а не из файловой системы:
+     * @file-резолв их пропускает, даже когда слот встроен в элемент
+     * (например, `@user-prompt=extra`).
+     */
+    private function elementContainsNamedSlot(string $value): bool
+    {
+        foreach (self::NAMED_PROMPT_SLOTS as $slot) {
+            if (str_contains($value, $slot)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -103,7 +103,14 @@ final readonly class CodexAgentRunnerService implements CodexAgentRunnerServiceI
             $command[] = $arg;
         }
 
-        // Пользовательский промпт: previous context + task (последний позиционный аргумент)
+        // Пользовательский промпт: previous context + task (последний позиционный аргумент).
+        // @techdebt 2026-12-01: слот @user-prompt контракта профилей (contract v2,
+        // docs/guide/roles.md) в codex-раннере не поддержан — в отличие от
+        // PiAgentRunnerService и watch-subagent.sh. Профиль codex со слотом уйдёт
+        // в CLI литералом слота, а промпт добавится последним аргументом (ниже).
+        // Причина отсрочки: codex-раннер вне скоупа
+        // TASK-feat-unified-profile-command-contract; задача техдолга:
+        // todo/backlog/TASK-techdebt-codex-user-prompt-slot.todo.md.
         $userPrompt = $this->processLifecycle->buildUserPrompt($request);
         $command[] = $userPrompt;
 
@@ -160,6 +167,15 @@ final readonly class CodexAgentRunnerService implements CodexAgentRunnerServiceI
      * @system-prompt → путь к файлу (model_instructions_file читает файл сам).
      * @append-system-prompt → содержимое файла с TOML-экранированием
      *   (developer_instructions принимает текст).
+     *
+     * Подставляются ВСЕ вхождения в элементе (одна семантика с watch-subagent.sh
+     * и PiAgentRunnerService::resolvePromptMarkers).
+     *
+     * @techdebt 2026-12-01: value-семантика слота @append-system-prompt расходится
+     * между потребителями контракта (A-CR-3 ревью TASK-feat-unified-profile-command-contract):
+     * здесь подставляется СОДЕРЖИМОЕ файла (TOML), навык run-subagent подставляет ПУТЬ.
+     * Расхождение зафиксировано в docs/guide/roles.md; унификация семантики — в задаче
+     * техдолга todo/backlog/TASK-techdebt-codex-user-prompt-slot.todo.md.
      *
      * Источники путей:
      * - systemPrompt VO-поле (файл роли от RunDynamicLoopAgentService)

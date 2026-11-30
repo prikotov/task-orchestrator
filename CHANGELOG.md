@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Единый контракт командных профилей (contract v2): профиль = полная команда с плейсхолдерами,
+оба потребителя исполняют её дословно. Несовместимое поведение: явные `--model`/`--provider`/`--reasoning`
+в навыке run-subagent больше не действуют для ролей с командным профилем (только в fallback-режиме).
+
+### Added
+
+- Слот `@user-prompt` командного профиля: подставляет финальный пользовательский промпт на своей позиции. Опционален: без него промпт доставляется по прежнему — PHP-оркестратор добавляет последним позиционным аргументом, `watch-subagent.sh` передаёт через stdin (обратная совместимость). Повтор слота — fail-fast до запуска. Поддержан в `PiAgentRunnerService`, `watch-subagent.sh` и connectivity-резолвере (TASK-feat-unified-profile-command-contract).
+- Валидатор pi-профилей: предупреждение (не ошибка), если команда таргетирует pi без машиночитаемых флагов `--mode json -p` — такой запуск даёт пустой поток без JSONL-событий (класс дефекта host TasK 21.11.2026). Предупреждение пишется оркестратором (logger `PiAgentRunnerService`) и `watch-subagent.sh` (stderr).
+- Интеграционный тест эквивалентности потребителей `ProfileContractEquivalenceTest`: один и тот же профиль даёт идентичный argv у `PiAgentRunnerService::buildCommand()` и `watch-subagent.sh` (кроме состава финального промпта).
+
+### Changed
+
+- `watch-subagent.sh` (скилл `run-subagent`, CONTRACT v2): командный профиль роли исполняется дословно — hard-coded per-runner шаблоны pi/codex уходят из основного пути и остаются deprecated fallback только для ролей с пустым профилем или при явном `--runner`, не совпавшем с исполняемым профиля (с предупреждением). Профиль с любой консольной командой (не только pi/codex) запускается без правок скрипта: для неизвестных раннеров успех определяется по exit-коду процесса, форматы вывода `text/tools/files` недоступны (только `raw`). Явные `--model`/`--provider`/`--reasoning` действуют только в fallback-режиме; слот `@append-system-prompt` подставляется путём к файлу роли (эквивалентно PHP-оркестратору). Extract метаданных provider/model/thinking сохранён (TASK-feat-unified-profile-command-contract).
+- `watch-subagent.sh`: полный текст промпта больше не пишется в run-log (риск утечки секретов и лишний объём): в дословном режиме элемент argv со слотом `@user-prompt` маскируется, вместо значения — отпечаток (длина + SHA-256); в fallback-режиме промпт по-прежнему идёт через stdin, лог argv не менялся.
+- `PiAgentRunnerService`: все именованные слоты (`@system-prompt`, `@append-system-prompt`, `@user-prompt`) подставляются внутри элемента (substring-семантика — единая с `watch-subagent.sh` и codex-раннером): встроенные формы `--system-prompt=@system-prompt` и `-c model_instructions_file=@append-system-prompt` теперь работают и в PHP; пара флаг/значение не дублируется. Повтор `@user-prompt` — fail-fast по вхождениям (в том числе два слота в одном элементе). Валидатор pi-профиля распознаёт встроенную форму `--mode=json` (ложные срабатывания на валидный профиль устранены).
+- `ProductionLikeConnectivityCommandResolverService`: слот `@user-prompt` подменяется тестовым промптом на своей позиции; без слота промпт по-прежнему добавляется последним позиционным аргументом.
+- `PiAgentRunnerService` (доработка архитектурного ревью 2026-12-01, A-CR-1/A-CR-2): слот `@system-prompt`/`@append-system-prompt` без резолвнутого значения — fail-fast `InvalidArgumentException` до запуска (литерал слота больше не уходит в CLI); в одном элементе подставляются ВСЕ вхождения слотов (несколько разных слотов в одном элементе допустимы — семантика едина с `watch-subagent.sh` и codex-раннером); подавление пары `--system-prompt` симметрично append-паре — по любому вхождению слота (не-флаговое встраивание `model_instructions_file=@system-prompt` больше не дублирует пару из запроса).
+- `validate:connectivity` (A-CR-4): повтор слота `@user-prompt` в команде роли — ошибка валидации (реальные потребители отклоняют дубль до запуска, валидация не должна одобрять профиль, который молча не запустится).
+- Документация: контракт слотов и примеры pi/codex/другого CLI — `docs/guide/roles.md`, скилл `run-subagent` (`SKILL.md`), примеры в `config/chains.yaml`; зафиксировано расхождение value-семантики `@append-system-prompt` в codex-профилях (PHP-раннер — содержимое/TOML, навык — путь; унификация — техдолг `todo/backlog/TASK-techdebt-codex-user-prompt-slot.todo.md`).
+
+### Fixed
+
+- `CodexAgentRunnerService`: исправлен путь к задаче техдолга в `@techdebt`-комментарии (`todo/backlog/TASK-techdebt-codex-user-prompt-slot.todo.md`, A-CR-5 ревью 2026-12-01).
+
+### Changed (breaking)
+
+- Проекты-потребители, вызывающие `watch-subagent.sh` с явными `--model`/`--provider`/`--reasoning` для ролей с командным профилем: переопределения игнорируются с предупреждением — переносите нужные флаги в командный профиль роли (`commands_by_complexity` или `command_profile`).
+- Командные профили codex в навыке: в дословном режиме скрипт больше не добавляет `-o last_message`, `--dangerously-bypass-approvals-and-sandbox`, `additional_instructions` и базовый системный промпт сам — профиль обязан быть полной командой (включая `-c model_instructions_file=@system-prompt`). Роли без командного профиля продолжают работать через deprecated fallback-шаблоны.
+- Роли с командным профилем через навык run-subagent: bootstrap-инструкция become-role и базовый системный промпт больше не добавляются скриптом — профиль обязан содержать слоты `@system-prompt`/`@append-system-prompt`, иначе роль и базовый промпт не инжектятся вовсе (перенесите слоты в командный профиль роли).
+
 ## [0.15.1] - 2026-11-12
 
 [Сравнение v0.15.0...v0.15.1](https://github.com/prikotov/task-orchestrator/compare/v0.15.0...v0.15.1)

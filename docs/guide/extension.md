@@ -375,7 +375,7 @@ chains:
 1. В YAML-конфигурации шаг ссылается на роль по имени: `role: backend_developer`
 2. `RolePromptBuilder` ищет файл `<roles_dir>/backend_developer_levsha.ru.md`
 3. Содержимое файла становится system prompt для агента
-4. `@system-prompt` в `command` резолвится в содержимое `prompt_file`
+4. `@system-prompt` в `command` резолвится в путь к файлу `prompt_file`
 
 ### Конфигурация роли в YAML
 
@@ -394,7 +394,7 @@ roles:
       - --model
       - glm-4.7
       - --system-prompt
-      - "@system-prompt"           # резолвится в содержимое prompt_file
+      - "@system-prompt"           # резолвится в путь к файлу prompt_file
       - --append-system-prompt
       - "@append-system-prompt"   # опционально
       - --tools
@@ -406,7 +406,7 @@ roles:
 | Поле | Обязательное | Описание |
 |---|---|---|
 | `prompt_file` | да | Путь к `.md` файлу (system prompt) |
-| `command` | да | CLI-команда. `@system-prompt` → содержимое файла |
+| `command` | да | CLI-команда со слотами: `@system-prompt` → путь к файлу промпта, `@append-system-prompt` → путь к файлу роли, `@user-prompt` → промпт задачи (контракт — `docs/guide/roles.md`) |
 | `fallback` | нет | Альтернативная команда при недоступности основного runner |
 
 ### Переопределение модели для cross-model verification

@@ -363,7 +363,7 @@ vendor/bin/task-orchestrator validate:connectivity --dry-run
 vendor/bin/task-orchestrator validate:connectivity --role=system_analyst_sherlock --timeout=30
 ```
 
-Проверяет top-level `roles` из `chains.yaml`: резолвит `@system-prompt`/`@append-system-prompt`, запускает `command` как argv array, добавляет минимальный user prompt последним argv-аргументом и считает роль успешной при exit code `0` и непустом stdout.
+Проверяет top-level `roles` из `chains.yaml`: резолвит слоты `@system-prompt`/`@append-system-prompt`/`@user-prompt`, запускает `command` как argv array; при отсутствии слота `@user-prompt` добавляет минимальный user prompt последним argv-аргументом и считает роль успешной при exit code `0` и непустом stdout. Повтор слота `@user-prompt` — ошибка конфигурации (fail-fast до запуска, как у реальных потребителей).
 
 ### Ручной запуск одного агента
 
