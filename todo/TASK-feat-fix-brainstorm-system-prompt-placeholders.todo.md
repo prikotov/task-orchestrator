@@ -48,6 +48,7 @@ status: in_progress
 
 ## 2. Context and Scope (Контекст и Границы)
 - In: `config/prompts/brainstorm/brainstorm_system.txt`.
+- Расширение scope, решение тимлида (Алекс, 2026-11-30) по OBS-4/OBS-5 полного ревью: дополнительно затронуты `src/Module/ChainDefinition/Domain/ValueObject/PromptConfigurationVo.php` (устаревший PHPDoc после переписывания промпта), `docs/guide/extension.md` (заметка о непосдстановке `${...}`) и новый линт-тест `tests/Integration/Module/ChainDefinition/.../ChainPromptDeadPlaceholderTest.php` (Should Have задачи).
 - Out: остальные 6 промптов цепочки (плейсхолдеров не содержат; их `%s` подставляются корректно).
 
 ## 3. Requirements (Требования, MoSCoW)
@@ -66,10 +67,19 @@ status: in_progress
 2. Прогнать smoke-сессию brainstorm, убедиться в чистоте system-промпта (step_*_1_system.md).
 
 ## 5. Definition of Done (Критерии приёмки)
-- [ ] Файл без `${...}`; smoke-сессия — system-промпт чистый.
+- [x] Файл без `${...}` — grep `config/` на `${`: 0 вхождений; зелёный ChainPromptDeadPlaceholderTest (§6).
+- [ ] Smoke-сессия — system-промпт чистый: перенесено на приёмку (live-сессия), осознанное отступление согласовано тимлидом — среда реализации без доступа к AI-провайдеру (см. §6).
 
 ## 6. Verification (Самопроверка)
-- grep `config/prompts/brainstorm` на `${`; инспекция step-файлов сессии.
+
+**Проверено статически (среда реализации без доступа к AI-провайдеру):**
+- grep `config/` на `${` — 0 вхождений; brainstorm_system.txt — чистая преамбула без плейсхолдеров, нейтральная для фасилитатора и участников.
+- Линт-тест `ChainPromptDeadPlaceholderTest` (реальный `config/chains.yaml`) — зелёный (19 assert'ов): резолв значений выполняется самим `ResolveYamlDynamicPromptsService` (боевая семантика файл/инлайн + trim, без ручного зеркала); счётчик проверенных промптов с `assertGreaterThan(0, ...)` исключает «вакуумный зелёный» прогон.
+- Мутационная чувствительность линта подтверждена ревью от 2026-11-30 (тест падает на исходном дефекте — литеральном `${toolsList}`).
+- `vendor/bin/phpunit`: 1802 tests, 5539 assertions, 2 skipped — OK; `vendor/bin/psalm`: exit 0; `phpcs` по изменённым файлам — 0 замечаний.
+
+**Перенесено на приёмку (live-сессия):**
+- Smoke-сессия brainstorm с инспекцией step-файлов `*_1_system.md`: в среде реализации нет доступа к AI-провайдеру. Осознанное отступление, согласовано тимлидом (Алекс, 2026-11-30, pi), перенос на приёмку (см. §5).
 
 ## 7. Risks and Dependencies (Риски и зависимости)
 - Host-копии (TasK) уже diverged — при фиксе вендора сверить формулировки (или принять host-версию как канон).
