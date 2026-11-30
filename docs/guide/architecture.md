@@ -667,5 +667,3 @@ task_orchestrator:
 Архитектурные правила зависимостей между слоями верифицируются через [Deptrac](https://github.com/qossmic/deptrac). Конфигурация — `depfile.yaml`. Результат: **0 violations**.
 
 Deptrac гарантирует, что Domain не зависит от Application/Infrastructure, Integration не нарушает границы, и слои соблюдаются.
-
-Тестовая битая ссылка: [несуществующий файл](nonexistent-broken-link-target.md)
