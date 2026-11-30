@@ -86,8 +86,9 @@ jobs:
       - run: make composer-host-smoke
   local-check:
     name: Local make check proof (marker)
-    # CI не запускает проверки (владелец, 2026-11-26) — верифицирует маркер
-    # локального make check; логика в bin/local-check-proof (цель Makefile: local-check-proof).
+    # CI не запускает проверки (владелец, 2026-11-26; подтверждено 2026-11-30 —
+    # «проверки локально, Actions не нагружаем») — верифицирует маркер локального
+    # make check; логика в bin/local-check-proof (цель Makefile: local-check-proof).
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
