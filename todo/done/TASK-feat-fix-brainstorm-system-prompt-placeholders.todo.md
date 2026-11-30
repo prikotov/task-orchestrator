@@ -3,7 +3,7 @@ type: fix
 created: 2026-11-22 14:45:00 (1795333500)
 due:
 started: 2026-11-30 15:26:31 (1796052391)
-completed:
+completed: 2026-11-30 16:18:30 (1796055510)
 cancelled:
 value: V2
 complexity: C1
@@ -19,8 +19,8 @@ reviewer:
 approver:
 informed: []
 branch: task/brainstorm-prompt-placeholders
-pr:
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/543
+status: done
 ---
 
 # TASK-feat-fix-brainstorm-system-prompt-placeholders: brainstorm_system.txt — мёртвые плейсхолдеры ${toolsList}/${guidelines} уходят в модель литерально
