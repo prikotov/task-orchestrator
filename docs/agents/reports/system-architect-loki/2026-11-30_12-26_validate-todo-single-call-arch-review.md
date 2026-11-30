@@ -2,8 +2,8 @@
 
 **Роль:** Архитектор Локи
 **Дата:** 2026-11-30
-**Объект:** ветка `task/validate-todo-single-call`, незакоммиченные изменения в рабочем дереве: [`Makefile`](../../../../Makefile) (цель `validate-todo`), [`todo/TASK-chore-validate-todo-single-call.todo.md`](../../../../todo/TASK-chore-validate-todo-single-call.todo.md); отчёт функционального ревью (untracked): [`docs/agents/reports/code-reviewer-backend/2026-11-30_12-13_validate-todo-single-call-review.md`](../code-reviewer-backend/2026-11-30_12-13_validate-todo-single-call-review.md)
-**Задача:** [TASK-chore-validate-todo-single-call](../../../../todo/TASK-chore-validate-todo-single-call.todo.md) (архитектурный трек; функциональное ревью пройдено — апрув содержательной части, верификация 2026-11-30 12:22)
+**Объект:** ветка `task/validate-todo-single-call`, незакоммиченные изменения в рабочем дереве: [`Makefile`](../../../../Makefile) (цель `validate-todo`), `todo/TASK-chore-validate-todo-single-call.todo.md`; отчёт функционального ревью (untracked): [`docs/agents/reports/code-reviewer-backend/2026-11-30_12-13_validate-todo-single-call-review.md`](../code-reviewer-backend/2026-11-30_12-13_validate-todo-single-call-review.md)
+**Задача:** `TASK-chore-validate-todo-single-call` (архитектурный трек; функциональное ревью пройдено — апрув содержательной части, верификация 2026-11-30 12:22)
 
 ---
 
@@ -20,7 +20,7 @@
 | Файл / артефакт | Предмет |
 | :--- | :--- |
 | [`Makefile:71-77`](../../../../Makefile) | цель `validate-todo`: цикл `for` по `find todo/ -maxdepth 1` заменён одним вызовом `php vendor/bin/todo-md validate todo --exclude=backlog,cancelled,done` |
-| [`todo/TASK-chore-validate-todo-single-call.todo.md`](../../../../todo/TASK-chore-validate-todo-single-call.todo.md) | постановка §7 (риски рекурсии), §8 (источники), §9 (согласование с PR #538) |
+| `todo/TASK-chore-validate-todo-single-call.todo.md` | постановка §7 (риски рекурсии), §8 (источники), §9 (согласование с PR #538) |
 | [`vendor/prikotov/todo-md`](../../../../vendor/prikotov/todo-md) v0.7.0 | контракт пакетной валидации: `Parser::findTodoFiles` (рекурсия + exclude), `bootstrap.php:427-469` (merge `--exclude` ∪ конфиг), `bootstrap.php:504-519` (пустая выборка — exit 0; ID-индекс по всему дереву включая архивы) |
 | [`.todo-md.php:37`](../../../../.todo-md.php) | конфиг `exclude = ['done','cancelled']` — вторая точка политики исключений |
 | [`.github/workflows/ci.yml`](../../../../.github/workflows/ci.yml) + дифф PR #538 | job `md-links` вызывает `make validate-todo`; комментарий о неполноте гейта — предмет отложенной синхронизации |
@@ -85,7 +85,7 @@ Makefile — точка входа и оркестрация: заголовок
 
 ### A-O-2 — §7 описывает риск рекурсии односторонне
 
-**Файл/строки:** [`todo/TASK-chore-validate-todo-single-call.todo.md:100`](../../../../todo/TASK-chore-validate-todo-single-call.todo.md) (§7, риск о подкаталогах).
+**Файл/строки:** `todo/TASK-chore-validate-todo-single-call.todo.md:100` (§7, риск о подкаталогах).
 
 **Суть:** зафиксирована только сторона «новые подкаталоги с активными задачами расширяют выборку». Зеркальный сценарий: новый архивоподобный каталог (дрейф форматов) краснит гейт предсуществующими ошибками. Это «громкое» и быстро лечится (`--exclude`), но слепая зона должна быть названа — принцип «красивая схема, а теперь при падении» применим и к выборке.
 
@@ -101,7 +101,7 @@ Makefile — точка входа и оркестрация: заголовок
 
 ### A-O-4 — правило владельца не записано в Конвенции (кандидат в отдельную задачу)
 
-**Файл/строки:** правило «циклы не строятся в Makefile, если инструмент умеет батч» (решение владельца, 2026-11-30) зафиксировано только в [`todo/TASK-chore-validate-todo-single-call.todo.md:105-106`](../../../../todo/TASK-chore-validate-todo-single-call.todo.md) (§8).
+**Файл/строки:** правило «циклы не строятся в Makefile, если инструмент умеет батч» (решение владельца, 2026-11-30) зафиксировано только в `todo/TASK-chore-validate-todo-single-call.todo.md:105-106` (§8).
 
 **Суть:** это стандарт для сборочного слоя, а не разовая правка. Пока правило живёт только в файле задачи, следующая правка Makefile с высокой вероятностью снова начнётся с цикла — прецедент уже был (N-1 PR #538). Чек-лист архитектурного ревью: «Новое архитектурное решение записано в ADR/Конвенции (при появлении)». Слепая зона подтверждена O-5 функционального ревью — независимый вывод совпал.
 
