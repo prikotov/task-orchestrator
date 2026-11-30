@@ -2,7 +2,7 @@
 type: chore
 created: 2026-11-30 04:51:39 (1796014299)
 due: 
-started: 
+started: 2026-11-30 04:52:26 (1796014346)
 completed: 
 cancelled: 
 value: V2
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: 
 author: Тимлид Алекс (pi)
-assignee: 
+assignee: Бэкендер Тони (pi)
 consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
+branch: task/validate-todo-single-call
 pr: 
-status: todo
+status: in_progress
 ---
 
 # TASK-chore-validate-todo-single-call: Цель validate-todo: один вызов todo-md validate с агрегированным кодом возврата
