@@ -3,7 +3,7 @@ type: chore
 created: 2026-11-30 12:11:37 (1796040697)
 due: 
 started: 2026-11-30 12:12:40 (1796040760)
-completed: 
+completed: 2026-11-30 12:19:55 (1796041195)
 cancelled: 
 value: V2
 complexity: C0
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/coding-standard-0-36-0
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/541
+status: done
 ---
 
 # TASK-chore-coding-standard-0-36-0: Подъём prikotov/coding-standard до v0.36.0
@@ -66,8 +66,8 @@ status: in_progress
 
 ## 5. Критерии приёмки (Definition of Done)
 - [x] v0.36.0 в lock; конфиг сохранён при `--force --no-config`.
-- [ ] `make check` зелёный (маркер последним коммитом); CI зелёный.
-- [ ] Задача в `done`, PR заполнен.
+- [x] `make check` зелёный (маркер последним коммитом); CI PR #541 — все job pass.
+- [x] Задача в `done`, PR заполнен.
 
 
 ## 6. Самопроверка (Verification)
@@ -91,4 +91,5 @@ php vendor/bin/todo-md validate
 ## История изменений (Change History)
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |
+| 2026-11-30 19:19:55 (1796041195) | Тимлид Алекс (pi) | Финализация: PR #541, CI зелёный, задача в done |
 | 2026-11-30 12:11:37 (1796040697) | Тимлид Алекс (pi) | Создание задачи |
