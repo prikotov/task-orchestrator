@@ -1,8 +1,8 @@
 ---
 type: fix
-created: 2026-11-22 14:05:00 (1795333500)
+created: 2026-11-22 14:45:00 (1795333500)
 due:
-started:
+started: 2026-11-30 15:26:31 (1796052391)
 completed:
 cancelled:
 value: V2
@@ -13,14 +13,14 @@ cost_fact:
 depends_on:
 epic:
 author: Лид Арагорн (pi, host: TasK)
-assignee:
+assignee: Бэкендер Тони (pi@glm-5.3-flash~high)
 consultants: []
 reviewer:
 approver:
 informed: []
-branch:
+branch: task/brainstorm-prompt-placeholders
 pr:
-status: todo
+status: in_progress
 ---
 
 # TASK-feat-fix-brainstorm-system-prompt-placeholders: brainstorm_system.txt — мёртвые плейсхолдеры ${toolsList}/${guidelines} уходят в модель литерально
@@ -39,6 +39,9 @@ status: todo
 - Заменить файл на чистый session-agnostic preamble без плейсхолдеров (нейтральный для фасилитатора и участников: «инструкции приходят user-промптами, формат ответа — строго по промпту; факты верифицировать инструментами; роль — отдельно role-file»).
 - Либо реализовать подстановку (сборка списка инструментов/гайдлайн на стороне оркестратора) — дороже, ценность сомнительна: список инструментов pi и так инжектирует harness'ом.
 - Host TasK уже исправил локальную копию 22.11.2026 (config/prompts/brainstorm/brainstorm_system.txt — намеренный drift до фикса вендора).
+
+### Ожидаемый результат (Expected Result)
+Каждый агент brainstorm-сессии получает чистый session-agnostic system-промпт: без литеральных `${toolsList}`/`${guidelines}` и мусорных инструкций. Проверка: smoke-сессия — step-файлы `*_system.md` не содержат `${...}`.
 
 ## 1. Concept and Goal (Концепция и Цель)
 - System-промпт агентов сессии не содержит мёртвых плейсхолдеров и мусорных инструкций.
