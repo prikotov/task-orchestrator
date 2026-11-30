@@ -73,9 +73,9 @@ status: in_progress
 4. Тесты (bash + PHP), обновление docs/guide/roles.md и примеров.
 
 ## 5. Definition of Done (Критерии приёмки)
-- [ ] Один и тот же профиль даёт консистентные вызовы в обоих потребителях (интеграционный тест).
-- [ ] Профиль с unknown-CLI (не pi/codex) исполняется скиллом verbatim.
-- [ ] Fallback для пустых профилей сохранён + warning; `make check` репозитория зелёный.
+- [x] Один и тот же профиль даёт консистентные вызовы в обоих потребителях (интеграционный тест `ProfileContractEquivalenceTest`, 6 кейсов; QA-мутационная проверка Хауса).
+- [x] Профиль с unknown-CLI (не pi/codex) исполняется скиллом verbatim (тесты `unknownCliProfileRunsVerbatim…`).
+- [x] Fallback для пустых профилей сохранён + warning; `make check` репозитория зелёный (1843 теста, 5734 assertions).
 
 ## 6. Verification (Самопроверка)
 - Golden-тесты собранных команд для pi/codex/unknown-CLI; прогон скилла и orchestrator на общем профиле.
