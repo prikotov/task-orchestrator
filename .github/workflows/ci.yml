@@ -84,61 +84,11 @@ jobs:
           php-version: '8.4'
 
       - run: make composer-host-smoke
-
-  # Лёгкие документные проверки (владелец, 2026-11-29): секунды на прогон, не дублируют
-  # тяжёлые проверки локального make check (psalm, phpunit и т.п. остаются локальными).
-  md-links:
-    name: Docs checks (md-links, validate-todo, validate-language)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-
-      # Инструменты проверок (validate-md-links, validate-language, todo-md) — require-dev,
-      # поэтому нужен полный composer install; проверки — секунды, кэш vendor по
-      # composer.lock их не пересчитывает. Полное время job — по факту первого прогона CI.
-      # validate-language работает в warning mode (exit 0) — осознанно, зеркалит make check;
-      # основной гейт — md-links. validate-todo — гейт неполный: цель Makefile возвращает код
-      # последнего файла цикла, падение не последнего файла job не краснит (кандидат в техдолг,
-      # на согласовании владельца).
-      - uses: actions/cache@v4
-        with:
-          path: vendor
-          key: composer-vendor-${{ runner.os }}-${{ hashFiles('composer.lock') }}
-          restore-keys: composer-vendor-${{ runner.os }}-
-
-      - run: composer install --no-interaction --prefer-dist
-
-      # Документация ссылается на gitignored пути: docs/conventions/, docs/git-workflow/,
-      # docs/todo-md/ (поставляются пакетами composer) и todo/AGENTS.md. Без материализации
-      # make md-links красный в чистом checkout на каждом PR (ревью 2026-11-29, CR-1:
-      # 125 битых ссылок в 33 файлах).
-      # Штатный механизм установки пакетных документов владельца (force-init, переписывание);
-      # те же команды — локальное штатное обновление, рецепт един для CI и локальной среды.
-      # coding-standard-init — без --force: в чистом checkout копирует свежие docs/conventions/,
-      # существующий трекаемый .coding-standard.php не трогает (аналога --no-config в команде
-      # нет — кандидат в техдолг апстрима, на согласовании владельца); --no-deptrac и
-      # --no-exceptions исключают запись трекаемых depfile.yaml и src/Common/Exception.
-      # todo-md init: --no-config защищает трекаемый .todo-md.php (project roles);
-      # todo/AGENTS.md пишется пакетной версией (gitignored, обновляется штатно этой же командой).
-      - name: Materialize package docs (force-init)
-        run: |
-          php vendor/bin/coding-standard-init --no-deptrac --no-exceptions
-          php vendor/bin/git-workflow-init --force
-          php vendor/bin/todo-md init --force --no-config
-
-      - run: make md-links
-      - run: make validate-todo
-      - run: make validate-language
-
   local-check:
     name: Local make check proof (marker)
-    # CI не запускает тяжёлые проверки (владелец, 2026-11-26) — job верифицирует маркер
-    # локального make check; лёгкие doc-проверки — в job md-links. Логика в
-    # bin/local-check-proof (цель Makefile: local-check-proof).
+    # CI не запускает проверки (владелец, 2026-11-26; подтверждено 2026-11-30 —
+    # «проверки локально, Actions не нагружаем») — верифицирует маркер локального
+    # make check; логика в bin/local-check-proof (цель Makefile: local-check-proof).
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
