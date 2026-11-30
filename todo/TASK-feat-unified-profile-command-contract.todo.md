@@ -2,7 +2,7 @@
 type: feat
 created: 2026-11-22 13:40:00 (1795326000)
 due:
-started:
+started: 2026-11-30 16:21:42 (1796055702)
 completed:
 cancelled:
 value: V3
@@ -13,14 +13,14 @@ cost_fact:
 depends_on:
 epic:
 author: Лид Арагорн (pi, host: TasK)
-assignee:
+assignee: Бэкендер Левша (pi@glm-5.3-flash~high)
 consultants: []
 reviewer:
 approver:
 informed: []
-branch:
+branch: task/unified-profile-command-contract
 pr:
-status: todo
+status: in_progress
 ---
 
 # TASK-feat-unified-profile-command-contract: Единый контракт consumption command_profiles (профиль = команда с плейсхолдерами, без per-runner шаблонов)
@@ -41,6 +41,9 @@ status: todo
   - runner-специфика (например, codex `-c model_instructions_file=...`) — остаётся ВНУТРИ профиля: каждый профиль и так таргетирует один runner, поэтому несоответствие «одна универсальная команда для всех CLV» не требуется.
 - `watch-subagent.sh`: убрать per-runner case-шаблоны в основной путь; взять профиль verbatim, подставить плейсхолдеры, дополнить только общими обязательствами (промпт, роль). Hardcoded шаблоны pi/codex оставить как fallback ТОЛЬКО для профилей с пустой командой (совместимость) и пометить deprecated.
 - Метаданные (provider/model/thinking для CLI-приоритетов и отчётов) — продолжить extracting из профиля (совместимо).
+
+### Ожидаемый результат (Expected Result)
+Один и тот же профиль даёт эквивалентные вызовы у всех потребителей: PHP-оркестратор и `watch-subagent.sh` исполняют команду профиля verbatim с подстановкой слотов; профиль с unknown-CLI запускается скиллом без правки скрипта; пустые профили уходят в deprecated fallback с предупреждением. Добавление нового runner-CLI — только новый профиль, без правок потребителей.
 
 ## 1. Concept and Goal (Концепция и Цель)
 - Один профиль = одна самодостаточная команда для ЛЮБОГО потребителя: PHP-оркестратор, bash-скилл, будущие consumers. Добавление нового runner-CLI не требует правки скилла — только нового профиля.
