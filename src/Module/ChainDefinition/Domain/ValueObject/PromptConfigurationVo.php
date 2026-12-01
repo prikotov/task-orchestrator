@@ -15,7 +15,7 @@ use InvalidArgumentException;
 final readonly class PromptConfigurationVo
 {
     /**
-     * @param string $brainstormSystemPrompt базовый системный промпт (упрощённый Pi default) для --system-prompt
+     * @param string $brainstormSystemPrompt базовый системный промпт (session-agnostic преамбула сессии) для --system-prompt
      * @param string $facilitatorAppendPrompt промпт фасилитатора для --append-system-prompt (%s → participants)
      * @param string $facilitatorStartPrompt промпт первого вызова фасилитатора (%s → topic)
      * @param string $facilitatorContinuePrompt промпт продолжения фасилитатора (%s → topic, %s → journal, %s → history)
