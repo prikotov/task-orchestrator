@@ -18,9 +18,9 @@
 #   скрипта: для раннеров, отличных от pi/codex, событийного контракта нет — успех
 #   определяется по exit-коду процесса после закрытия потока (generic-семантика),
 #   форматы text/tools/files недоступны (только raw).
-#   ПРОФИЛЬ — ЕДИНЫЙ ИСТОЧНИК ИСТИНЫ (решение владельца 2026-12-01): fallback-шаблоны
-#   pi/codex удалены. Роль без командного профиля — fail-fast ошибка запуска (это
-#   задача валидации конфигурации, а не fallback). Явные --runner/--provider/--model/
+#   ПРОФИЛЬ — ЕДИНЫЙ ИСТОЧНИК ИСТИНЫ: роль без командного профиля — fail-fast
+#   ошибка запуска (это задача валидации конфигурации, а не fallback).
+#   Явные --runner/--provider/--model/
 #   --reasoning — ПРОВЕРКИ СОГЛАСОВАННОСТИ: совпали с извлечённым из профиля — no-op
 #   (совместимость прежних вызовов); отличаются — fail-fast ошибка запуска (измените
 #   командный профиль, а не вызов).
@@ -91,8 +91,7 @@
 #                            watcher ждёт до hard-timeout. Убивает только реально
 #                            простаивающий (idle) процесс. Linux-only (/proc).
 #
-#   Env RUNNER/PROVIDER/MODEL/REASONING больше НЕ читаются: до решения владельца
-#   2026-12-01 они переопределяли fallback-шаблон; теперь команда берётся только
+#   Env RUNNER/PROVIDER/MODEL/REASONING не читаются: команда берётся только
 #   из командного профиля роли, а env для команды не используется.
 #
 # Наблюдаемость: каждый запуск пишет run-log в WATCH_LOG_DIR/<ts>-<runner>-<role>.log
@@ -124,9 +123,8 @@ OUTPUT="raw"
 ROLE_FILE=""
 # Явные CLI-флаги (--runner/--provider/--model/--reasoning) — проверки
 # согласованности с командным профилем роли, не источники значений: команда
-# берётся только из профиля. Env RUNNER/PROVIDER/MODEL/REASONING больше не
-# читаются — профиль единственный источник истины (contract v2, решение
-# владельца 2026-12-01).
+# берётся только из профиля. Env RUNNER/PROVIDER/MODEL/REASONING не читаются —
+# профиль единственный источник истины (contract v2).
 RUNNER_CLI=""
 PROVIDER_CLI=""
 MODEL_CLI=""
@@ -230,7 +228,7 @@ fi
 
 # Абсолютный путь к файлу роли: слот @append-system-prompt подставляет ROLE_FILE
 # в argv дословно — относительный --role-file зависел бы от рабочей директории
-# запуска (O-4 ревью 2026-12-01). PHP-потребитель передаёт путь из prompt_file.
+# запуска. PHP-потребитель передаёт путь из prompt_file.
 ROLE_FILE="$(cd "$(dirname "$ROLE_FILE")" && pwd)/$(basename "$ROLE_FILE")"
 
 # Обязателен один из параметров --task-id/--complexity: он выбирает командный
@@ -486,16 +484,16 @@ apply_role_profile_defaults() {
     PROFILE_COMMAND=()
     profile_command_b64="$(sed -n '7p' <<< "$profile_output")"
     if [[ -z "$profile_command_b64" ]]; then
-        # Профиль — единственный источник истины (contract v2, решение владельца
-        # 2026-12-01): роль без командного профиля не запускается — это задача
-        # валидации конфигурации, а не fallback (deprecated-шаблоны удалены).
+        # Профиль — единственный источник истины (contract v2): роль без
+        # командного профиля не запускается — это задача валидации конфигурации,
+        # а не fallback.
         echo "Ошибка: у роли '$role_name' нет командного профиля — задайте command_profile/commands_by_complexity в config/chains.yaml" >&2
         exit 1
     fi
     mapfile -d '' PROFILE_COMMAND < <(printf '%s' "$profile_command_b64" | base64 -d)
     # Сбой base64 -d не прерывает mapfile (process substitution): при ошибке
     # декодирования профиль молча стал бы пустым и запуск ушёл бы мимо команды
-    # роли (O-7 ревью 2026-12-01).
+    # роли.
     if [[ ${#PROFILE_COMMAND[@]} -eq 0 ]]; then
         echo "Ошибка: команда профиля роли '$role_name' пуста после декодирования base64 (строка 7 непуста) — проверьте chains.yaml" >&2
         exit 1
@@ -522,15 +520,15 @@ ROLE_NAME="$(derive_role_name "$ROLE_FILE")"
 apply_role_profile_defaults "$ROLE_NAME"
 
 # ============================================================================
-# Проверки согласованности явных флагов с командным профилем (contract v2,
-# решение владельца 2026-12-01): профиль — единственный источник истины.
+# Проверки согласованности явных флагов с командным профилем (contract v2):
+# профиль — единственный источник истины.
 # Совпало — no-op (совместимость прежних вызовов); отличается — fail-fast:
 # запуск команды профиля с чужими значениями — источник трудноуловимых
 # расхождений между вызовом и конфигурацией.
 # ============================================================================
 PROFILE_HAS_USER_PROMPT_SLOT=false
 # Индекс элемента RUNNER_CMD с подставленным промптом (слот @user-prompt);
-# -1 — слота нет. Используется для маскирования промпта в run-log (CR-4).
+# -1 — слота нет. Используется для маскирования промпта в run-log.
 USER_PROMPT_ARG_INDEX=-1
 # Метаданные (run-лог, отчёты, событийные фильтры) — только из профиля:
 # env RUNNER/PROVIDER/MODEL/REASONING и CLI-флаги значения не поставляют.
@@ -543,8 +541,8 @@ if [[ -n "$RUNNER_CLI" && "$RUNNER_CLI" != "$PROFILE_RUNNER" ]]; then
     echo "Ошибка: профиль роли '$ROLE_NAME' использует раннер '$PROFILE_RUNNER', передан --runner '$RUNNER_CLI'; профиль — единственный источник истины — измените командный профиль (config/chains.yaml)" >&2
     exit 1
 fi
-# Полировка O-5 ревью 2026-12-01: пустое значение профиля печатается не как (''),
-# а явной подсказкой «в профиле не задан».
+# Пустое значение профиля печатается не как (''), а явной подсказкой
+# «в профиле не задан» — подсказка сразу указывает, что исправить.
 profile_value_or_hint() {
     local value="$1" kind="$2"
     if [[ -n "$value" ]]; then
@@ -568,7 +566,7 @@ fi
 
 # Слот @user-prompt: подсчёт ВХОЖДЕНИЙ, не элементов (подстановка внутри
 # элемента тоже считается; два слота в одном элементе — тоже дубль: промпт
-# был бы подставлен дважды — O-1 ревью 2026-12-01).
+# был бы подставлен дважды).
 user_prompt_slot_count=0
 for profile_arg in "${PROFILE_COMMAND[@]}"; do
     slot_scan="$profile_arg"
@@ -588,8 +586,8 @@ fi
 # Валидатор профиля (Should Have): pi без машиночитаемых флагов --mode json -p
 # даёт пустой поток (класс дефекта host TasK 21.11.2026). Некритично: запуск продолжается.
 # Пара --mode json распознаётся в обеих формах — раздельные элементы и
-# встроенная --mode=json (CR-6 ревью 2026-12-01: equals-форма валидна,
-# ложный warning приучает игнорировать предупреждения).
+# встроенная --mode=json (equals-форма валидна; ложный warning приучает
+# игнорировать предупреждения).
 if [[ "$(basename "${PROFILE_COMMAND[0]}")" == "pi" ]]; then
     pi_mode_json=false
     pi_prev_arg=""
@@ -662,10 +660,9 @@ build_runner_command() {
     local profile_arg slot_index=0 patsub_was_on=0
     # patsub_replacement (bash >= 5.2, включён по умолчанию) разворачивает '&'
     # в replacement как совпавший паттерн, а '\&' — как литеральный '&': промпт
-    # «make check && push» молча превращался в мусор при подстановке
-    # ${var//slot/value} (CR-1 ревью 2026-12-01). Отключаем опцию на время
-    # подстановки слотов и восстанавливаем исходное состояние; на bash < 5.2
-    # и при выключенной опции — no-op.
+    # «make check && push» при подстановке ${var//slot/value} исказился бы
+    # молча. Отключаем опцию на время подстановки слотов и восстанавливаем
+    # исходное состояние; на bash < 5.2 и при выключенной опции — no-op.
     if shopt -q patsub_replacement 2>/dev/null; then
         patsub_was_on=1
         shopt -u patsub_replacement
@@ -842,8 +839,8 @@ log_run() {
 }
 
 prompt_fingerprint() {
-    # Отпечаток промпта для run-log без утечки содержимого (секреты/объём,
-    # CR-4 ревью 2026-12-01): длина + SHA-256 (sha256sum, fallback — shasum).
+    # Отпечаток промпта для run-log без утечки содержимого (секреты/объём):
+    # длина + SHA-256 (sha256sum, fallback — shasum).
     local hash
     hash=$(printf '%s' "$PROMPT" | sha256sum 2>/dev/null | awk '{print $1}')
     if [[ -z "$hash" ]]; then
@@ -1065,7 +1062,7 @@ emit_run_summary() {
         # consumer, на больших gaps.tsv (>64KB — буфер канала) head закрывает канал
         # после первой строки, sort ловит SIGPIPE, pipefail превращает присваивание
         # в 141 и errexit обрывает EXIT-trap успешного запуска
-        # (TASK-fix-watch-subagent-sigpipe-exit-141). Семантика прежняя: пустой
+        # (TASK-fix-watch-subagent-sigpipe-exit-141). Семантика: пустой
         # файл → пустая строка (${max_gap:-0}), нулевые гэпы → 0.
         max_gap=$(awk -F'\t' '{ gap = $2 + 0; if (gap > max) max = gap } END { if (NR > 0) print max }' "$GAPS_FILE" 2>/dev/null)
         avg_gap=$(awk -F'\t' '{s+=$2; n++} END {if(n>0) printf "%d", s/n; else print 0}' "$GAPS_FILE" 2>/dev/null)
@@ -1074,8 +1071,7 @@ emit_run_summary() {
     if [[ "$RUNNER" == "codex" ]]; then
         # Rollout-журналы и флаги codex настраиваются ВНУТРИ командного профиля
         # роли (профиль — единственный источник истины): скрипт флаги codex не
-        # добавляет и путь rollout-журнала не знает (O-7 ревью 2026-12-01 —
-        # прежняя константа codex_rollout_dir вводила в заблуждение).
+        # добавляет и путь rollout-журнала не знает.
         log_run "codex_flags=per-profile"
     fi
     log_run "=== END SUMMARY ==="
@@ -1267,7 +1263,7 @@ fi
 AGENT_PID=$!
 log_run "agent_started pid=$AGENT_PID prompt_bytes=$(printf '%s' "$PROMPT" | wc -c)"
 log_run "user_prompt_slot=$([[ "$PROFILE_HAS_USER_PROMPT_SLOT" == true ]] && echo yes || echo no)"
-# Полный промпт в run-log не пишется (секреты/объём, CR-4): в дословном режиме
+# Полный промпт в run-log не пишется (секреты/объём): в дословном режиме
 # элемент argv со слотом @user-prompt маскируется, вместо значения — отпечаток.
 if [[ "$USER_PROMPT_ARG_INDEX" -ge 0 ]]; then
     runner_cmd_redacted=()

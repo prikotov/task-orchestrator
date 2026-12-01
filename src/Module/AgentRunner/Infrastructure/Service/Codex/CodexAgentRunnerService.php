@@ -17,7 +17,7 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Lifecycle\
  *
  * Запускает команду командного профиля роли через Symfony Process.
  * Пустой профиль — fail-fast InvalidArgumentException (паритет с bash-контрактом
- * «профиль — единственный источник истины», решение владельца 2026-12-01).
+ * «профиль — единственный источник истины»).
  *
  * Runtime-жизненный цикл (создание Process, прокси-окружение, буферизация
  * stdout, liveness-ожидание, остановка) делегирован общему
@@ -81,8 +81,8 @@ final readonly class CodexAgentRunnerService implements CodexAgentRunnerServiceI
     {
         $command = $request->getCommand();
 
-        // Контракт командных профилей (паритет с watch-subagent.sh и PiAgentRunnerService,
-        // решение владельца 2026-12-01): пустой профиль роли — fail-fast, а не тихий runner-default.
+        // Контракт командных профилей (паритет с watch-subagent.sh и PiAgentRunnerService):
+        // пустой профиль роли — fail-fast, а не тихий runner-default.
         if ($command === []) {
             throw new InvalidArgumentException(sprintf(
                 'У роли "%s" нет командного профиля — задайте command_profile/commands_by_complexity в config/chains.yaml.',
@@ -175,7 +175,7 @@ final readonly class CodexAgentRunnerService implements CodexAgentRunnerServiceI
      * и PiAgentRunnerService::resolvePromptMarkers).
      *
      * @techdebt 2026-12-01: value-семантика слота @append-system-prompt расходится
-     * между потребителями контракта (A-CR-3 ревью TASK-feat-unified-profile-command-contract):
+     * между потребителями контракта (TASK-feat-unified-profile-command-contract):
      * здесь подставляется СОДЕРЖИМОЕ файла (TOML), навык run-subagent подставляет ПУТЬ.
      * Расхождение зафиксировано в docs/guide/roles.md; унификация семантики — в задаче
      * техдолга todo/backlog/TASK-techdebt-codex-user-prompt-slot.todo.md.

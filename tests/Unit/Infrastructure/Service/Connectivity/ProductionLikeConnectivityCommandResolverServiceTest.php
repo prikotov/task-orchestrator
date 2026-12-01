@@ -128,7 +128,7 @@ final class ProductionLikeConnectivityCommandResolverServiceTest extends TestCas
     #[Test]
     public function rejectsDuplicateUserPromptSlotLikeRealConsumers(): void
     {
-        // A-CR-4: дубль @user-prompt (в разных элементах и дважды в одном) реальные
+        // Дубль @user-prompt (в разных элементах и дважды в одном) реальные
         // потребители отклоняют fail-fast до запуска (PiAgentRunnerService,
         // watch-subagent.sh); validate:connectivity не должен одобрять профиль,
         // который молча не запустится (ложное зелёное хуже отсутствия проверки).

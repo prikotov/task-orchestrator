@@ -240,7 +240,7 @@ final class ChainDefinitionFactoryTest extends TestCase
     /**
      * Carrier-исключение InvalidFixIterationsException:
      * - наследует \InvalidArgumentException (backward-compat существующих обработчиков);
-     * - сохраняет прежний generic-текст (run-путь визуально неизменен);
+     * - сохраняет generic-текст (run-путь визуально неизменен);
      * - несёт raw-входные данные (chainName, steps, fixIterations) для detailed-диагностики
      *   в validate-пути через единый источник — коллектор.
      */

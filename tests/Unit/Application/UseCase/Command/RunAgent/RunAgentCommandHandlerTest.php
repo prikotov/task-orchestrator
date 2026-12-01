@@ -94,7 +94,7 @@ final class RunAgentCommandHandlerTest extends TestCase
             ->method('run')
             ->willReturnCallback(function (ChainRunRequestVo $request) use ($expectedResult): ChainRunResultVo {
                 // model из запроса — метаданные; значение совпадает с профилем
-                // (проверка согласованности), в argv не доставляется (CR-2).
+                // (проверка согласованности), в argv не доставляется.
                 self::assertSame('glm-5.3-flash', $request->getModel());
                 self::assertSame('read,write', $request->getTools());
                 self::assertSame('/tmp/work', $request->getWorkingDir());
@@ -362,7 +362,7 @@ final class RunAgentCommandHandlerTest extends TestCase
     #[Test]
     public function roleWithoutSystemPromptFileUsesRolePromptPath(): void
     {
-        // Роль без system_prompt_file: прежнее соглашение — системный промпт из
+        // Роль без system_prompt_file: системный промпт берётся из
         // файла роли (путь по конвенции каталога ролей), append-пара не нужна.
         $this->roleProfileProvider = $this->createMock(RoleProfileProviderInterface::class);
         $this->roleProfileProvider->method('loadRoleProfile')->willReturn(

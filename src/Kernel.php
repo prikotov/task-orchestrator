@@ -301,10 +301,9 @@ class Kernel extends BaseKernel implements PharRuntimePathsProviderInterface
     }
 
     /**
-     * Container-wide autoconfiguration для тегов, которые раньше объявлялись
-     * через module-local _instanceof. После перехода с resource: на PHAR-safe
-     * регистратор (ModuleServiceRegistrar) _instanceof больше не применяется
-     * (оно работало только к классам из resource: своего файла).
+     * Container-wide autoconfiguration для тегов: module-local _instanceof при
+     * PHAR-safe регистрации (ModuleServiceRegistrar) не применяется — оно
+     * действует только к классам из resource: своего файла.
      *
      * Container-wide autoconfig применяется ко всем сервисам с autoconfigured=true,
      * независимо от способа регистрации (resource: или регистратор) — единообразно

@@ -18,8 +18,8 @@ use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\Connectivi
  * user prompt последним позиционным аргументом (позиционным аргументом), если слот
  * `@user-prompt` в команде отсутствует. Повтор слота `@user-prompt` — ошибка (fail-fast):
  * реальные потребители (PiAgentRunnerService, watch-subagent.sh) отклоняют дубль до
- * запуска, валидация не должна одобрять профиль, который молча не запустится
- * (A-CR-4 ревью 2026-12-01). Слот-контракт — docs/guide/roles.md.
+ * запуска, валидация не должна одобрять профиль, который молча не запустится.
+ * Слот-контракт — docs/guide/roles.md.
  */
 final readonly class ProductionLikeConnectivityCommandResolverService implements ConnectivityCommandResolverInterface
 {
@@ -43,8 +43,8 @@ PROMPT;
         $command = $target->getCommand();
         $cleanupPaths = [];
 
-        // Повтор слота @user-prompt — fail-fast до создания temp-файлов (A-CR-4 ревью
-        // 2026-12-01): те же семантики, что у реальных потребителей — подсчёт вхождений
+        // Повтор слота @user-prompt — fail-fast до создания temp-файлов: те же
+        // семантики, что у реальных потребителей — подсчёт вхождений
         // (substring-семантика: два слота в одном элементе — тоже дубль).
         $userPromptOccurrences = $this->countMarkerOccurrences($command, self::USER_PROMPT_MARKER);
         if ($userPromptOccurrences > 1) {

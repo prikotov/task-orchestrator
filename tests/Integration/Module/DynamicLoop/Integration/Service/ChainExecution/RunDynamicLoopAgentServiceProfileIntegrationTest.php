@@ -28,7 +28,7 @@ use TaskOrchestrator\Common\Module\DynamicLoop\Integration\Service\ChainExecutio
 use TaskOrchestrator\Tests\Double\Component\BusTestFactory;
 
 /**
- * Интеграционный тест A-CR-1 (архитектурное ревью Локи): профиль с абсолютным
+ * Интеграционный тест: профиль с абсолютным
  * путём раннера в dynamic-цикле резолвится в реестр раннеров.
  *
  * DynamicLoop строит запрос без runnerName (RunDynamicLoopAgentService создаёт

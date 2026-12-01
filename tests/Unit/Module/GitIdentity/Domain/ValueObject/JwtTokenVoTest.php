@@ -63,7 +63,7 @@ final class JwtTokenVoTest extends TestCase
     #[Test]
     public function pastExpiryIsAllowedAndDetectedViaIsExpiredAt(): void
     {
-        // VO больше не читает системные часы в конструкторе (чистый детерминированный VO):
+        // VO не читает системные часы в конструкторе (чистый детерминированный VO):
         // past expiry не бросается; его определяет Application через isExpiredAt().
         $expiresAt = new DateTimeImmutable('-1 minute');
         $vo = new JwtTokenVo('jwt', $expiresAt);

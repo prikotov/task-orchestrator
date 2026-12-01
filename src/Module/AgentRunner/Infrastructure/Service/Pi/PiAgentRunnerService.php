@@ -19,7 +19,7 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Lifecycle\
  * Запускает pi через Symfony Process.
  * Команда роли (AgentRunRequestVo::$command) обязательна и исполняется как базовая:
  * пустой профиль — fail-fast InvalidArgumentException (паритет с bash-контрактом
- * «профиль — единственный источник истины», решение владельца 2026-12-01).
+ * «профиль — единственный источник истины»).
  * Пути к файлам промптов (--system-prompt, --append-system-prompt) передаются
  * как абсолютные пути — Pi читает файлы самостоятельно через existsSync-эвристику.
  * Значения с префиксом @ разрешаются как пути к файлам (содержимое подставляется inline).
@@ -35,9 +35,9 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Lifecycle\
  * единая с watch-subagent.sh, CodexAgentRunnerService и connectivity-резолвером:
  * `--system-prompt=@system-prompt`, `-c model_instructions_file=@append-system-prompt`);
  * подставляются ВСЕ вхождения в элементе — один элемент может нести несколько разных
- * слотов (A-CR-2 ревью 2026-12-01: семантика единая с watch-subagent.sh и codex-раннером).
- * Слот без резолвнутого значения — fail-fast InvalidArgumentException (A-CR-1 ревью
- * 2026-12-01): литерал слота в CLI — тихая порча запуска. Проверки «флаг уже присутствует»
+ * слотов (семантика единая с watch-subagent.sh и codex-раннером).
+ * Слот без резолвнутого значения — fail-fast InvalidArgumentException:
+ * литерал слота в CLI — тихая порча запуска. Проверки «флаг уже присутствует»
  * учитывают любое вхождение слота (не только флаговые формы --system-prompt=...), чтобы
  * пара флаг/значение не дублировалась (подавление пары system симметрично append-паре).
  * Повторное вхождение `@user-prompt` — fail-fast (по вхождениям, не элементам).
@@ -120,8 +120,8 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
     {
         $command = $request->getCommand();
 
-        // Контракт командных профилей (паритет с watch-subagent.sh, решение владельца
-        // 2026-12-01): пустой профиль роли — fail-fast, а не тихий runner-default.
+        // Контракт командных профилей (паритет с watch-subagent.sh): пустой
+        // профиль роли — fail-fast, а не тихий runner-default.
         if ($command === []) {
             throw new InvalidArgumentException(sprintf(
                 'У роли "%s" нет командного профиля — задайте command_profile/commands_by_complexity в config/chains.yaml.',
@@ -168,16 +168,15 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
 
         // Слот @user-prompt → финальный промпт (повтор вхождения — fail-fast).
         // Без слота промпт добавляется последним позиционным аргументом ПОСЛЕ
-        // всех дополнений (см. конец метода) — историческое поведение для
-        // профилей без слота.
+        // всех дополнений (см. конец метода) — совместимость для профилей без слота.
         [$hasUserPromptSlot, $command] = $this->resolveUserPromptSlot(
             $command,
             $this->processLifecycle->buildUserPrompt($request),
         );
 
         // Model: НЕ доставляется из запроса — модель задаёт командный профиль
-        // (профиль — единственный источник истины, решение владельца 2026-12-01;
-        // паритет с CodexAgentRunnerService). request->model — метаданные.
+        // (профиль — единственный источник истины; паритет с
+        // CodexAgentRunnerService). request->model — метаданные.
 
         // Tools — только если не задан в command
         if ($request->getTools() === '' && !in_array('--no-tools', $command, true)) {
@@ -190,7 +189,7 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
         // System prompt — только если не задан в command в любой форме: отдельный флаг,
         // встроенное значение (--system-prompt=...) или слот @system-prompt (в т.ч. не-флаговое
         // встраивание в значение элемента, напр. model_instructions_file=@system-prompt —
-        // A-CR-2 ревью 2026-12-01: подавление пары симметрично append-паре, по любому
+        // подавление пары симметрично append-паре, по любому
         // вхождению слота, иначе systemPrompt доставлялся бы дважды).
         // Собственный упрощённый промпт; схемы инструментов и навыки Pi сохраняются.
         if ($request->getSystemPrompt() !== null && !$hasSystemPromptSlot && !$this->hasSystemPromptFlag($command)) {
@@ -272,7 +271,7 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
      * продублирован. Единственное вхождение заменяется значением; отсутствие
      * слота — команда возвращается без изменений с флагом false: промпт
      * добавляет вызывающая сторона последним позиционным аргументом после
-     * всех дополнений (историческое поведение, см. buildCommand).
+     * всех дополнений (совместимость, см. buildCommand).
      *
      * @param list<string> $command
      * @param string $userPrompt финальный промпт (previous context + задача)
@@ -361,7 +360,7 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
      * профиля до запуска процесса.
      *
      * Пара `--mode json` распознаётся в обеих формах — раздельные элементы и
-     * встроенная `--mode=json` (CR-6 ревью 2026-12-01: equals-форма валидна).
+     * встроенная `--mode=json` (equals-форма валидна).
      *
      * @param list<string> $command командный профиль (как сконфигурирован, без резолва слотов)
      */
@@ -414,15 +413,14 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
      * Резолвит слоты @system-prompt и @append-system-prompt в элементах command
      * в пути к prompt-файлам роли (pi читает файлы сам, как codex model_instructions_file).
      *
-     * Слоты распознаются внутри элемента (substring-семантика — CR-2 ревью
-     * 2026-12-01: встроенные формы `--system-prompt=@system-prompt`,
+     * Слоты распознаются внутри элемента (substring-семантика: встроенные формы
+     * `--system-prompt=@system-prompt`,
      * `-c model_instructions_file=@append-system-prompt` подставляются так же,
      * как в watch-subagent.sh и CodexAgentRunnerService::resolvePromptSlots).
-     * Подставляются ВСЕ вхождения в элементе (A-CR-2 ревью 2026-12-01): один элемент
-     * может нести несколько разных слотов, как в watch-subagent.sh и codex-раннере —
-     * раньше резолвился только первый слот элемента и argv потребителей расходился.
-     * Слот без резолвнутого значения — fail-fast (A-CR-1 ревью 2026-12-01,
-     * InvalidArgumentException): литерал слота в CLI — тихая порча запуска
+     * Подставляются ВСЕ вхождения в элементе: один элемент может нести несколько
+     * разных слотов, как в watch-subagent.sh и codex-раннере.
+     * Слот без резолвнутого значения — fail-fast (InvalidArgumentException):
+     * литерал слота в CLI — тихая порча запуска
      * (pi получил бы, например, `--system-prompt '@system-prompt'`).
      * Источники путей:
      * - @system-prompt → request.systemPrompt (если это путь к существующему файлу)

@@ -154,7 +154,7 @@ final class CircuitBreakerAgentRunnerTest extends TestCase
         $runner->run($this->request);
         $runner->run($this->request); // → Open
 
-        // Теперь вызов блокируется (нет fallback)
+        // Вызов блокируется (нет fallback)
         $blockedResult = $runner->run($this->request);
 
         self::assertTrue($blockedResult->isError());
@@ -728,7 +728,7 @@ final class CircuitBreakerAgentRunnerTest extends TestCase
 
         $this->logger->method('warning');
 
-        // Конструктор только с 3 обязательными параметрами (как раньше)
+        // Конструктор только с 3 обязательными параметрами
         $runner = new CircuitBreakerAgentRunnerService(
             $this->innerRunner,
             $this->defaultState,
@@ -740,7 +740,7 @@ final class CircuitBreakerAgentRunnerTest extends TestCase
         $runner->run($this->request);
         $runner->run($this->request);
 
-        // Open → ошибка как раньше (нет fallback)
+        // Open → ошибка без fallback
         $result = $runner->run($this->request);
 
         self::assertTrue($result->isError());

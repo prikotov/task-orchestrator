@@ -17,7 +17,7 @@ use TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject\ExecutionRo
  * CommandHandler — запускает внешние процессы (I/O).
  *
  * Командный профиль роли (config/chains.yaml, command_profile/commands_by_complexity)
- * — единственный источник истины (решение владельца 2026-12-01, паритет с
+ * — единственный источник истины (паритет с
  * agent:orchestrate и watch-subagent.sh): профиль резолвится через
  * RoleProfileProviderInterface (ACL к ChainDefinition) до запуска агента.
  * Роль без профиля — fail-fast с исполнимой подсказкой; явные --runner/--model
@@ -53,7 +53,7 @@ final readonly class RunAgentCommandHandler
         // Имя раннера — без пути (basename): паритет с цепочным путём
         // (ExecuteAgentStepService::extractRunnerNameFromCommand) и watch-subagent.sh,
         // чтобы профиль с абсолютным путём (например /usr/local/bin/pi) резолвился
-        // в реестре раннеров так же, как agent:orchestrate (A-T-3 ревью Локи).
+        // в реестре раннеров так же, как agent:orchestrate.
         $profileRunner = basename($roleCommand[0]);
         $this->assertRunnerMatchesProfile($command, $profileRunner);
         $this->assertModelMatchesProfile($command, $roleCommand);

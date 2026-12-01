@@ -142,8 +142,8 @@ final class PiAgentRunnerTest extends TestCase
     #[Test]
     public function buildCommandDoesNotInjectRequestModelIntoExplicitCommand(): void
     {
-        // CR-2 (решение владельца 2026-12-01): модель задаёт командный профиль —
-        // model из запроса в непустую команду не доставляется (паритет с codex-раннером).
+        // Модель задаёт командный профиль: model из запроса в непустую команду
+        // не доставляется (паритет с codex-раннером).
         $request = new AgentRunRequestVo(
             role: 'test',
             task: 'task',
@@ -261,7 +261,7 @@ final class PiAgentRunnerTest extends TestCase
     #[Test]
     public function buildCommandResolvesEmbeddedSystemPromptSlotInsideElement(): void
     {
-        // CR-2: встроенная форма слота (--system-prompt=@system-prompt) подставляется
+        // Встроенная форма слота (--system-prompt=@system-prompt) подставляется
         // внутри элемента (substring-семантика, как в watch-subagent.sh и codex-раннере);
         // пара --system-prompt из request не дублируется.
         $tmpFile = (string) tempnam(sys_get_temp_dir(), 'pi_sys_');
@@ -292,7 +292,7 @@ final class PiAgentRunnerTest extends TestCase
     #[Test]
     public function buildCommandResolvesSystemPromptSlotInTomlStyleElement(): void
     {
-        // CR-2 (критерий приёмки ревью): runner-специфика внутри значения элемента
+        // runner-специфика внутри значения элемента
         // (TOML-стиль codex в профиле) — слот подставляется внутри элемента.
         $tmpFile = (string) tempnam(sys_get_temp_dir(), 'pi_sys_');
         file_put_contents($tmpFile, 'role prompt');
@@ -315,7 +315,7 @@ final class PiAgentRunnerTest extends TestCase
     #[Test]
     public function buildCommandResolvesEmbeddedAppendPromptSlotWithoutDuplicatePair(): void
     {
-        // CR-2: встроенный append-слот (--append-system-prompt=@append-system-prompt)
+        // Встроенный append-слот (--append-system-prompt=@append-system-prompt)
         // подставляется путём из runnerArgs; повторная пара из runnerArgs не добавляется.
         $tmpFile = (string) tempnam(sys_get_temp_dir(), 'pi_append_');
         file_put_contents($tmpFile, 'append prompt');
@@ -345,7 +345,7 @@ final class PiAgentRunnerTest extends TestCase
     #[Test]
     public function buildCommandRejectsSystemPromptSlotWithoutResolvableValue(): void
     {
-        // A-CR-1: слот есть, значения нет (systemPrompt — inline-текст, а не путь к файлу) —
+        // Слот есть, значения нет (systemPrompt — inline-текст, а не путь к файлу) —
         // fail-fast вместо тихого литерала '@system-prompt' в CLI.
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('@system-prompt');
@@ -361,7 +361,7 @@ final class PiAgentRunnerTest extends TestCase
     #[Test]
     public function buildCommandRejectsAppendPromptSlotWithoutResolvableValue(): void
     {
-        // A-CR-1: слот есть, значения нет (runnerArgs без --append-system-prompt) —
+        // Слот есть, значения нет (runnerArgs без --append-system-prompt) —
         // fail-fast вместо тихого литерала '@append-system-prompt' в CLI.
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('@append-system-prompt');
@@ -376,9 +376,9 @@ final class PiAgentRunnerTest extends TestCase
     #[Test]
     public function buildCommandResolvesAllSlotsInSingleElement(): void
     {
-        // A-CR-2: несколько разных слотов в одном элементе подставляются ВСЕ
-        // (раньше резолвился только первый — argv расходился с watch-subagent.sh
-        // и codex-раннером, где подставляются все).
+        // Несколько разных слотов в одном элементе подставляются ВСЕ;
+        // частичный резолв (только первый) дал бы argv, расходящийся
+        // с watch-subagent.sh и codex-раннером, где подставляются все.
         $sysFile = (string) tempnam(sys_get_temp_dir(), 'pi_sys_');
         $appendFile = (string) tempnam(sys_get_temp_dir(), 'pi_append_');
         file_put_contents($sysFile, 'base prompt');
@@ -411,7 +411,7 @@ final class PiAgentRunnerTest extends TestCase
     #[Test]
     public function buildCommandDoesNotDuplicateSystemPromptPairAfterNonFlagSlotEmbedding(): void
     {
-        // A-CR-2: подавление пары --system-prompt симметрично append-паре — по любому
+        // Подавление пары --system-prompt симметрично append-паре — по любому
         // вхождению слота, включая не-флаговое встраивание в значение элемента
         // (model_instructions_file=@system-prompt), иначе systemPrompt доставлялся бы
         // дважды: внутри элемента и парой из request.
@@ -489,7 +489,7 @@ final class PiAgentRunnerTest extends TestCase
     public function buildCommandSubstitutesUserPromptSlotInsideElement(): void
     {
         // Подстановка внутри элемента (embedded-слот) — единая substring-семантика
-        // с watch-subagent.sh и connectivity-резолвером (CR-2).
+        // с watch-subagent.sh и connectivity-резолвером.
         $command = $this->runner->buildCommand(new AgentRunRequestVo(
             role: 'test',
             task: 'write code',
@@ -521,7 +521,7 @@ final class PiAgentRunnerTest extends TestCase
     #[Test]
     public function buildCommandRejectsDuplicateUserPromptSlotWithinSingleElement(): void
     {
-        // O-1: fail-fast по вхождениям, не элементам — два слота внутри одного
+        // Fail-fast по вхождениям, не элементам — два слота внутри одного
         // элемента тоже дубль (документация обещает fail-fast на повтор слота).
         $request = new AgentRunRequestVo(
             role: 'test',
@@ -627,8 +627,8 @@ final class PiAgentRunnerTest extends TestCase
     #[Test]
     public function buildCommandDoesNotWarnForEqualsFormModeFlag(): void
     {
-        // CR-6: --mode=json — валидная встроенная форма пары --mode json;
-        // ложное срабатывание валидатора на equals-форму устранено.
+        // --mode=json — валидная встроенная форма пары --mode json;
+        // валидатор не должен давать ложный warning на equals-форму.
         $logger = new CapturingLoggerStub();
         $runner = $this->createRunnerWithLogger($logger);
 

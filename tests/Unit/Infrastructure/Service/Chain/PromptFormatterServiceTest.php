@@ -216,9 +216,8 @@ final class PromptFormatterServiceTest extends TestCase
     #[Test]
     public function buildAgentInvocationDoesNotInjectRequestModel(): void
     {
-        // CR-2 (решение владельца 2026-12-01): модель задаёт командный профиль —
-        // model из запроса в строку вызова не доставляется; строка соответствует
-        // фактическому argv раннера.
+        // Модель задаёт командный профиль: model из запроса в строку вызова
+        // не доставляется; строка вызова соответствует фактическому argv раннера.
         $request = new ChainRunRequestVo(
             role: 'analyst',
             task: 'Test',

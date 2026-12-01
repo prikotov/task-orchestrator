@@ -112,7 +112,7 @@ final readonly class PromptFormatterService implements PromptFormatterInterface
         $command = $request->getCommand();
 
         // Контракт командных профилей: пустой профиль — fail-fast (паритет с
-        // раннерами AgentRunner и watch-subagent.sh, решение владельца 2026-12-01).
+        // раннерами AgentRunner и watch-subagent.sh).
         if ($command === []) {
             throw new InvalidArgumentException(sprintf(
                 'У роли "%s" нет командного профиля — задайте command_profile/commands_by_complexity в config/chains.yaml.',

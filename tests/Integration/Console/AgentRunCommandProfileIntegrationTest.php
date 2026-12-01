@@ -47,7 +47,7 @@ use TaskOrchestrator\Console\Module\Orchestrator\Service\TaskComplexityResolverS
 use TaskOrchestrator\Tests\Double\Component\BusTestFactory;
 
 /**
- * Интеграционный тест CR-1: путь agent:run собирает argv через командный профиль
+ * Интеграционный тест: путь agent:run собирает argv через командный профиль
  * роли из реального config/chains.yaml — тот же ACL-путь, что agent:orchestrate
  * (RoleProfileProviderService → LoadRoleProfileQueryHandler → YamlChainLoaderService).
  *
@@ -99,7 +99,7 @@ final class AgentRunCommandProfileIntegrationTest extends TestCase
         // 1. Запрос ChainExecution несёт команду профиля роли (ACL-резолв).
         self::assertNotNull($this->capturedChainRequest);
         $command = $this->capturedChainRequest->getCommand();
-        self::assertNotSame([], $command, 'пустая команда = дефект CR-1 (раннер не получит профиль)');
+        self::assertNotSame([], $command, 'пустая команда — раннер не получит профиль');
         self::assertSame(
             self::GLM_FLASH_HIGH_PROFILE_PREFIX,
             array_slice($command, 0, count(self::GLM_FLASH_HIGH_PROFILE_PREFIX)),
@@ -138,7 +138,7 @@ final class AgentRunCommandProfileIntegrationTest extends TestCase
         self::assertFileExists($argv[$appendPromptIdx + 1]);
         self::assertStringEndsWith('docs/agents/roles/team/team_lead_alex.ru.md', $argv[$appendPromptIdx + 1]);
 
-        // Ровно один --model — из профиля (model из запроса не доставляется, CR-2).
+        // Ровно один --model — из профиля (model из запроса не доставляется).
         self::assertSame(1, count(array_keys($argv, '--model', true)));
         $modelIdx = (int) array_search('--model', $argv, true);
         self::assertSame('glm-5.3-flash', $argv[$modelIdx + 1]);

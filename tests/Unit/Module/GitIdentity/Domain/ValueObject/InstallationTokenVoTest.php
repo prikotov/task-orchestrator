@@ -97,7 +97,7 @@ final class InstallationTokenVoTest extends TestCase
     #[Test]
     public function pastExpiryIsAllowedAndDetectedViaIsUsableAt(): void
     {
-        // VO больше не читает системные часы в конструкторе (чистый детерминированный VO):
+        // VO не читает системные часы в конструкторе (чистый детерминированный VO):
         // past expiry не бросается; пригодность определяет Application через isUsableAt().
         $now = new DateTimeImmutable();
         $expiresAt = $now->modify('-1 minute');

@@ -35,7 +35,7 @@ final readonly class AgentDtoMapper
             // RunAgentCommandHandler (agent:run) и watch-subagent.sh. Сама команда
             // исполняется дословно (см. command ниже), basename — только резолв
             // имени в реестре: профиль с абсолютным путём (/usr/local/bin/pi)
-            // резолвится в 'pi' (A-T-3/A-CR-1 ревью Локи).
+            // резолвится в 'pi'.
             $runnerName = basename($valueObject->getCommand()[0]);
         }
         $runnerName = $runnerName ?? '';

@@ -391,7 +391,7 @@ YAML);
     public function explicitRunnerMatchingRoleCommandProfileRunsProfileVerbatim(): void
     {
         // --runner — проверка согласованности: совпал с раннером профиля — no-op,
-        // команда профиля исполняется дословно (совместимость прежних вызовов).
+        // команда профиля исполняется дословно (обратная совместимость вызовов).
         $this->runScript(arguments: ['--runner', 'codex']);
 
         self::assertSame('codex', trim((string) file_get_contents($this->runnerCaptureFile)));
@@ -436,8 +436,8 @@ YAML);
     #[Test]
     public function envRunnerModelProviderAndReasoningDoNotInfluenceCommand(): void
     {
-        // Решение владельца 2026-12-01: env RUNNER/PROVIDER/MODEL/REASONING больше
-        // не читаются — команда берётся только из командного профиля роли.
+        // env RUNNER/PROVIDER/MODEL/REASONING не читаются — команда берётся
+        // только из командного профиля роли.
         $process = $this->runScript(env: [
             'RUNNER' => 'pi',
             'PROVIDER' => 'env-provider',
@@ -492,7 +492,7 @@ YAML);
     {
         // codex-профиль не содержит --provider: явный --provider отличается от
         // извлечённого (пустого) — ошибка согласованности (не «только для pi»);
-        // пустое значение в профиле печатается подсказкой, а не ('') (O-5).
+        // пустое значение в профиле печатается подсказкой, а не ('').
         $process = $this->runScript(
             arguments: ['--provider', 'cli-provider'],
             expectSuccess: false,
@@ -508,8 +508,8 @@ YAML);
     #[Test]
     public function cliProviderMatchingProfileRunsProfileVerbatim(): void
     {
-        // O-1 ревью 2026-12-01: позитивный кейс — --provider совпал со значением
-        // из pi-профиля — no-op, команда профиля исполняется дословно.
+        // Позитивный кейс: --provider совпал со значением из pi-профиля —
+        // no-op, команда профиля исполняется дословно.
         $process = $this->runScript(roleFile: $this->piRoleFile, arguments: ['--provider', 'zai']);
 
         self::assertSame(0, $process->getExitCode());
@@ -522,8 +522,8 @@ YAML);
     #[Test]
     public function runnerMismatchMessageIncludesProfileHint(): void
     {
-        // O-5 ревью 2026-12-01: сообщение --runner — единственное без подсказки
-        // «измените командный профиль» — подсказка добавлена (паритет с остальными).
+        // Сообщение --runner сопровождается подсказкой
+        // «измените командный профиль» — паритет с остальными mismatch-сообщениями.
         $process = $this->runScript(arguments: ['--runner', 'pi'], expectSuccess: false);
 
         self::assertNotSame(0, $process->getExitCode());
@@ -533,9 +533,9 @@ YAML);
     #[Test]
     public function missingChainsConfigFailsFast(): void
     {
-        // O-3 ревью 2026-12-01: fail-fast ветка load_role_profile — конфигурация
-        // ролей не найдена (для проектов-потребителей без chains.yaml это
-        // breaking-поведение: тихого пропуска больше нет).
+        // Fail-fast ветка load_role_profile — конфигурация ролей не найдена:
+        // для проектов-потребителей без chains.yaml запуск завершается ошибкой,
+        // тихого пропуска нет.
         $process = $this->runScript(
             env: ['CHAINS_CONFIG' => $this->tempDir . '/no-such-chains.yaml'],
             expectSuccess: false,
@@ -550,7 +550,7 @@ YAML);
     #[Test]
     public function brokenYamlChainsConfigFailsFast(): void
     {
-        // O-3 ревью 2026-12-01: fail-fast ветка load_role_profile — битый YAML:
+        // Fail-fast ветка load_role_profile — битый YAML:
         // профиль не молча пропускается, запуск завершается ошибкой парсинга.
         file_put_contents($this->chainsConfig, "command_profiles: [битый yaml\nroles: \"незакрытая строка\n");
 
@@ -589,7 +589,7 @@ YAML);
     #[Test]
     public function cliOverridesMatchingProfileRunSuccessfully(): void
     {
-        // Совпадение явных флагов с профилем — no-op (совместимость прежних
+        // Совпадение явных флагов с профилем — no-op (обратная совместимость
         // вызовов): команда профиля исполняется дословно.
         $this->runScript(arguments: [
             '--runner', 'codex',
@@ -713,7 +713,7 @@ YAML);
     #[Test]
     public function duplicateUserPromptSlotWithinSingleElementFailsFast(): void
     {
-        // O-1: fail-fast по вхождениям, не элементам — два слота в одном элементе
+        // Fail-fast по вхождениям, не элементам — два слота в одном элементе
         // тоже дубль (иначе промпт подставился бы в элемент дважды).
         file_put_contents($this->chainsConfig, <<<'YAML'
 command_profiles:
@@ -734,9 +734,10 @@ YAML);
     #[Test]
     public function verbatimProfileDeliversPromptWithAmpersandsVerbatim(): void
     {
-        // CR-1: patsub_replacement (bash >= 5.2, включён по умолчанию) разворачивал
-        // '&' в replacement как совпавший слот, а '\&' — терял backslash: промпт
-        // молча портился. Регрессия: &, && и \& должны прийти в раннер дословно.
+        // patsub_replacement (bash >= 5.2, включён по умолчанию): '&' в промпте
+        // не должен искажаться при подстановке — '&' разворачивается в replacement
+        // как совпавший слот, '\&' теряет backslash, промпт молча портится.
+        // &, && и \& должны прийти в раннер дословно.
         file_put_contents($this->chainsConfig, <<<'YAML'
 command_profiles:
   worker_profile:
@@ -761,7 +762,7 @@ YAML);
     #[Test]
     public function runLogMasksPromptInVerbatimMode(): void
     {
-        // CR-4: полный промпт не должен попадать в run-log (секреты/объём):
+        // Полный промпт не должен попадать в run-log (секреты/объём):
         // в дословном режиме элемент argv со слотом маскируется, вместо значения —
         // отпечаток (длина + sha256). Профиль без слота логируется полностью —
         // см. runLogKeepsFullRunnerCmdWhenPromptGoesThroughStdin.
@@ -796,7 +797,7 @@ YAML);
     public function runLogKeepsFullRunnerCmdWhenPromptGoesThroughStdin(): void
     {
         // Профиль без слота @user-prompt: промпт идёт через stdin, argv промпта
-        // не содержит — полный runner_cmd в логе сохраняется (CR-4).
+        // не содержит — полный runner_cmd в логе сохраняется.
         file_put_contents($this->chainsConfig, <<<'YAML'
 command_profiles:
   worker_profile:
@@ -822,7 +823,7 @@ YAML);
     #[Test]
     public function piProfileWithEqualsFormFlagsDoesNotWarn(): void
     {
-        // CR-6: --mode=json — валидная встроенная форма пары --mode json;
+        // --mode=json — валидная встроенная форма пары --mode json;
         // валидатор не должен давать ложный warning на equals-форму.
         file_put_contents($this->chainsConfig, <<<'YAML'
 command_profiles:
@@ -1056,8 +1057,8 @@ YAML);
     #[Test]
     public function stallDoesNotKillCpuActiveProcessWithoutIoAndWaitsUntilSoftTimeout(): void
     {
-        // CPU-ветка liveness-детектора (замечание N3 ревью PR #512,
-        // TASK-techdebt-process-is-active-cpu-coverage): процесс молчит в потоке
+        // CPU-ветка liveness-детектора (TASK-techdebt-process-is-active-cpu-coverage):
+        // процесс молчит в потоке
         // и НЕ делает IO (чистый busy-loop, FAKE_RUNNER_HANG_CPU) → единственный
         // возможный источник дельты активности — CPU (ps -o times).
         // Детерминизм: CPU-дельта ps times квантуется целыми секундами, поэтому
@@ -1092,7 +1093,7 @@ YAML);
         self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
         $log = (string) file_get_contents($runLog);
 
-        // Минимум два heartbeat'а (N1 ревью cpu-coverage): первый тик — только
+        // Минимум два heartbeat'а: первый тик — только
         // консервативная база liveness (всегда active), настоящий CPU-замер —
         // со второго. Гарантия, что до soft-timeout была хотя бы одна
         // не-базовая дельта, исключает вырожденный проход при растянутом
@@ -1325,10 +1326,10 @@ YAML);
     #[Test]
     public function everyHostRoleProfileContainsRoleInjectionSlot(): void
     {
-        // Config-линт (решение владельца 2026-12-01): bootstrap-инструкция роли и
-        // базовый системный промпт доставляются ТОЛЬКО слотами командного профиля —
-        // скрипт больше ничего не добавляет (fallback-шаблоны удалены). Каждый
-        // профиль каждой роли host-конфига обязан нести @system-prompt или
+        // Config-линт: bootstrap-инструкция роли и базовый системный промпт
+        // доставляются ТОЛЬКО слотами командного профиля — скрипт сам ничего
+        // не добавляет. Каждый профиль каждой роли host-конфига обязан нести
+        // @system-prompt или
         // @append-system-prompt, иначе роль не дойдёт до агента.
         $configPath = dirname(__DIR__, 6) . '/config/chains.yaml';
         $config = Yaml::parseFile($configPath);
@@ -1495,8 +1496,7 @@ if [[ "${FAKE_RUNNER_HANG_ACTIVE:-0}" == "1" ]]; then
     # флеймит под нагрузкой: CPU-дельта ps times квантуется целыми секундами, и
     # у голодного процесса (<1 CPU-сек за окно) дельта = 0 при нулевом IO —
     # watcher/основной цикл признают процесс idle и убивают по stall раньше
-    # soft_timeout (TASK-test-watchsubagent-stall-flaky, воспроизведено
-    # taskset-голоданием 2026-11-26). Каждая запись инкрементирует wchar в
+    # soft_timeout (TASK-test-watchsubagent-stall-flaky). Каждая запись инкрементирует wchar в
     # /proc/<pid>/io без квантования; cadence 0.1 с привязан к wall-clock и даёт
     # несколько записей на каждое liveness-окно watcher'а.
     printf '{"type":"agent_start"}\n'

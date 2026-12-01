@@ -158,7 +158,7 @@ final class ProfileContractEquivalenceTest extends TestCase
     public function bothConsumersBuildEquivalentArgvForEmbeddedUserPromptSlot(): void
     {
         // Embedded-слот (подстановка внутри элемента, --prompt=@user-prompt):
-        // substring-семантика одинакова у обоих потребителей (CR-2).
+        // substring-семантика одинакова у обоих потребителей.
         $this->writeChainsConfig($this->profileWithEmbeddedUserPromptSlot);
         $this->runSkill();
 
@@ -187,9 +187,9 @@ final class ProfileContractEquivalenceTest extends TestCase
     #[Test]
     public function bothConsumersDeliverPromptWithAmpersandsVerbatim(): void
     {
-        // CR-1: промпт с '&', '&&' и '\&' доставляется дословно у обоих
-        // потребителей (bash patsub_replacement искажал '&' в replacement:
-        // «make check && push» превращался в «make check @user-prompt@user-prompt push»).
+        // Промпт с '&', '&&' и '\&' доставляется дословно у обоих потребителей:
+        // patsub_replacement (bash >= 5.2) искажает '&' в replacement —
+        // «make check && push» превращается в «make check @user-prompt@user-prompt push».
         $prompt = 'Run make check && git push R\&D "100% done"';
         $this->runSkill(prompt: $prompt);
 
@@ -218,7 +218,7 @@ final class ProfileContractEquivalenceTest extends TestCase
     #[Test]
     public function bothConsumersBuildEquivalentArgvForEmbeddedPathSlots(): void
     {
-        // CR-2: встроенные формы слотов путей (--system-prompt=@system-prompt,
+        // Встроенные формы слотов путей (--system-prompt=@system-prompt,
         // --append-system-prompt=@append-system-prompt) дают идентичный argv
         // у обоих потребителей; пара флаг/значение не дублируется.
         $this->writeChainsConfig($this->profileWithEmbeddedPathSlots);
@@ -239,9 +239,9 @@ final class ProfileContractEquivalenceTest extends TestCase
     #[Test]
     public function bothConsumersResolveAllSlotsInSingleElement(): void
     {
-        // A-CR-2: несколько разных слотов в одном элементе подставляются ВСЕ у обоих
-        // потребителей (раньше Pi резолвил только первый слот элемента — argv
-        // расходился с watch-subagent.sh, который подставляет все вхождения).
+        // Несколько разных слотов в одном элементе подставляются ВСЕ у обоих
+        // потребителей; частичный резолв (только первый слот элемента) дал бы argv,
+        // расходящийся с watch-subagent.sh, который подставляет все вхождения.
         $this->writeChainsConfig($this->profileWithMultiSlotElement);
         $this->runSkill();
 
