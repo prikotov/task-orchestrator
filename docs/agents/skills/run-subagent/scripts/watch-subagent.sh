@@ -20,10 +20,11 @@
 #   форматы text/tools/files недоступны (только raw).
 #   ПРОФИЛЬ — ЕДИНЫЙ ИСТОЧНИК ИСТИНЫ: роль без командного профиля — fail-fast
 #   ошибка запуска (это задача валидации конфигурации, а не fallback).
-#   Явные --runner/--provider/--model/
-#   --reasoning — ПРОВЕРКИ СОГЛАСОВАННОСТИ: совпали с извлечённым из профиля — no-op
-#   (совместимость прежних вызовов); отличаются — fail-fast ошибка запуска (измените
-#   командный профиль, а не вызов).
+#   Флагов --runner/--provider/--model/--reasoning НЕТ: значения runner/
+#   provider/model/reasoning извлекаются из командного профиля роли и из вызова
+#   не переопределяются. Любой нераспознанный аргумент вида --xxx — fail-fast
+#   ошибка запуска (не позиционный промпт); позиционный промпт без -- в начале
+#   и промпт через stdin работают как прежде.
 #
 # Использование:
 #   ./watch-subagent.sh -s <soft-timeout> [options] <<'PROMPT'
@@ -41,22 +42,16 @@
 #                            (default: 360 для всех раннеров).
 #   -o, --output         — формат вывода через запятую: raw, text, tools, files (default: raw).
 #   -r, --role-file <file> — путь к файлу описания роли (обязателен).
-#   --runner <runner>    — проверка согласованности: раннер из командного профиля
-#                          роли (любой CLI); совпал — no-op; отличается — ошибка запуска.
-#   --provider <string>  — проверка согласованности: совпал с --provider профиля —
-#                          no-op; отличается или в профиле нет — ошибка запуска.
-#   --model <string>     — проверка согласованности: совпал с --model профиля —
-#                          no-op; отличается или в профиле нет — ошибка запуска.
-#   --reasoning <string> — проверка согласованности: совпал с reasoning профиля
-#                          (--thinking/--reasoning или model_reasoning_effort) —
-#                          no-op; отличается — ошибка запуска.
 #   --task-id <TASK-*>   — прочитать complexity из файла задачи.
 #   --complexity <C0-C5> — явно задать сложность (приоритет над --task-id).
 #   Обязателен хотя бы один источник уровня: --task-id или --complexity
 #   (если переданы оба, действует --complexity). Запуск без уровня — ошибка
 #   (fail-fast): иначе тиры моделей commands_by_complexity не включаются
 #   и запуск незаметно уходит на базовый профиль.
-#   [prompt text]        — промпт. Если не указан — читается из stdin.
+#   [prompt text]        — промпт. Если не указан — читается из stdin. Аргумент,
+#                          начинающийся с «--», позиционным промптом не является:
+#                          нераспознанный флаг — ошибка запуска (см. выше); промпт,
+#                          начинающийся с «--», передавайте через stdin.
 #
 # Базовый системный промпт: по умолчанию scripts/subagent_system.txt (рядом со
 # скриптом). Если в config/chains.yaml у роли задан roles.<role>.system_prompt_file
@@ -121,14 +116,12 @@ SOFT_TIMEOUT=""
 WATCHER_INTERVAL="${WATCH_WATCHER_INTERVAL:-5}"
 OUTPUT="raw"
 ROLE_FILE=""
-# Явные CLI-флаги (--runner/--provider/--model/--reasoning) — проверки
-# согласованности с командным профилем роли, не источники значений: команда
-# берётся только из профиля. Env RUNNER/PROVIDER/MODEL/REASONING не читаются —
-# профиль единственный источник истины (contract v2).
-RUNNER_CLI=""
-PROVIDER_CLI=""
-MODEL_CLI=""
-REASONING_CLI=""
+# Флагов --runner/--provider/--model/--reasoning нет (удалены, решение
+# владельца): значения runner/provider/model/reasoning извлекаются только из
+# командного профиля роли. Нераспознанный аргумент вида --xxx — ошибка запуска,
+# а не позиционный промпт (защита от тихой порчи промпта). Env
+# RUNNER/PROVIDER/MODEL/REASONING не читаются — профиль единственный источник
+# истины (contract v2).
 TASK_ID=""
 COMPLEXITY=""
 
@@ -172,10 +165,6 @@ while [[ $# -gt 0 ]]; do
         -t|--stall-timeout) STALL_TIMEOUT="$2"; shift 2 ;;
         -o|--output)        OUTPUT="$2"; shift 2 ;;
         -r|--role-file)     ROLE_FILE="$2"; shift 2 ;;
-        --runner)           RUNNER_CLI="$2"; shift 2 ;;
-        --provider)         PROVIDER_CLI="$2"; shift 2 ;;
-        --model)            MODEL_CLI="$2"; shift 2 ;;
-        --reasoning)        REASONING_CLI="$2"; shift 2 ;;
         --task-id)          TASK_ID="$2"; shift 2 ;;
         --complexity)       COMPLEXITY="$2"; shift 2 ;;
         -h|--help)
@@ -185,15 +174,24 @@ while [[ $# -gt 0 ]]; do
             echo "  -t, --stall-timeout  секунд без событий до зависания (default: 360)"
             echo "  -o, --output         формат вывода через запятую: raw, text, tools, files (default: raw)"
             echo "  -r, --role-file <file> путь к файлу описания роли (обязателен)"
-            echo "  --runner <runner>    проверка согласованности с раннером командного профиля (любой CLI)"
-            echo "  --provider <string>  проверка согласованности с --provider командного профиля"
-            echo "  --model <string>     проверка согласованности с --model командного профиля"
-            echo "  --reasoning <string> проверка согласованности с reasoning командного профиля"
             echo "  --task-id <TASK-*>   прочитать complexity из файла задачи"
             echo "  --complexity <C0-C5> явно задать сложность (приоритет над --task-id)"
             echo "                       обязателен хотя бы один из --task-id/--complexity"
+            echo "  [prompt text]        промпт; если не задан — читается из stdin;"
+            echo "                       аргумент с «--» в начале — ошибка (не промпт)"
             echo "  -h, --help           эта справка"
+            echo
+            echo "  Значения runner/provider/model/reasoning берутся только из командного"
+            echo "  профиля роли (config/chains.yaml); переопределить их из вызова нельзя."
             exit 0
+            ;;
+        --*)
+            # Явное отвержение вместо прежнего «*) break» (который отправлял
+            # нераспознанный флаг в позиционный промпт, где флаг и значение
+            # молча становились текстом задачи). Нераспознанный --xxx — всегда
+            # ошибка запуска; промпт, начинающийся с «--», передавайте через stdin.
+            echo "Ошибка: неизвестный флаг '$1'; значения runner/provider/model/reasoning берутся из командного профиля роли (config/chains.yaml); см. --help" >&2
+            exit 1
             ;;
         *) break ;;
     esac
@@ -476,7 +474,7 @@ apply_role_profile_defaults() {
 
     # Глобальные: резолвнутая команда профиля (строка 7) и её исполняемый файл.
     # PROFILE_PROVIDER/MODEL/REASONING — метаданные из профиля (run-лог, отчёты,
-    # проверки согласованности CLI-флагов).
+    # событийные фильтры).
     PROFILE_RUNNER="$profile_runner"
     PROFILE_PROVIDER="$profile_provider"
     PROFILE_MODEL="$profile_model"
@@ -520,49 +518,20 @@ ROLE_NAME="$(derive_role_name "$ROLE_FILE")"
 apply_role_profile_defaults "$ROLE_NAME"
 
 # ============================================================================
-# Проверки согласованности явных флагов с командным профилем (contract v2):
-# профиль — единственный источник истины.
-# Совпало — no-op (совместимость прежних вызовов); отличается — fail-fast:
-# запуск команды профиля с чужими значениями — источник трудноуловимых
-# расхождений между вызовом и конфигурацией.
+# Метаданные командного профиля (contract v2): профиль — единственный источник
+# истины. Флагов --runner/--provider/--model/--reasoning нет (удалены, решение
+# владельца): нераспознанный --xxx отвергается парсером до этого места.
 # ============================================================================
 PROFILE_HAS_USER_PROMPT_SLOT=false
 # Индекс элемента RUNNER_CMD с подставленным промптом (слот @user-prompt);
 # -1 — слота нет. Используется для маскирования промпта в run-log.
 USER_PROMPT_ARG_INDEX=-1
 # Метаданные (run-лог, отчёты, событийные фильтры) — только из профиля:
-# env RUNNER/PROVIDER/MODEL/REASONING и CLI-флаги значения не поставляют.
+# env RUNNER/PROVIDER/MODEL/REASONING и вызов значения не поставляют.
 RUNNER="$PROFILE_RUNNER"
 PROVIDER="$PROFILE_PROVIDER"
 MODEL="$PROFILE_MODEL"
 REASONING="$PROFILE_REASONING"
-
-if [[ -n "$RUNNER_CLI" && "$RUNNER_CLI" != "$PROFILE_RUNNER" ]]; then
-    echo "Ошибка: профиль роли '$ROLE_NAME' использует раннер '$PROFILE_RUNNER', передан --runner '$RUNNER_CLI'; профиль — единственный источник истины — измените командный профиль (config/chains.yaml)" >&2
-    exit 1
-fi
-# Пустое значение профиля печатается не как (''), а явной подсказкой
-# «в профиле не задан» — подсказка сразу указывает, что исправить.
-profile_value_or_hint() {
-    local value="$1" kind="$2"
-    if [[ -n "$value" ]]; then
-        printf "'%s'" "$value"
-    else
-        printf 'в профиле %s не задан' "$kind"
-    fi
-}
-if [[ -n "$PROVIDER_CLI" && "$PROVIDER_CLI" != "$PROFILE_PROVIDER" ]]; then
-    echo "Ошибка: --provider '$PROVIDER_CLI' не совпадает с командным профилем роли '$ROLE_NAME' ($(profile_value_or_hint "$PROFILE_PROVIDER" "провайдер")); профиль — единственный источник истины — измените командный профиль (config/chains.yaml)" >&2
-    exit 1
-fi
-if [[ -n "$MODEL_CLI" && "$MODEL_CLI" != "$PROFILE_MODEL" ]]; then
-    echo "Ошибка: --model '$MODEL_CLI' не совпадает с командным профилем роли '$ROLE_NAME' ($(profile_value_or_hint "$PROFILE_MODEL" "модель")); профиль — единственный источник истины — измените командный профиль (config/chains.yaml)" >&2
-    exit 1
-fi
-if [[ -n "$REASONING_CLI" && "$REASONING_CLI" != "$PROFILE_REASONING" ]]; then
-    echo "Ошибка: --reasoning '$REASONING_CLI' не совпадает с командным профилем роли '$ROLE_NAME' ($(profile_value_or_hint "$PROFILE_REASONING" "reasoning")); профиль — единственный источник истины — измените командный профиль (config/chains.yaml)" >&2
-    exit 1
-fi
 
 # Слот @user-prompt: подсчёт ВХОЖДЕНИЙ, не элементов (подстановка внутри
 # элемента тоже считается; два слота в одном элементе — тоже дубль: промпт

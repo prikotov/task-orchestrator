@@ -388,34 +388,6 @@ YAML);
     }
 
     #[Test]
-    public function explicitRunnerMatchingRoleCommandProfileRunsProfileVerbatim(): void
-    {
-        // --runner — проверка согласованности: совпал с раннером профиля — no-op,
-        // команда профиля исполняется дословно (обратная совместимость вызовов).
-        $this->runScript(arguments: ['--runner', 'codex']);
-
-        self::assertSame('codex', trim((string) file_get_contents($this->runnerCaptureFile)));
-
-        $args = (string) file_get_contents($this->argsCaptureFile);
-        self::assertStringContainsString('--model role-model', $args);
-        self::assertStringContainsString('model_reasoning_effort="xhigh"', $args);
-    }
-
-    #[Test]
-    public function explicitRunnerMismatchFailsFast(): void
-    {
-        // --runner — проверка согласованности: не совпал с раннером командного
-        // профиля — ошибка запуска (профиль — единственный источник истины).
-        $process = $this->runScript(arguments: ['--runner', 'pi'], expectSuccess: false);
-
-        self::assertNotSame(0, $process->getExitCode());
-        self::assertStringContainsString("использует раннер 'codex'", $process->getErrorOutput());
-        self::assertStringContainsString("передан --runner 'pi'", $process->getErrorOutput());
-        self::assertStringContainsString('профиль — единственный источник истины', $process->getErrorOutput());
-        self::assertFileDoesNotExist($this->runnerCaptureFile, 'fail-fast before runner start');
-    }
-
-    #[Test]
     public function emptyProfileFailsFastWithValidationError(): void
     {
         // Решение владельца 2026-12-01: fallback-шаблоны удалены — роль без
@@ -425,7 +397,7 @@ roles:
   backend_developer_levsha: {}
 YAML);
 
-        $process = $this->runScript(arguments: ['--runner', 'pi'], expectSuccess: false);
+        $process = $this->runScript(expectSuccess: false);
 
         self::assertNotSame(0, $process->getExitCode());
         self::assertStringContainsString('нет командного профиля', $process->getErrorOutput());
@@ -452,82 +424,6 @@ YAML);
         self::assertStringNotContainsString('env-model', $args);
         self::assertStringNotContainsString('env-provider', $args);
         self::assertSame(0, $process->getExitCode());
-    }
-
-    #[Test]
-    public function cliModelMismatchWithProfileFailsFast(): void
-    {
-        // --model — проверка согласованности: значение отличается от извлечённого
-        // из профиля — ошибка запуска с подсказкой «измените командный профиль».
-        $process = $this->runScript(
-            arguments: ['--model', 'cli-model'],
-            expectSuccess: false,
-        );
-
-        self::assertNotSame(0, $process->getExitCode());
-        self::assertStringContainsString("--model 'cli-model' не совпадает", $process->getErrorOutput());
-        self::assertStringContainsString("('role-model')", $process->getErrorOutput());
-        self::assertStringContainsString('измените командный профиль', $process->getErrorOutput());
-        self::assertFileDoesNotExist($this->runnerCaptureFile, 'fail-fast before runner start');
-    }
-
-    #[Test]
-    public function cliReasoningMismatchWithProfileFailsFast(): void
-    {
-        // --reasoning — проверка согласованности: профиль codex задаёт reasoning
-        // через model_reasoning_effort, извлекается «xhigh» — «medium» отличается.
-        $process = $this->runScript(
-            arguments: ['--reasoning', 'medium'],
-            expectSuccess: false,
-        );
-
-        self::assertNotSame(0, $process->getExitCode());
-        self::assertStringContainsString("--reasoning 'medium' не совпадает", $process->getErrorOutput());
-        self::assertStringContainsString("('xhigh')", $process->getErrorOutput());
-        self::assertFileDoesNotExist($this->runnerCaptureFile, 'fail-fast before runner start');
-    }
-
-    #[Test]
-    public function cliProviderMismatchWithProfileFailsFast(): void
-    {
-        // codex-профиль не содержит --provider: явный --provider отличается от
-        // извлечённого (пустого) — ошибка согласованности (не «только для pi»);
-        // пустое значение в профиле печатается подсказкой, а не ('').
-        $process = $this->runScript(
-            arguments: ['--provider', 'cli-provider'],
-            expectSuccess: false,
-        );
-
-        self::assertNotSame(0, $process->getExitCode());
-        self::assertStringContainsString("--provider 'cli-provider' не совпадает", $process->getErrorOutput());
-        self::assertStringContainsString('в профиле провайдер не задан', $process->getErrorOutput());
-        self::assertStringContainsString('измените командный профиль', $process->getErrorOutput());
-        self::assertFileDoesNotExist($this->runnerCaptureFile, 'fail-fast before runner start');
-    }
-
-    #[Test]
-    public function cliProviderMatchingProfileRunsProfileVerbatim(): void
-    {
-        // Позитивный кейс: --provider совпал со значением из pi-профиля —
-        // no-op, команда профиля исполняется дословно.
-        $process = $this->runScript(roleFile: $this->piRoleFile, arguments: ['--provider', 'zai']);
-
-        self::assertSame(0, $process->getExitCode());
-        self::assertSame('pi', trim((string) file_get_contents($this->runnerCaptureFile)));
-        $args = (string) file_get_contents($this->argsCaptureFile);
-        self::assertStringContainsString('--provider zai', $args);
-        self::assertStringContainsString('--model pi-role-model', $args);
-    }
-
-    #[Test]
-    public function runnerMismatchMessageIncludesProfileHint(): void
-    {
-        // Сообщение --runner сопровождается подсказкой
-        // «измените командный профиль» — паритет с остальными mismatch-сообщениями.
-        $process = $this->runScript(arguments: ['--runner', 'pi'], expectSuccess: false);
-
-        self::assertNotSame(0, $process->getExitCode());
-        self::assertStringContainsString('измените командный профиль (config/chains.yaml)', $process->getErrorOutput());
     }
 
     #[Test]
@@ -562,44 +458,74 @@ YAML);
     }
 
     #[Test]
-    public function cliProviderMismatchWithGenericProfileFailsFast(): void
+    public function unknownCliFlagFailsFastInsteadOfLandingInPrompt(): void
     {
-        // generic-профиль (unknown CLI) без --provider: явный --provider не
-        // совпадает с извлечённым из профиля — та же ошибка согласованности.
-        file_put_contents($this->chainsConfig, <<<'YAML'
-command_profiles:
-  worker_profile:
-    command:
-      - fakeworker
-      - run
-      - --flag
-      - value
-roles:
-  backend_developer_levsha:
-    command_profile: worker_profile
-YAML);
-
-        $process = $this->runScript(arguments: ['--provider', 'cli-provider'], expectSuccess: false);
+        // Флаги --runner/--provider/--model/--reasoning удалены (решение владельца):
+        // нераспознанный --флаг — явная ошибка запуска, а не позиционный промпт
+        // (старый парсер «*) break» молча превращал «--model foo» в текст задачи).
+        $process = $this->runScript(arguments: ['--model', 'cli-model'], expectSuccess: false);
 
         self::assertNotSame(0, $process->getExitCode());
-        self::assertStringContainsString("--provider 'cli-provider' не совпадает", $process->getErrorOutput());
-        self::assertFileDoesNotExist($this->runnerCaptureFile);
+        self::assertStringContainsString("неизвестный флаг '--model'", $process->getErrorOutput());
+        self::assertStringContainsString('значения runner/provider/model/reasoning берутся из командного профиля роли (config/chains.yaml)', $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'fail-fast before runner start');
+        self::assertFileDoesNotExist($this->argsCaptureFile, 'flag must not silently land in the prompt argv');
     }
 
     #[Test]
-    public function cliOverridesMatchingProfileRunSuccessfully(): void
+    public function removedRunnerFlagIsRejectedEvenWhenItMatchesProfile(): void
     {
-        // Совпадение явных флагов с профилем — no-op (обратная совместимость
-        // вызовов): команда профиля исполняется дословно.
-        $this->runScript(arguments: [
-            '--runner', 'codex',
-            '--model', 'role-model',
-            '--reasoning', 'xhigh',
-        ]);
+        // Флага --runner больше нет: значение, совпадающее с раннером профиля,
+        // всё равно отвергается — флага не существует, а не «no-op при совпадении».
+        $process = $this->runScript(
+            arguments: ['--runner', 'pi'],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+        );
 
-        $args = (string) file_get_contents($this->argsCaptureFile);
-        self::assertStringContainsString('--model role-model', $args);
-        self::assertStringContainsString('model_reasoning_effort="xhigh"', $args);
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString("неизвестный флаг '--runner'", $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'fail-fast before runner start');
+    }
+
+    #[Test]
+    public function positionalPromptArgumentWithoutLeadingDashesStillWorks(): void
+    {
+        // Позиционный промпт (не начинающийся с «--») по-прежнему доставляется:
+        // профиль без слота @user-prompt — через stdin раннера.
+        $this->runScript(prompt: 'Обычный позиционный промпт задачи');
+
+        self::assertSame(
+            'Обычный позиционный промпт задачи',
+            trim((string) file_get_contents($this->stdinCaptureFile)),
+        );
+    }
+
+    #[Test]
+    public function promptThroughScriptStdinStillWorks(): void
+    {
+        // Промпт, поданный на stdin самого скрипта (основной путь скилла),
+        // читается и доставляется раннеру — отвержение флагов его не затронуло.
+        $this->runScript(stdin: 'Stdin-промпт сабагента');
+
+        self::assertSame(
+            'Stdin-промпт сабагента',
+            trim((string) file_get_contents($this->stdinCaptureFile)),
+        );
+    }
+
+    #[Test]
+    public function helpDoesNotAdvertiseRemovedFlags(): void
+    {
+        // --help больше не рекламирует удалённые флаги.
+        $help = $this->runScript(arguments: ['--help']);
+
+        self::assertSame(0, $help->getExitCode());
+        self::assertStringNotContainsString('--runner', $help->getOutput());
+        self::assertStringNotContainsString('--provider', $help->getOutput());
+        self::assertStringNotContainsString('--model', $help->getOutput());
+        self::assertStringNotContainsString('--reasoning', $help->getOutput());
+        self::assertStringContainsString('берутся только из командного', $help->getOutput());
     }
 
     #[Test]
@@ -633,7 +559,7 @@ YAML);
         self::assertStringContainsString('--thinking high', $args);
     }
 
-    // ──── Контракт v2: дословный профиль, проверки согласованности, валидатор ────────
+    // ──── Контракт v2: дословный профиль, валидатор ────────
 
     #[Test]
     public function unknownCliProfileRunsVerbatimWithoutScriptChanges(): void
@@ -877,7 +803,7 @@ YAML);
     public function piRunnerDoesNotTreatAgentEndInToolResultAsSuccessEvent(): void
     {
         $process = $this->runScript(
-            arguments: ['--runner', 'pi', '-o', 'text'],
+            arguments: ['-o', 'text'],
             env: [
                 'FAKE_RUNNER_EVENTS' => implode("\n", [
                     '{"type":"tool_execution_end","result":{"content":[{"type":"text","text":"Read agent_end from a file."}]}}',
@@ -897,7 +823,7 @@ YAML);
     public function codexRunnerCompletesOnTurnCompletedAndExtractsItemText(): void
     {
         $process = $this->runScript(
-            arguments: ['--runner', 'codex', '-o', 'text'],
+            arguments: ['-o', 'text'],
             env: [
                 'FAKE_RUNNER_EVENTS' => implode("\n", [
                     '{"type":"item.completed","item":{"type":"agent_message","text":"Codex OK"}}',
@@ -942,13 +868,13 @@ YAML);
         $codexLogDir = $this->tempDir . '/codex-logs';
 
         $this->runScript(
-            arguments: ['--runner', 'pi'],
+            arguments: [],
             env: ['WATCH_LOG_DIR' => $piLogDir],
             roleFile: $this->piRoleFile,
             stallTimeout: null,
         );
         $this->runScript(
-            arguments: ['--runner', 'codex'],
+            arguments: [],
             env: ['WATCH_LOG_DIR' => $codexLogDir],
             stallTimeout: null,
         );
@@ -968,13 +894,13 @@ YAML);
         $codexLogDir = $this->tempDir . '/codex-logs';
 
         $this->runScript(
-            arguments: ['--runner', 'pi'],
+            arguments: [],
             env: ['WATCH_LOG_DIR' => $piLogDir],
             roleFile: $this->piRoleFile,
             stallTimeout: 120,
         );
         $this->runScript(
-            arguments: ['--runner', 'codex'],
+            arguments: [],
             env: ['WATCH_LOG_DIR' => $codexLogDir],
             stallTimeout: 120,
         );
@@ -991,7 +917,7 @@ YAML);
     public function codexRunnerPrefersTurnCompletedItemsOverItemCompletedFallback(): void
     {
         $process = $this->runScript(
-            arguments: ['--runner', 'codex', '-o', 'text'],
+            arguments: ['-o', 'text'],
             env: [
                 'FAKE_RUNNER_EVENTS' => implode("\n", [
                     '{"type":"item.completed","item":{"type":"agent_message","content":[{"type":"text","text":"Fallback text"}]}}',
@@ -1007,7 +933,7 @@ YAML);
     public function codexRunnerFailsOnTurnFailed(): void
     {
         $process = $this->runScript(
-            arguments: ['--runner', 'codex'],
+            arguments: [],
             env: [
                 'FAKE_RUNNER_EVENTS' => '{"type":"turn.failed","error":{"message":"boom"}}' . "\n",
             ],
@@ -1028,7 +954,7 @@ YAML);
         $logDir = $this->tempDir . '/logs';
 
         $process = $this->runScript(
-            arguments: ['-t', '999', '-m', '60', '--runner', 'pi'],
+            arguments: ['-t', '999', '-m', '60'],
             env: [
                 'FAKE_RUNNER_HANG' => '1',
                 'WATCH_WATCHER_INTERVAL' => '1',
@@ -1076,7 +1002,7 @@ YAML);
         $logDir = $this->tempDir . '/logs';
 
         $process = $this->runScript(
-            arguments: ['-s', '8', '-t', '30', '-m', '30', '--runner', 'pi'],
+            arguments: ['-s', '8', '-t', '30', '-m', '30'],
             env: [
                 'FAKE_RUNNER_HANG_CPU' => '1',
                 'WATCH_WATCHER_INTERVAL' => '3',
@@ -1140,7 +1066,7 @@ YAML);
         $logDir = $this->tempDir . '/logs';
 
         $process = $this->runScript(
-            arguments: ['-s', '4', '-t', '2', '-m', '30', '--runner', 'pi'],
+            arguments: ['-s', '4', '-t', '2', '-m', '30'],
             env: [
                 'FAKE_RUNNER_HANG_ACTIVE' => '1',
                 'WATCH_WATCHER_INTERVAL' => '1',
@@ -1168,7 +1094,7 @@ YAML);
         $logDir = $this->tempDir . '/logs';
 
         $process = $this->runScript(
-            arguments: ['-s', '30', '-t', '2', '-m', '60', '--runner', 'pi'],
+            arguments: ['-s', '30', '-t', '2', '-m', '60'],
             env: [
                 'FAKE_RUNNER_HANG' => '1',
                 'WATCH_WATCHER_INTERVAL' => '1',
@@ -1197,7 +1123,7 @@ YAML);
         $logDir = $this->tempDir . '/logs';
 
         $process = $this->runScript(
-            arguments: ['-s', '30', '-t', '2', '-m', '60', '--runner', 'pi'],
+            arguments: ['-s', '30', '-t', '2', '-m', '60'],
             env: [
                 'FAKE_RUNNER_HANG_ACTIVE' => '1',
                 'WATCH_STALL_RESPECT_LIVENESS' => '0',
@@ -1230,7 +1156,7 @@ YAML);
         $streamCount = 50000;
 
         $process = $this->runScript(
-            arguments: ['--runner', 'pi', '-o', 'text,files'],
+            arguments: ['-o', 'text,files'],
             env: [
                 'FAKE_RUNNER_STREAM_COUNT' => (string) $streamCount,
                 'FAKE_RUNNER_EVENTS' => implode("\n", [
@@ -1288,7 +1214,7 @@ YAML);
         $uniqueTypes = 10000;
 
         $process = $this->runScript(
-            arguments: ['--runner', 'pi', '-o', 'text'],
+            arguments: ['-o', 'text'],
             env: [
                 'FAKE_RUNNER_UNIQUE_TYPES' => (string) $uniqueTypes,
                 'FAKE_RUNNER_EVENTS' => implode("\n", [
@@ -1394,6 +1320,7 @@ YAML);
         ?int $hardTimeout = 4,
         float $processTimeout = 10.0,
         bool $injectDefaultComplexity = true,
+        ?string $stdin = null,
     ): Process {
         $projectRoot = dirname(__DIR__, 6);
         $script = $projectRoot . '/docs/agents/skills/run-subagent/scripts/watch-subagent.sh';
@@ -1429,8 +1356,12 @@ YAML);
             $arguments = [...$arguments, '--complexity', 'C3'];
         }
 
+        // stdin задан — промпт подаётся на вход самого скрипта (его «промпт из
+        // stdin»), позиционный аргумент не передаётся.
+        $positionalArguments = $stdin !== null ? [] : [$prompt];
+
         $process = new Process(
-            array_merge($command, $arguments, [$prompt]),
+            array_merge($command, $arguments, $positionalArguments),
             $projectRoot,
             array_merge(
                 [
@@ -1443,6 +1374,9 @@ YAML);
                 $env,
             ),
         );
+        if ($stdin !== null) {
+            $process->setInput($stdin);
+        }
         $process->setTimeout($processTimeout);
         $process->run();
 
