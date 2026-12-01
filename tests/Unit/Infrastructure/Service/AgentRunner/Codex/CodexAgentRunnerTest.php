@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Tests\Unit\Infrastructure\Service\AgentRunner\Codex;
 
+use InvalidArgumentException;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -71,23 +72,28 @@ final class CodexAgentRunnerTest extends TestCase
     // ──── buildCommand: default command ─────────────────────────────────
 
     #[Test]
-    public function buildCommandUsesDefaultWhenCommandIsEmpty(): void
+    public function buildCommandThrowsWhenCommandIsEmpty(): void
     {
-        $request = new AgentRunRequestVo(role: 'test', task: 'do something');
-        $command = $this->runner->buildCommand($request);
+        // Контракт командных профилей: пустой профиль роли — fail-fast (паритет
+        // с watch-subagent.sh), а не тихий runner-default codex-команды.
+        $request = new AgentRunRequestVo(role: 'no_profile_role', task: 'do something');
 
-        self::assertSame('codex', $command[0]);
-        self::assertContains('exec', $command);
-        self::assertContains('--full-auto', $command);
-        self::assertContains('--json', $command);
-        self::assertContains('--sandbox', $command);
-        self::assertContains('danger-full-access', $command);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'У роли "no_profile_role" нет командного профиля — задайте command_profile/commands_by_complexity в config/chains.yaml.',
+        );
+
+        $this->runner->buildCommand($request);
     }
 
     #[Test]
     public function buildCommandAppendsUserPromptAtEnd(): void
     {
-        $request = new AgentRunRequestVo(role: 'test', task: 'design the architecture');
+        $request = new AgentRunRequestVo(
+            role: 'test',
+            task: 'design the architecture',
+            command: ['codex', 'exec', '--json'],
+        );
         $command = $this->runner->buildCommand($request);
 
         $last = end($command);
@@ -101,6 +107,7 @@ final class CodexAgentRunnerTest extends TestCase
             role: 'test',
             task: 'continue work',
             previousContext: 'Previous step output here',
+            command: ['codex', 'exec', '--json'],
         );
         $command = $this->runner->buildCommand($request);
 
@@ -112,24 +119,48 @@ final class CodexAgentRunnerTest extends TestCase
     // ──── buildCommand: model ───────────────────────────────────────────
 
     #[Test]
-    public function buildCommandAddsModelWhenProvided(): void
+    public function buildCommandKeepsModelFromProfileCommand(): void
     {
+        // Профиль — источник истины: --model задаётся внутри команды и
+        // сохраняется дословно; дублирования флага нет.
         $request = new AgentRunRequestVo(
             role: 'test',
             task: 'task',
             model: 'gpt-5.5',
+            command: ['codex', 'exec', '--json', '--model', 'gpt-5.5'],
         );
         $command = $this->runner->buildCommand($request);
 
-        self::assertContains('--model', $command);
+        self::assertSame(1, count(array_keys($command, '--model', true)), 'model flag must not be duplicated');
         $idx = array_search('--model', $command, true);
         self::assertSame('gpt-5.5', $command[$idx + 1]);
     }
 
     #[Test]
+    public function buildCommandDoesNotInjectRequestModelIntoExplicitCommand(): void
+    {
+        // model из запроса в непустую команду не доставляется — модель задаётся
+        // в командном профиле роли (профиль — единственный источник истины).
+        $request = new AgentRunRequestVo(
+            role: 'test',
+            task: 'task',
+            model: 'gpt-5.5',
+            command: ['codex', 'exec', '--json'],
+        );
+        $command = $this->runner->buildCommand($request);
+
+        self::assertNotContains('--model', $command);
+        self::assertNotContains('gpt-5.5', $command);
+    }
+
+    #[Test]
     public function buildCommandDoesNotAddModelWhenNotProvided(): void
     {
-        $request = new AgentRunRequestVo(role: 'test', task: 'task');
+        $request = new AgentRunRequestVo(
+            role: 'test',
+            task: 'task',
+            command: ['codex', 'exec', '--json'],
+        );
         $command = $this->runner->buildCommand($request);
 
         self::assertNotContains('--model', $command);
@@ -170,8 +201,8 @@ final class CodexAgentRunnerTest extends TestCase
             command: ['pi', '--mode', 'json'],
         );
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('AgentRunRequestVo::$command must be either empty');
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('AgentRunRequestVo::$command must be a full CLI command');
 
         $this->runner->buildCommand($request);
     }
@@ -185,6 +216,7 @@ final class CodexAgentRunnerTest extends TestCase
             role: 'test',
             task: 'task',
             runnerArgs: ['--some-flag', '--other-flag'],
+            command: ['codex', 'exec', '--json'],
         );
         $command = $this->runner->buildCommand($request);
 
@@ -371,6 +403,7 @@ final class CodexAgentRunnerTest extends TestCase
             role: 'test',
             task: 'task',
             tools: '',
+            command: ['codex', 'exec', '--json'],
         );
         $command = $this->runner->buildCommand($request);
 

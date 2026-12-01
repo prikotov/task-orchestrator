@@ -133,7 +133,15 @@ php vendor/bin/task-orchestrator validate:connectivity --config=path/to/chains.y
 
 ### `agent:run`
 
-Запуск одного агента с указанной ролью.
+Запуск одного агента с указанной ролью. Команда агента резолвится из **командного
+профиля роли** в `config/chains.yaml` (`command_profile`/`commands_by_complexity`) —
+тот же единый контракт «профиль = единственный источник истины», что у
+`agent:orchestrate` и навыка `run-subagent`. Сложность задачи (`--complexity` или
+`--task-id`) выбирает команду роли из отклонений `commands_by_complexity`.
+
+Роль без командного профиля — ошибка запуска (fail-fast до старта агента):
+`у роли "X" нет командного профиля — задайте command_profile/commands_by_complexity
+в config/chains.yaml`.
 
 ```bash
 php vendor/bin/task-orchestrator agent:run --role=<role> --task=<task> [options]
@@ -141,32 +149,50 @@ php vendor/bin/task-orchestrator agent:run --role=<role> --task=<task> [options]
 
 | Опция | Сокращение | Описание | По умолчанию |
 |---|---|---|---|
-| `--role` | `-r` | Роль агента (например, `system_analyst`) | — (обязательный) |
+| `--role` | `-r` | Роль агента (например, `system_analyst_sherlock`) | — (обязательный) |
 | `--task` | `-t` | Задача для агента | — (обязательный) |
-| `--runner` | — | Движок запуска | `pi` |
-| `--model` | `-m` | Модель LLM | — |
+| `--complexity` | — | Явная сложность задачи C0–C5: выбирает команду роли из `commands_by_complexity` | `C3` |
+| `--task-id` | — | Идентификатор задачи `TASK-*`: сложность читается из поля `complexity` файла `todo/<id>.todo.md` (приоритет ниже `--complexity`) | — |
+| `--runner` | — | Проверка согласованности: движок командного профиля роли; совпал — no-op, отличается — ошибка запуска | — |
+| `--model` | `-m` | Проверка согласованности: модель командного профиля роли; совпала — no-op, отличается или в профиле не задана — ошибка запуска | — |
 | `--tools` | — | Список инструментов | — |
 | `--working-dir` | `-d` | Рабочая директория | — |
-| `--timeout` | — | Таймаут выполнения агента в секундах (0 = без лимита) | `300` |
+| `--timeout` | — | Таймаут выполнения агента в секундах (0 = без лимита); таймаут роли из `config/chains.yaml` (`timeout`) приоритетнее CLI | `300` |
 | `--context` | — | Дополнительный контекст для агента (JSON-строка) | — |
+
+Флаги `--runner`/`--model` **не переопределяют** профиль: команда и модель берутся
+только из командного профиля роли. Расхождение завершает запуск ошибкой:
+`профиль роли 'X' использует раннер 'Y', передан --runner 'Z'; профиль —
+единственный источник истины — измените командный профиль (config/chains.yaml)`.
+
+Приоритет таймаута — паритет с путём цепочек (`agent:orchestrate`): таймаут роли
+из `config/chains.yaml` (`timeout`) приоритетнее CLI `--timeout`; если роль таймаут
+не задаёт, действует значение CLI `--timeout` (по умолчанию `300`).
 
 **Примеры:**
 
 ```bash
-# Запуск аналитика
-php vendor/bin/task-orchestrator agent:run -r system_analyst -t "Analyze requirements for payment module"
+# Запуск аналитика (команда — из командного профиля роли, сложность C3)
+php vendor/bin/task-orchestrator agent:run -r system_analyst_sherlock -t "Analyze requirements for payment module"
 
-# С кастомной моделью
-php vendor/bin/task-orchestrator agent:run -r backend_developer -t "Implement DTO" -m claude-4-sonnet
+# Уровень сложности C1 — включит тир commands_by_complexity (младшая модель)
+php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Implement DTO" --complexity C1
 
-# С таймаутом 600 секунд
-php vendor/bin/task-orchestrator agent:run -r backend_developer -t "Implement DTO" --timeout 600
+# Сложность из файла задачи (todo/TASK-123.todo.md, поле complexity)
+php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Implement DTO" --task-id TASK-123
+
+# Проверка согласованности: модель должна совпадать с профилем роли
+php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Implement DTO" -m glm-5.3-flash
+
+# С таймаутом 600 секунд (если роль не задаёт таймаут в chains.yaml —
+# таймаут роли приоритетнее CLI)
+php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Implement DTO" --timeout 600
 
 # С дополнительным контекстом
-php vendor/bin/task-orchestrator agent:run -r backend_developer -t "Implement DTO" --context '{"project":"task-orchestrator","language":"PHP"}'
+php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Implement DTO" --context '{"project":"task-orchestrator","language":"PHP"}'
 
 # Без лимита времени
-php vendor/bin/task-orchestrator agent:run -r backend_developer -t "Refactor module" --timeout 0
+php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Refactor module" --timeout 0
 ```
 
 Метрики (tokens, cost, turns) отображаются при запуске с `-v`.

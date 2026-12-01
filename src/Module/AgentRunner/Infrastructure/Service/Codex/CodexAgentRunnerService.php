@@ -15,8 +15,9 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Lifecycle\
 /**
  * Реализация AgentRunnerInterface для Codex CLI (OpenAI).
  *
- * Запускает `codex exec --full-auto --json --sandbox danger-full-access`
- * через Symfony Process.
+ * Запускает команду командного профиля роли через Symfony Process.
+ * Пустой профиль — fail-fast InvalidArgumentException (паритет с bash-контрактом
+ * «профиль — единственный источник истины», решение владельца 2026-12-01).
  *
  * Runtime-жизненный цикл (создание Process, прокси-окружение, буферизация
  * stdout, liveness-ожидание, остановка) делегирован общему
@@ -80,16 +81,18 @@ final readonly class CodexAgentRunnerService implements CodexAgentRunnerServiceI
     {
         $command = $request->getCommand();
 
+        // Контракт командных профилей (паритет с watch-subagent.sh и PiAgentRunnerService,
+        // решение владельца 2026-12-01): пустой профиль роли — fail-fast, а не тихий runner-default.
         if ($command === []) {
-            $command = ['codex', 'exec', '--full-auto', '--json', '--sandbox', 'danger-full-access'];
-
-            if ($request->getModel() !== null) {
-                $command[] = '--model';
-                $command[] = $request->getModel();
-            }
-        } elseif ($command[0] !== 'codex' && !str_contains($command[0], 'codex')) {
             throw new InvalidArgumentException(sprintf(
-                'AgentRunRequestVo::$command must be either empty (runner default) or a full CLI command starting with "codex". '
+                'У роли "%s" нет командного профиля — задайте command_profile/commands_by_complexity в config/chains.yaml.',
+                $request->getRole(),
+            ));
+        }
+
+        if ($command[0] !== 'codex' && !str_contains($command[0], 'codex')) {
+            throw new InvalidArgumentException(sprintf(
+                'AgentRunRequestVo::$command must be a full CLI command starting with "codex". '
                 . 'Got: %s',
                 implode(' ', $command),
             ));

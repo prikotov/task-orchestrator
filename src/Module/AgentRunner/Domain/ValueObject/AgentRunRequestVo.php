@@ -12,7 +12,9 @@ namespace TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject;
 final readonly class AgentRunRequestVo
 {
     /**
-     * @param list<string> $command полная CLI-команда из role config (пусто = runner default)
+     * @param list<string> $command полная CLI-команда из role config (пусто недопустимо
+     *                              на запуске: потребители fail-fast — задайте
+     *                              command_profile/commands_by_complexity в chains.yaml)
      * @param list<string> $runnerArgs доп. аргументы runner'а (напр. --append-system-prompt <path>)
      * @param bool $noContextFiles отключить автоматическую загрузку контекстных файлов проекта
      */
@@ -80,7 +82,8 @@ final readonly class AgentRunRequestVo
     }
 
     /**
-     * @return list<string> полная CLI-команда из role config (пусто = runner default).
+     * @return list<string> полная CLI-команда из role config (пусто недопустимо на запуске:
+     *                     потребители fail-fast).
      */
     public function getCommand(): array
     {

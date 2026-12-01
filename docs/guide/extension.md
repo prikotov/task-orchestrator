@@ -155,7 +155,7 @@ chains:
   codex_implement:
     description: "Реализация через Codex CLI"
     steps:
-      - { type: agent, role: backend_developer, runner: codex }
+      - { type: agent, role: backend_developer_levsha, runner: codex }
 ```
 
 Или в конфигурации роли, указав соответствующую CLI-команду:
@@ -245,7 +245,7 @@ chains:
   review_only:
     description: "Только ревью существующего кода"
     steps:
-      - { type: agent, role: code_reviewer_backend }
+      - { type: agent, role: code_reviewer_backend_puaro }
 ```
 
 С итерационным циклом (review → fix → review):
@@ -256,10 +256,10 @@ chains:
     description: "Ревью с автоматическим исправлением"
     steps:
       - type: agent
-        role: code_reviewer_backend
+        role: code_reviewer_backend_puaro
         name: review
       - type: agent
-        role: backend_developer
+        role: backend_developer_levsha
         name: fix
     fix_iterations:
       - group: review-fix
@@ -274,7 +274,7 @@ chains:
   implement_verified:
     description: "Реализация с проверками качества"
     steps:
-      - { type: agent, role: backend_developer }
+      - { type: agent, role: backend_developer_levsha }
       - type: quality_gate
         command: 'make lint-php'
         label: 'PHP CodeSniffer'
@@ -308,8 +308,8 @@ chains:
   design_review:
     type: dynamic
     description: "Итеративное design review"
-    facilitator: system_architect
-    participants: [system_analyst, backend_developer, code_reviewer_backend]
+    facilitator: system_architect_gandalf
+    participants: [system_analyst_sherlock, backend_developer_levsha, code_reviewer_backend_puaro]
     max_rounds: 8
 ```
 
@@ -320,8 +320,8 @@ chains:
   strategy_session:
     type: dynamic
     description: "Стратегическая сессия"
-    facilitator: team_lead
-    participants: [product_owner, marketer, system_analyst]
+    facilitator: team_lead_alex
+    participants: [system_analyst_sherlock, system_architect_gandalf, technical_writer_hermione]
     max_rounds: 15
     prompts:
       brainstorm_system: prompts/strategy/system.txt
@@ -374,7 +374,7 @@ chains:
 
 ### Как работает маппинг
 
-1. В YAML-конфигурации шаг ссылается на роль по имени: `role: backend_developer`
+1. В YAML-конфигурации шаг ссылается на роль по имени: `role: backend_developer_levsha`
 2. `RolePromptBuilder` ищет файл `<roles_dir>/backend_developer_levsha.ru.md`
 3. Содержимое файла становится system prompt для агента
 4. `@system-prompt` в `command` резолвится в путь к файлу `prompt_file`
@@ -385,8 +385,8 @@ chains:
 
 ```yaml
 roles:
-  system_analyst:
-    prompt_file: docs/agents/roles/team/system_analyst.ru.md
+  system_analyst_sherlock:
+    prompt_file: docs/agents/roles/team/system_analyst_sherlock.ru.md
     command:
       - pi
       - --mode
@@ -521,9 +521,9 @@ chains:
   data_pipeline:
     description: "Проектирование data pipeline"
     steps:
-      - { type: agent, role: system_analyst }
+      - { type: agent, role: system_analyst_sherlock }
       - { type: agent, role: data_engineer }
-      - { type: agent, role: backend_developer }
+      - { type: agent, role: backend_developer_levsha }
 ```
 
 ### Краткий чеклист
@@ -532,7 +532,7 @@ chains:
 - [ ] Первая строка — заголовок `# Role Name` (используется как описание)
 - [ ] Роль зарегистрирована в секции `roles` YAML-конфигурации
 - [ ] Команда роли корректна (CLI-флаги, модель, `@system-prompt`)
-- [ ] Роль тестируется через `agent:run --role=data_engineer "Тестовая задача"`
+- [ ] Роль тестируется через `agent:run --role=data_engineer --task="Тестовая задача"` (команда резолвится из командного профиля роли; роль без `command_profile`/`commands_by_complexity` — ошибка запуска)
 
 ---
 

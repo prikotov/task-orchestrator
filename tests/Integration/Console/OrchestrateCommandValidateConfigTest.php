@@ -29,6 +29,7 @@ use TaskOrchestrator\Common\Module\ChainExecution\Application\Enum\OrchestrateEx
 use TaskOrchestrator\Common\Module\ChainExecution\Application\UseCase\Command\OrchestrateChain\OrchestrateChainCommandHandler;
 use TaskOrchestrator\Common\Module\ChainExecution\Application\UseCase\Query\GenerateReport\GenerateReportQueryHandler;
 use TaskOrchestrator\Console\Module\Orchestrator\Command\OrchestrateCommand;
+use TaskOrchestrator\Console\Module\Orchestrator\Service\TaskComplexityResolverService;
 use TaskOrchestrator\Tests\Double\Component\BusTestFactory;
 
 /**
@@ -212,6 +213,7 @@ YAML);
             BusTestFactory::commandBus($orchestrateHandler),
             BusTestFactory::queryBus($reportHandler, $loadChainHandler, $validateHandler),
             $lockFactory,
+            new TaskComplexityResolverService(),
         );
 
         $application = new Application();

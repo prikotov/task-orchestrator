@@ -7,8 +7,8 @@
 
 ```
 {"ts":"2026-04-10T12:00:00+00:00","event":"chain_start","chain":"implement","task":"..."}
-{"ts":"...","event":"step_start","chain":"implement","step":1,"role":"analyst","runner":"pi"}
-{"ts":"...","event":"step_result","chain":"implement","step":1,"role":"analyst","runner":"pi","input_tokens":1500,"output_tokens":800,"cost":0.023,"duration_ms":5432,"status":"success"}
+{"ts":"...","event":"step_start","chain":"implement","step":1,"role":"system_analyst_sherlock","runner":"pi"}
+{"ts":"...","event":"step_result","chain":"implement","step":1,"role":"system_analyst_sherlock","runner":"pi","input_tokens":1500,"output_tokens":800,"cost":0.023,"duration_ms":5432,"status":"success"}
 {"ts":"...","event":"chain_result","chain":"implement","steps_count":4,"total_cost":0.089,"duration_ms":45000,"status":"success"}
 ```
 
@@ -20,7 +20,7 @@ Dynamic-цепочки пишут тот же набор событий (`chain_
 и кэш-токены:
 
 ```
-{"ts":"...","event":"step_result","chain":"brainstorm","step":3,"role":"backend_developer","runner":"pi","input_tokens":1500,"output_tokens":800,"cache_read_tokens":8200,"cache_write_tokens":900,"model":"glm-5.3-flash","provider":"zai","thinking":"high","cost":0.023,"duration_ms":5432,"status":"success"}
+{"ts":"...","event":"step_result","chain":"brainstorm","step":3,"role":"backend_developer_levsha","runner":"pi","input_tokens":1500,"output_tokens":800,"cache_read_tokens":8200,"cache_write_tokens":900,"model":"glm-5.3-flash","provider":"zai","thinking":"max","cost":0.023,"duration_ms":5432,"status":"success"}
 ```
 
 - `model`, `provider`, `thinking` — модель шага; `null`, если раннер не сообщил (старые сессии, fallback-раннеры).
@@ -80,15 +80,15 @@ chains:
   implement:
     description: "Цепочка с бюджетом"
     steps:
-      - { type: agent, role: system_analyst }
-      - { type: agent, role: backend_developer }
+      - { type: agent, role: system_analyst_sherlock }
+      - { type: agent, role: backend_developer_levsha }
     budget:
       max_cost_total: 5.0            # Максимум $5 на всю цепочку (null = безлимит)
       max_cost_per_step: 1.5         # Максимум $1.50 за один шаг (null = безлимит)
       per_role:                      # Per-role бюджеты (опционально)
-        backend_developer:
+        backend_developer_levsha:
           max_cost_total: 2.0
-        code_reviewer_backend:
+        code_reviewer_backend_puaro:
           max_cost_total: 1.0
           max_cost_per_step: 0.5
 ```
@@ -126,11 +126,11 @@ Infrastructure:
 === Chain: implement ===
 Steps: 5 | Duration: 45s | Cost: $0.089
 
-[1/5] system_analyst @ pi    ✓  ↑3.1k ↓1.2k  $0.009  8s
-[2/5] system_architect @ pi  ✓  ↑4.5k ↓2.0k  $0.016  11s
-[3/5] backend_developer @ pi ✓  ↑12k ↓5.8k   $0.042  25s
-[4/5] code_reviewer @ pi     ✓  ↑2.1k ↓0.9k  $0.008  6s
-[5/5] qa_backend @ pi        ✓  ↑1.0k ↓0.5k  $0.014  4s
+[1/5] system_analyst_sherlock @ pi      ✓  ↑3.1k ↓1.2k  $0.009  8s
+[2/5] system_architect_gandalf @ pi     ✓  ↑4.5k ↓2.0k  $0.016  11s
+[3/5] backend_developer_levsha @ pi     ✓  ↑12k ↓5.8k   $0.042  25s
+[4/5] code_reviewer_backend_puaro @ pi  ✓  ↑2.1k ↓0.9k  $0.008  6s
+[5/5] qa_backend_house @ pi             ✓  ↑1.0k ↓0.5k  $0.014  4s
 
 Budget: $0.089 / $5.00 (1.8%)
 Iterations: 0
@@ -143,7 +143,7 @@ Iterations: 0
 Participants metrics
 Participant       Model                     Speeches Facilitator Time   Tok in Tok out Cache read Cache % Cost
 team_lead_alex    zai/glm-5.3-flash (high)  0        1           8.0s   1.0k   500     8.0k       88.9%   $0.0200
-backend_developer zai/glm-5.3-flash (high)  2        0           22.0s  4.0k   3.0k    10.0k      71.4%   $0.1000
+backend_developer_levsha zai/glm-5.3-flash (max)  2        0           22.0s  4.0k   3.0k    10.0k      71.4%   $0.1000
 ```
 
 - Модель рендерится как `provider/model (thinking)`; «н/д» — если раннер не сообщил модель
@@ -160,7 +160,7 @@ backend_developer zai/glm-5.3-flash (high)  2        0           22.0s  4.0k   3
   "total_cost": 0.089,
   "total_duration_ms": 45000,
   "steps": [
-    {"role": "system_analyst", "runner": "pi", "status": "success", "input_tokens": 3100, "output_tokens": 1200, "cost": 0.009, "duration_ms": 8000},
+    {"role": "system_analyst_sherlock", "runner": "pi", "status": "success", "input_tokens": 3100, "output_tokens": 1200, "cost": 0.009, "duration_ms": 8000},
     ...
   ]
 }

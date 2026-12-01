@@ -23,12 +23,12 @@ codex exec --json --skip-git-repo-check -o /tmp/codex-last-message.txt "..."
 
 или `export HTTPS_PROXY="$CODEX_HTTP_PROXY" HTTP_PROXY="$CODEX_HTTP_PROXY"` перед вызовом.
 
-В fallback-режиме (deprecated codex-шаблон) `watch-subagent.sh` по умолчанию
-сохраняет rollout-журналы в `~/.codex/sessions` и последнее сообщение в
-`last_message.txt` каталога запуска; для отключения rollout-журнала явно задайте
-`WATCH_CODEX_EPHEMERAL=1`. В дословном режиме (contract v2) эти гарантии
-не действуют: команда профиля исполняется как есть, rollout и файл последнего
-сообщения настраиваются внутри командного профиля роли.
+Codex-специфика (rollout-журналы в `~/.codex/sessions`, `--ephemeral`, файл последнего
+сообщения `-o last_message.txt`) настраивается только внутри командного профиля роли:
+профиль — единственный источник истины (contract v2), скрипт codex-флаги не добавляет
+(решение владельца 2026-12-01: fallback-шаблон codex с этими гарантиями удалён,
+`WATCH_CODEX_EPHEMERAL` больше не читается). Ответ скилла извлекается из потока
+JSONL-событий codex (`turn.completed` / `item.completed`) — флаг `-o` для этого не нужен.
 
 Для всех раннеров `watch-subagent.sh` использует stall-порог 360 секунд, а
 PHP-раннер — общий idle-порог `AGENT_RUNNER_IDLE_TIMEOUT_SEC=330`. Модели любых

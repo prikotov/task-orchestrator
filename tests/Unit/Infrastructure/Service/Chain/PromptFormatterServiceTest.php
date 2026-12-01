@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Tests\Unit\Infrastructure\Service\Chain;
 
+use InvalidArgumentException;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject\ChainRunRequestVo;
 use TaskOrchestrator\Common\Module\ChainExecution\Infrastructure\Service\Chain\PromptFormatterService;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -194,36 +195,42 @@ final class PromptFormatterServiceTest extends TestCase
     }
 
     #[Test]
-    public function buildAgentInvocationWithEmptyCommandUsesDefault(): void
+    public function buildAgentInvocationThrowsWhenCommandIsEmpty(): void
     {
+        // Контракт командных профилей: пустой профиль роли — fail-fast (паритет
+        // с раннерами AgentRunner и watch-subagent.sh), а не тихий runner-default.
         $request = new ChainRunRequestVo(
-            role: 'analyst',
+            role: 'no_profile_role',
             task: 'Test',
             command: [],
         );
 
-        $result = $this->service->buildAgentInvocation($request, 'user_prompt.md');
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'У роли "no_profile_role" нет командного профиля — задайте command_profile/commands_by_complexity в config/chains.yaml.',
+        );
 
-        self::assertStringContainsString('pi', $result);
-        self::assertStringContainsString('--mode', $result);
-        self::assertStringContainsString('json', $result);
-        self::assertStringContainsString('user_prompt.md', $result);
+        $this->service->buildAgentInvocation($request, 'user_prompt.md');
     }
 
     #[Test]
-    public function buildAgentInvocationAddsModel(): void
+    public function buildAgentInvocationDoesNotInjectRequestModel(): void
     {
+        // CR-2 (решение владельца 2026-12-01): модель задаёт командный профиль —
+        // model из запроса в строку вызова не доставляется; строка соответствует
+        // фактическому argv раннера.
         $request = new ChainRunRequestVo(
             role: 'analyst',
             task: 'Test',
             model: 'gpt-4o',
-            command: [],
+            command: ['pi', '--mode', 'json', '-p', '--model', 'glm-5.3-flash'],
         );
 
         $result = $this->service->buildAgentInvocation($request, 'prompt.md');
 
-        self::assertStringContainsString('--model', $result);
-        self::assertStringContainsString('gpt-4o', $result);
+        self::assertStringNotContainsString('gpt-4o', $result);
+        self::assertSame(1, substr_count($result, '--model'), 'exactly one --model — from the profile');
+        self::assertStringContainsString('glm-5.3-flash', $result);
     }
 
     #[Test]
@@ -233,7 +240,7 @@ final class PromptFormatterServiceTest extends TestCase
             role: 'analyst',
             task: 'Test',
             tools: '',
-            command: [],
+            command: ['pi', '--mode', 'json', '-p'],
         );
 
         $result = $this->service->buildAgentInvocation($request, 'prompt.md');
@@ -248,7 +255,7 @@ final class PromptFormatterServiceTest extends TestCase
             role: 'analyst',
             task: 'Test',
             tools: 'tool1,tool2',
-            command: [],
+            command: ['pi', '--mode', 'json', '-p'],
         );
 
         $result = $this->service->buildAgentInvocation($request, 'prompt.md');
@@ -264,7 +271,7 @@ final class PromptFormatterServiceTest extends TestCase
             role: 'analyst',
             task: 'Test',
             workingDir: '/tmp/work',
-            command: [],
+            command: ['pi', '--mode', 'json', '-p'],
         );
 
         $result = $this->service->buildAgentInvocation($request, 'prompt.md');

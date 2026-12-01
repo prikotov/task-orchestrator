@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainExecution\Infrastructure\Service\Chain;
 
+use InvalidArgumentException;
 use LogicException;
 use Override;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\Service\Chain\Shared\PromptFormatterInterface;
@@ -110,21 +111,23 @@ final readonly class PromptFormatterService implements PromptFormatterInterface
     ): string {
         $command = $request->getCommand();
 
-        $parts = $command !== []
-            ? array_map(
-                fn(string $arg) => str_starts_with($arg, '/')
-                        ? (file_exists($arg) ? basename($arg) : throw new LogicException(
-                            sprintf('Prompt file not found: %s', $arg),
-                        ))
-                        : $arg,
-                $command,
-            )
-            : ['pi', '--mode', 'json', '-p', '--no-session'];
-
-        if ($request->getModel() !== null) {
-            $parts[] = '--model';
-            $parts[] = $request->getModel();
+        // Контракт командных профилей: пустой профиль — fail-fast (паритет с
+        // раннерами AgentRunner и watch-subagent.sh, решение владельца 2026-12-01).
+        if ($command === []) {
+            throw new InvalidArgumentException(sprintf(
+                'У роли "%s" нет командного профиля — задайте command_profile/commands_by_complexity в config/chains.yaml.',
+                $request->getRole(),
+            ));
         }
+
+        $parts = array_map(
+            fn(string $arg) => str_starts_with($arg, '/')
+                    ? (file_exists($arg) ? basename($arg) : throw new LogicException(
+                        sprintf('Prompt file not found: %s', $arg),
+                    ))
+                    : $arg,
+            $command,
+        );
 
         if ($request->getTools() === '') {
             $parts[] = '--no-tools';
@@ -132,6 +135,10 @@ final readonly class PromptFormatterService implements PromptFormatterInterface
             $parts[] = '--tools';
             $parts[] = $request->getTools();
         }
+
+        // Model из запроса не доставляется: модель задаёт командный профиль
+        // (профиль — единственный источник истины); строка вызова соответствует
+        // фактическому argv раннера.
 
         if ($request->getSystemPrompt() !== null && !in_array('--system-prompt', $parts, true)) {
             $parts[] = '--system-prompt';

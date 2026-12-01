@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
+use Symfony\Component\Yaml\Yaml;
 
 #[CoversNothing]
 final class WatchSubagentScriptTest extends TestCase
@@ -346,19 +347,20 @@ YAML);
     }
 
     #[Test]
-    public function fallsBackToPackagedSystemPromptWhenRoleHasNoOverride(): void
+    public function usesPackagedSystemPromptWhenRoleHasNoOverride(): void
     {
         // Конфиг setUp не содержит system_prompt_file — оба раннера получают
-        // упакованный рядом со скриптом subagent_system.txt (прежнее поведение).
+        // упакованный рядом со скриптом subagent_system.txt (дефолт слота
+        // @system-prompt, не связан с удалёнными fallback-шаблонами).
         $packaged = dirname(__DIR__, 6) . '/docs/agents/skills/run-subagent/scripts/subagent_system.txt';
 
-        $this->runScript(roleFile: $this->piRoleFile, arguments: ['--runner', 'pi']);
+        $this->runScript(roleFile: $this->piRoleFile);
         self::assertStringContainsString(
             '--system-prompt ' . $packaged,
             (string) file_get_contents($this->argsCaptureFile),
         );
 
-        $this->runScript(arguments: ['--runner', 'codex']);
+        $this->runScript();
         self::assertStringContainsString(
             'model_instructions_file=' . $packaged,
             (string) file_get_contents($this->argsCaptureFile),
@@ -386,8 +388,10 @@ YAML);
     }
 
     #[Test]
-    public function explicitRunnerMatchingRoleCommandProfileUsesRoleModelAndReasoningDefaults(): void
+    public function explicitRunnerMatchingRoleCommandProfileRunsProfileVerbatim(): void
     {
+        // --runner — проверка согласованности: совпал с раннером профиля — no-op,
+        // команда профиля исполняется дословно (совместимость прежних вызовов).
         $this->runScript(arguments: ['--runner', 'codex']);
 
         self::assertSame('codex', trim((string) file_get_contents($this->runnerCaptureFile)));
@@ -398,82 +402,170 @@ YAML);
     }
 
     #[Test]
-    public function explicitRunnerDifferentFromRoleCommandProfileDoesNotUseRoleModelAndReasoningDefaults(): void
+    public function explicitRunnerMismatchFailsFast(): void
     {
-        $this->runScript(arguments: ['--runner', 'pi']);
+        // --runner — проверка согласованности: не совпал с раннером командного
+        // профиля — ошибка запуска (профиль — единственный источник истины).
+        $process = $this->runScript(arguments: ['--runner', 'pi'], expectSuccess: false);
 
-        self::assertSame('pi', trim((string) file_get_contents($this->runnerCaptureFile)));
-
-        $args = (string) file_get_contents($this->argsCaptureFile);
-        self::assertStringNotContainsString('--model role-model', $args);
-        self::assertStringNotContainsString('--thinking xhigh', $args);
-        self::assertStringNotContainsString('role-model', $args);
-        self::assertStringNotContainsString('xhigh', $args);
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString("использует раннер 'codex'", $process->getErrorOutput());
+        self::assertStringContainsString("передан --runner 'pi'", $process->getErrorOutput());
+        self::assertStringContainsString('профиль — единственный источник истины', $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'fail-fast before runner start');
     }
 
     #[Test]
-    public function envOverridesRoleCommandProfile(): void
+    public function emptyProfileFailsFastWithValidationError(): void
     {
-        $this->runScript(env: [
+        // Решение владельца 2026-12-01: fallback-шаблоны удалены — роль без
+        // командного профиля не запускается (задача валидации конфигурации).
+        file_put_contents($this->chainsConfig, <<<'YAML'
+roles:
+  backend_developer_levsha: {}
+YAML);
+
+        $process = $this->runScript(arguments: ['--runner', 'pi'], expectSuccess: false);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString('нет командного профиля', $process->getErrorOutput());
+        self::assertStringContainsString('command_profile/commands_by_complexity', $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'fail-fast before runner start');
+    }
+
+    #[Test]
+    public function envRunnerModelProviderAndReasoningDoNotInfluenceCommand(): void
+    {
+        // Решение владельца 2026-12-01: env RUNNER/PROVIDER/MODEL/REASONING больше
+        // не читаются — команда берётся только из командного профиля роли.
+        $process = $this->runScript(env: [
             'RUNNER' => 'pi',
             'PROVIDER' => 'env-provider',
             'MODEL' => 'env-model',
             'REASONING' => 'low',
         ]);
 
-        self::assertSame('pi', trim((string) file_get_contents($this->runnerCaptureFile)));
+        self::assertSame('codex', trim((string) file_get_contents($this->runnerCaptureFile)));
 
         $args = (string) file_get_contents($this->argsCaptureFile);
-        self::assertStringContainsString('--provider env-provider', $args);
-        self::assertStringContainsString('--model env-model', $args);
-        self::assertStringContainsString('--thinking low', $args);
-        self::assertStringNotContainsString('role-model', $args);
+        self::assertStringContainsString('--model role-model', $args);
+        self::assertStringNotContainsString('env-model', $args);
+        self::assertStringNotContainsString('env-provider', $args);
+        self::assertSame(0, $process->getExitCode());
     }
 
     #[Test]
-    public function cliOverridesAreIgnoredInVerbatimProfileModeWithWarning(): void
+    public function cliModelMismatchWithProfileFailsFast(): void
     {
-        // Контракт v2: дословный режим — профиль единственный источник истины;
-        // CLI/env-переопределения --model/--provider/--reasoning действуют только
-        // в fallback-режиме. Здесь явный --runner совпал с профилем → verbatim.
+        // --model — проверка согласованности: значение отличается от извлечённого
+        // из профиля — ошибка запуска с подсказкой «измените командный профиль».
         $process = $this->runScript(
-            arguments: ['--runner', 'codex', '--model', 'cli-model', '--reasoning', 'medium'],
-            env: [
-                'RUNNER' => 'pi',
-                'PROVIDER' => 'env-provider',
-                'MODEL' => 'env-model',
-                'REASONING' => 'low',
-            ],
+            arguments: ['--model', 'cli-model'],
+            expectSuccess: false,
         );
 
-        self::assertSame('codex', trim((string) file_get_contents($this->runnerCaptureFile)));
-
-        $args = (string) file_get_contents($this->argsCaptureFile);
-        self::assertStringContainsString('--model role-model', $args, 'profile model wins in verbatim mode');
-        self::assertStringNotContainsString('cli-model', $args);
-        self::assertStringNotContainsString('env-model', $args);
-        self::assertStringContainsString('игнорируются', $process->getErrorOutput());
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString("--model 'cli-model' не совпадает", $process->getErrorOutput());
+        self::assertStringContainsString("('role-model')", $process->getErrorOutput());
+        self::assertStringContainsString('измените командный профиль', $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'fail-fast before runner start');
     }
 
     #[Test]
-    public function cliProviderOnlyWarnsInVerbatimCodexProfileMode(): void
+    public function cliReasoningMismatchWithProfileFailsFast(): void
     {
-        // CR-1: жёсткая ошибка «--provider поддерживается только для pi» действует
-        // только в fallback-режиме. В дословном режиме профиль codex + --provider —
-        // валидный запуск с предупреждением (профиль — единственный источник истины).
-        $process = $this->runScript(arguments: ['--provider', 'cli-provider']);
+        // --reasoning — проверка согласованности: профиль codex задаёт reasoning
+        // через model_reasoning_effort, извлекается «xhigh» — «medium» отличается.
+        $process = $this->runScript(
+            arguments: ['--reasoning', 'medium'],
+            expectSuccess: false,
+        );
 
-        self::assertSame('codex', trim((string) file_get_contents($this->runnerCaptureFile)));
-        $args = (string) file_get_contents($this->argsCaptureFile);
-        self::assertStringNotContainsString('cli-provider', $args, 'provider must not leak into verbatim command');
-        self::assertStringContainsString('игнорируются', $process->getErrorOutput());
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString("--reasoning 'medium' не совпадает", $process->getErrorOutput());
+        self::assertStringContainsString("('xhigh')", $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'fail-fast before runner start');
     }
 
     #[Test]
-    public function cliProviderOnlyWarnsInVerbatimGenericProfileMode(): void
+    public function cliProviderMismatchWithProfileFailsFast(): void
     {
-        // CR-1: generic-профиль (unknown CLI) + --provider — тоже валидный запуск:
-        // ошибка не нужна, значение игнорируется с предупреждением.
+        // codex-профиль не содержит --provider: явный --provider отличается от
+        // извлечённого (пустого) — ошибка согласованности (не «только для pi»);
+        // пустое значение в профиле печатается подсказкой, а не ('') (O-5).
+        $process = $this->runScript(
+            arguments: ['--provider', 'cli-provider'],
+            expectSuccess: false,
+        );
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString("--provider 'cli-provider' не совпадает", $process->getErrorOutput());
+        self::assertStringContainsString('в профиле провайдер не задан', $process->getErrorOutput());
+        self::assertStringContainsString('измените командный профиль', $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'fail-fast before runner start');
+    }
+
+    #[Test]
+    public function cliProviderMatchingProfileRunsProfileVerbatim(): void
+    {
+        // O-1 ревью 2026-12-01: позитивный кейс — --provider совпал со значением
+        // из pi-профиля — no-op, команда профиля исполняется дословно.
+        $process = $this->runScript(roleFile: $this->piRoleFile, arguments: ['--provider', 'zai']);
+
+        self::assertSame(0, $process->getExitCode());
+        self::assertSame('pi', trim((string) file_get_contents($this->runnerCaptureFile)));
+        $args = (string) file_get_contents($this->argsCaptureFile);
+        self::assertStringContainsString('--provider zai', $args);
+        self::assertStringContainsString('--model pi-role-model', $args);
+    }
+
+    #[Test]
+    public function runnerMismatchMessageIncludesProfileHint(): void
+    {
+        // O-5 ревью 2026-12-01: сообщение --runner — единственное без подсказки
+        // «измените командный профиль» — подсказка добавлена (паритет с остальными).
+        $process = $this->runScript(arguments: ['--runner', 'pi'], expectSuccess: false);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString('измените командный профиль (config/chains.yaml)', $process->getErrorOutput());
+    }
+
+    #[Test]
+    public function missingChainsConfigFailsFast(): void
+    {
+        // O-3 ревью 2026-12-01: fail-fast ветка load_role_profile — конфигурация
+        // ролей не найдена (для проектов-потребителей без chains.yaml это
+        // breaking-поведение: тихого пропуска больше нет).
+        $process = $this->runScript(
+            env: ['CHAINS_CONFIG' => $this->tempDir . '/no-such-chains.yaml'],
+            expectSuccess: false,
+        );
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString('конфигурация ролей не найдена', $process->getErrorOutput());
+        self::assertStringContainsString("командный профиль роли 'backend_developer_levsha' недоступен", $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'fail-fast before runner start');
+    }
+
+    #[Test]
+    public function brokenYamlChainsConfigFailsFast(): void
+    {
+        // O-3 ревью 2026-12-01: fail-fast ветка load_role_profile — битый YAML:
+        // профиль не молча пропускается, запуск завершается ошибкой парсинга.
+        file_put_contents($this->chainsConfig, "command_profiles: [битый yaml\nroles: \"незакрытая строка\n");
+
+        $process = $this->runScript(expectSuccess: false);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString('Unable to parse', $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'fail-fast before runner start');
+    }
+
+    #[Test]
+    public function cliProviderMismatchWithGenericProfileFailsFast(): void
+    {
+        // generic-профиль (unknown CLI) без --provider: явный --provider не
+        // совпадает с извлечённым из профиля — та же ошибка согласованности.
         file_put_contents($this->chainsConfig, <<<'YAML'
 command_profiles:
   worker_profile:
@@ -487,28 +579,27 @@ roles:
     command_profile: worker_profile
 YAML);
 
-        $process = $this->runScript(arguments: ['--provider', 'cli-provider']);
+        $process = $this->runScript(arguments: ['--provider', 'cli-provider'], expectSuccess: false);
 
-        self::assertSame('fakeworker', trim((string) file_get_contents($this->runnerCaptureFile)));
-        $args = (string) file_get_contents($this->argsCaptureFile);
-        self::assertStringContainsString('run --flag value', $args);
-        self::assertStringNotContainsString('cli-provider', $args);
-        self::assertStringContainsString('игнорируются', $process->getErrorOutput());
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString("--provider 'cli-provider' не совпадает", $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile);
     }
 
     #[Test]
-    public function cliProviderStillFailsForNonPiFallbackTemplate(): void
+    public function cliOverridesMatchingProfileRunSuccessfully(): void
     {
-        // CR-1 (обратная сторона): в fallback-режиме --provider для не-pi
-        // остаётся жёсткой ошибкой — pi-шаблон единственный знает --provider.
-        $process = $this->runScript(
-            arguments: ['--runner', 'codex', '--provider', 'cli-provider'],
-            roleFile: $this->piRoleFile,
-            expectSuccess: false,
-        );
+        // Совпадение явных флагов с профилем — no-op (совместимость прежних
+        // вызовов): команда профиля исполняется дословно.
+        $this->runScript(arguments: [
+            '--runner', 'codex',
+            '--model', 'role-model',
+            '--reasoning', 'xhigh',
+        ]);
 
-        self::assertNotSame(0, $process->getExitCode());
-        self::assertStringContainsString('поддерживается только для раннера pi', $process->getErrorOutput());
+        $args = (string) file_get_contents($this->argsCaptureFile);
+        self::assertStringContainsString('--model role-model', $args);
+        self::assertStringContainsString('model_reasoning_effort="xhigh"', $args);
     }
 
     #[Test]
@@ -542,20 +633,7 @@ YAML);
         self::assertStringContainsString('--thinking high', $args);
     }
 
-    #[Test]
-    public function explicitRunnerDifferentFromPiRoleCommandProfileDoesNotUsePiProfileDefaults(): void
-    {
-        $this->runScript(arguments: ['--runner', 'codex'], roleFile: $this->piRoleFile);
-
-        self::assertSame('codex', trim((string) file_get_contents($this->runnerCaptureFile)));
-
-        $args = (string) file_get_contents($this->argsCaptureFile);
-        self::assertStringNotContainsString('--provider zai', $args);
-        self::assertStringNotContainsString('pi-role-model', $args);
-        self::assertStringNotContainsString('model_reasoning_effort=high', $args);
-    }
-
-    // ──── Контракт v2: дословный профиль, fallback, валидатор ────────────
+    // ──── Контракт v2: дословный профиль, проверки согласованности, валидатор ────────
 
     #[Test]
     public function unknownCliProfileRunsVerbatimWithoutScriptChanges(): void
@@ -590,39 +668,7 @@ YAML);
 
         $runLog = $this->findLatestRunLog($logDir);
         self::assertNotNull($runLog);
-        self::assertStringContainsString('profile_mode=verbatim', (string) file_get_contents($runLog));
-    }
-
-    #[Test]
-    public function emptyProfileFallsBackToDeprecatedTemplateWithWarning(): void
-    {
-        file_put_contents($this->chainsConfig, <<<'YAML'
-roles:
-  backend_developer_levsha: {}
-YAML);
-
-        $process = $this->runScript(arguments: ['--runner', 'pi']);
-
-        self::assertSame('pi', trim((string) file_get_contents($this->runnerCaptureFile)));
-        self::assertStringContainsString('пустой командный профиль', $process->getErrorOutput());
-        self::assertStringContainsString('deprecated fallback-шаблон', $process->getErrorOutput());
-
-        $args = (string) file_get_contents($this->argsCaptureFile);
-        self::assertStringContainsString('--mode json -p', $args, 'fallback template stays available');
-    }
-
-    #[Test]
-    public function explicitRunnerMismatchIgnoresProfileCommandWithWarning(): void
-    {
-        // Явный --runner не совпал с исполняемым профиля: команда профиля
-        // игнорируется, используется fallback-шаблон (совместимость).
-        $process = $this->runScript(arguments: ['--runner', 'pi']);
-
-        self::assertSame('pi', trim((string) file_get_contents($this->runnerCaptureFile)));
-        self::assertStringContainsString('не совпадает', $process->getErrorOutput());
-
-        $args = (string) file_get_contents($this->argsCaptureFile);
-        self::assertStringNotContainsString('role-model', $args, 'profile command must be ignored on mismatch');
+        self::assertStringContainsString('user_prompt_slot=yes', (string) file_get_contents($runLog));
     }
 
     #[Test]
@@ -717,8 +763,8 @@ YAML);
     {
         // CR-4: полный промпт не должен попадать в run-log (секреты/объём):
         // в дословном режиме элемент argv со слотом маскируется, вместо значения —
-        // отпечаток (длина + sha256). Fallback-режим промпт в argv не кладёт —
-        // прежний runner_cmd-лог сохраняется.
+        // отпечаток (длина + sha256). Профиль без слота логируется полностью —
+        // см. runLogKeepsFullRunnerCmdWhenPromptGoesThroughStdin.
         file_put_contents($this->chainsConfig, <<<'YAML'
 command_profiles:
   worker_profile:
@@ -747,26 +793,30 @@ YAML);
     }
 
     #[Test]
-    public function runLogKeepsFullRunnerCmdInFallbackMode(): void
+    public function runLogKeepsFullRunnerCmdWhenPromptGoesThroughStdin(): void
     {
-        // CR-4 (обратная сторона): в fallback-режиме промпт идёт через stdin,
-        // argv промпта не содержит — полный runner_cmd в логе сохраняется.
+        // Профиль без слота @user-prompt: промпт идёт через stdin, argv промпта
+        // не содержит — полный runner_cmd в логе сохраняется (CR-4).
         file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  worker_profile:
+    command: [fakeworker, run, --flag, value]
 roles:
-  backend_developer_levsha: {}
+  backend_developer_levsha:
+    command_profile: worker_profile
 YAML);
 
         $logDir = $this->tempDir . '/logs';
         $this->runScript(
-            arguments: ['--runner', 'pi'],
-            prompt: 'Fallback stdin prompt sentinel',
+            prompt: 'Stdin prompt sentinel',
             env: ['WATCH_LOG_DIR' => $logDir],
         );
 
         $runLog = $this->findLatestRunLog($logDir);
         self::assertNotNull($runLog);
         $log = (string) file_get_contents($runLog);
-        self::assertStringContainsString('runner_cmd: pi --mode json -p', $log);
+        self::assertStringContainsString('runner_cmd: fakeworker run --flag value', $log);
+        self::assertStringNotContainsString('Stdin prompt sentinel', $log);
     }
 
     #[Test]
@@ -787,26 +837,6 @@ YAML);
 
         self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         self::assertStringNotContainsString('Предупреждение', $process->getErrorOutput());
-    }
-
-    #[Test]
-    public function fallbackTemplateAppliesExplicitModelAndReasoning(): void
-    {
-        // CR-7: deprecated fallback остаётся живой веткой — явные --model/--reasoning
-        // применяются в fallback-режиме (роль без командного профиля).
-        file_put_contents($this->chainsConfig, <<<'YAML'
-roles:
-  team_lead_alex: {}
-YAML);
-
-        $this->runScript(
-            arguments: ['--runner', 'pi', '--model', 'cli-model', '--reasoning', 'medium'],
-            roleFile: $this->piRoleFile,
-        );
-
-        $args = (string) file_get_contents($this->argsCaptureFile);
-        self::assertStringContainsString('--model cli-model', $args);
-        self::assertStringContainsString('--thinking medium', $args);
     }
 
     #[Test]
@@ -855,6 +885,7 @@ YAML);
                     '{"type":"agent_end","messages":[]}',
                 ]) . "\n",
             ],
+            roleFile: $this->piRoleFile,
         );
 
         self::assertSame(0, $process->getExitCode());
@@ -878,56 +909,29 @@ YAML);
     }
 
     #[Test]
-    public function codexRunnerPersistsRolloutAndRequestsLastMessageByDefault(): void
+    public function codexRunnerPersistsRolloutPerProfileFlags(): void
     {
-        // -o last_message — кодекс-специфика fallback-шаблона (deprecated). В дословном
-        // режиме флаг приходит из профиля; здесь проверяем fallback: явный --runner codex
-        // не совпал с pi-профилем роли team_lead_alex.
-        $logDir = $this->tempDir . '/logs';
+        // Профиль — единственный источник истины: флаги rollout/ephemeral/last_message
+        // задаются только внутри командного профиля — скрипт codex-флаги не добавляет.
+        file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  codex_profile:
+    command:
+      - codex
+      - exec
+      - --json
+      - --ephemeral
+      - --model
+      - codex-role-model
+roles:
+  backend_developer_levsha:
+    command_profile: codex_profile
+YAML);
 
-        $this->runScript(
-            arguments: ['--runner', 'codex'],
-            roleFile: $this->piRoleFile,
-            env: ['WATCH_LOG_DIR' => $logDir],
-        );
+        $this->runScript();
 
         $args = (string) file_get_contents($this->argsCaptureFile);
-        $runLog = $this->findLatestRunLog($logDir);
-
-        self::assertNotNull($runLog);
-        self::assertStringNotContainsString('--ephemeral', $args);
-        self::assertStringContainsString('-o ' . dirname($runLog) . '/last_message.txt', $args);
-        self::assertStringContainsString(
-            'codex_rollout_dir=~/.codex/sessions ephemeral=0',
-            (string) file_get_contents($runLog),
-        );
-    }
-
-    #[Test]
-    public function codexRunnerCanRestoreEphemeralModeAndStillRequestsLastMessage(): void
-    {
-        // Fallback-режим: явный --runner codex не совпал с pi-профилем роли.
-        $logDir = $this->tempDir . '/logs';
-
-        $this->runScript(
-            arguments: ['--runner', 'codex'],
-            roleFile: $this->piRoleFile,
-            env: [
-                'WATCH_CODEX_EPHEMERAL' => '1',
-                'WATCH_LOG_DIR' => $logDir,
-            ],
-        );
-
-        $args = (string) file_get_contents($this->argsCaptureFile);
-        $runLog = $this->findLatestRunLog($logDir);
-
-        self::assertNotNull($runLog);
         self::assertStringContainsString('--ephemeral', $args);
-        self::assertStringContainsString('-o ' . dirname($runLog) . '/last_message.txt', $args);
-        self::assertStringContainsString(
-            'codex_rollout_dir=disabled ephemeral=1',
-            (string) file_get_contents($runLog),
-        );
     }
 
     #[Test]
@@ -1029,6 +1033,7 @@ YAML);
                 'WATCH_WATCHER_INTERVAL' => '1',
                 'WATCH_LOG_DIR' => $logDir,
             ],
+            roleFile: $this->piRoleFile,
             expectSuccess: false,
         );
 
@@ -1078,6 +1083,7 @@ YAML);
             ],
             expectSuccess: false,
             processTimeout: 30.0,
+            roleFile: $this->piRoleFile,
         );
 
         self::assertFalse($process->isSuccessful());
@@ -1139,6 +1145,7 @@ YAML);
                 'WATCH_WATCHER_INTERVAL' => '1',
                 'WATCH_LOG_DIR' => $logDir,
             ],
+            roleFile: $this->piRoleFile,
             expectSuccess: false,
         );
 
@@ -1166,6 +1173,7 @@ YAML);
                 'WATCH_WATCHER_INTERVAL' => '1',
                 'WATCH_LOG_DIR' => $logDir,
             ],
+            roleFile: $this->piRoleFile,
             expectSuccess: false,
         );
 
@@ -1195,6 +1203,7 @@ YAML);
                 'WATCH_WATCHER_INTERVAL' => '1',
                 'WATCH_LOG_DIR' => $logDir,
             ],
+            roleFile: $this->piRoleFile,
             expectSuccess: false,
         );
 
@@ -1311,6 +1320,62 @@ YAML);
         self::assertNotFalse($byTypePosition);
         self::assertNotFalse($endPosition, 'summary must reach the END marker, not get truncated');
         self::assertGreaterThan($byTypePosition, $endPosition, 'END marker must follow events_by_type diagnostics');
+    }
+
+    #[Test]
+    public function everyHostRoleProfileContainsRoleInjectionSlot(): void
+    {
+        // Config-линт (решение владельца 2026-12-01): bootstrap-инструкция роли и
+        // базовый системный промпт доставляются ТОЛЬКО слотами командного профиля —
+        // скрипт больше ничего не добавляет (fallback-шаблоны удалены). Каждый
+        // профиль каждой роли host-конфига обязан нести @system-prompt или
+        // @append-system-prompt, иначе роль не дойдёт до агента.
+        $configPath = dirname(__DIR__, 6) . '/config/chains.yaml';
+        $config = Yaml::parseFile($configPath);
+        self::assertIsArray($config);
+
+        $profiles = $config['command_profiles'] ?? [];
+        self::assertNotEmpty($profiles, 'host config must define command_profiles');
+
+        $resolveProfile = static function (mixed $command) use ($profiles): array {
+            if (is_string($command)) {
+                self::assertArrayHasKey($command, $profiles, 'unknown command profile reference');
+
+                return $profiles[$command]['command'];
+            }
+
+            return is_array($command) ? $command : [];
+        };
+
+        foreach ($config['roles'] ?? [] as $roleName => $roleConfig) {
+            $commands = [];
+            if (isset($roleConfig['command_profile'])) {
+                $commands[] = $resolveProfile($roleConfig['command_profile']);
+            }
+            if (isset($roleConfig['command'])) {
+                $commands[] = $resolveProfile($roleConfig['command']);
+            }
+            foreach ($roleConfig['commands_by_complexity'] ?? [] as $level => $command) {
+                $commands[] = $resolveProfile($command);
+            }
+
+            self::assertNotEmpty(
+                $commands,
+                sprintf('role "%s" has no command profile (contract v2: роль без профиля не запустится)', $roleName),
+            );
+
+            foreach ($commands as $command) {
+                $joined = implode(' ', array_map('strval', $command));
+                self::assertMatchesRegularExpression(
+                    '/@system-prompt|@append-system-prompt/',
+                    $joined,
+                    sprintf(
+                        'role "%s": командный профиль обязан содержать @system-prompt или @append-system-prompt — иначе роль не дойдёт до агента',
+                        $roleName,
+                    ),
+                );
+            }
+        }
     }
 
     /**

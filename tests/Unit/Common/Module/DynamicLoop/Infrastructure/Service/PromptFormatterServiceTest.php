@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Tests\Unit\Common\Module\DynamicLoop\Infrastructure\Service;
 
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject\DynamicLoopRunRequestVo;
 use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Service\PromptFormatterService;
 
 #[CoversClass(PromptFormatterService::class)]
@@ -158,5 +160,46 @@ final class PromptFormatterServiceTest extends TestCase
         );
 
         self::assertDoesNotMatchRegularExpression('/\n{3,}/', $result);
+    }
+
+    // --- buildAgentInvocation: пустой профиль роли — fail-fast ---
+
+    #[Test]
+    public function buildAgentInvocationThrowsWhenCommandIsEmpty(): void
+    {
+        // Контракт командных профилей: пустой профиль роли — fail-fast (паритет
+        // с раннерами AgentRunner и watch-subagent.sh), а не тихий runner-default.
+        $request = new DynamicLoopRunRequestVo(
+            role: 'no_profile_role',
+            task: 'Test',
+            command: [],
+        );
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'У роли "no_profile_role" нет командного профиля — задайте command_profile/commands_by_complexity в config/chains.yaml.',
+        );
+
+        $this->service->buildAgentInvocation($request, 'user_prompt.md');
+    }
+
+    #[Test]
+    public function buildAgentInvocationDoesNotInjectRequestModel(): void
+    {
+        // CR-2 (решение владельца 2026-12-01): модель задаёт командный профиль —
+        // model из запроса в строку вызова не доставляется; строка соответствует
+        // фактическому argv раннера.
+        $request = new DynamicLoopRunRequestVo(
+            role: 'analyst',
+            task: 'Test',
+            model: 'gpt-4o',
+            command: ['pi', '--mode', 'json', '-p', '--model', 'glm-5.3-flash'],
+        );
+
+        $result = $this->service->buildAgentInvocation($request, 'prompt.md');
+
+        self::assertStringNotContainsString('gpt-4o', $result);
+        self::assertSame(1, substr_count($result, '--model'), 'exactly one --model — from the profile');
+        self::assertStringContainsString('glm-5.3-flash', $result);
     }
 }

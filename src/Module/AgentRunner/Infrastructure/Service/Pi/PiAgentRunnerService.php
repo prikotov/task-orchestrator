@@ -17,8 +17,9 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Lifecycle\
  * Реализация AgentRunnerInterface для pi CLI.
  *
  * Запускает pi через Symfony Process.
- * Если в AgentRunRequestVo задан command — используется он как базовая команда.
- * Иначе — стандартная: `pi --mode json -p` с сохранением сессии.
+ * Команда роли (AgentRunRequestVo::$command) обязательна и исполняется как базовая:
+ * пустой профиль — fail-fast InvalidArgumentException (паритет с bash-контрактом
+ * «профиль — единственный источник истины», решение владельца 2026-12-01).
  * Пути к файлам промптов (--system-prompt, --append-system-prompt) передаются
  * как абсолютные пути — Pi читает файлы самостоятельно через existsSync-эвристику.
  * Значения с префиксом @ разрешаются как пути к файлам (содержимое подставляется inline).
@@ -119,16 +120,21 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
     {
         $command = $request->getCommand();
 
-        // Валидатор профиля (Should Have): pi без --mode json -p — warning до запуска.
-        if ($command !== []) {
-            $this->warnOnIncompletePiMode($command);
+        // Контракт командных профилей (паритет с watch-subagent.sh, решение владельца
+        // 2026-12-01): пустой профиль роли — fail-fast, а не тихий runner-default.
+        if ($command === []) {
+            throw new InvalidArgumentException(sprintf(
+                'У роли "%s" нет командного профиля — задайте command_profile/commands_by_complexity в config/chains.yaml.',
+                $request->getRole(),
+            ));
         }
 
-        if ($command === []) {
-            $command = ['pi', '--mode', 'json', '-p'];
-        } elseif ($command[0] !== 'pi' && !str_contains($command[0], 'pi')) {
+        // Валидатор профиля (Should Have): pi без --mode json -p — warning до запуска.
+        $this->warnOnIncompletePiMode($command);
+
+        if ($command[0] !== 'pi' && !str_contains($command[0], 'pi')) {
             throw new InvalidArgumentException(sprintf(
-                'AgentRunRequestVo::$command must be either empty (runner default) or a full CLI command starting with an executable. '
+                'AgentRunRequestVo::$command must be a full CLI command starting with an executable. '
                 . 'Got: %s',
                 implode(' ', $command),
             ));
@@ -169,11 +175,9 @@ final readonly class PiAgentRunnerService implements PiAgentRunnerServiceInterfa
             $this->processLifecycle->buildUserPrompt($request),
         );
 
-        // Model — только если не задан в command
-        if ($request->getModel() !== null && !in_array('--model', $command, true)) {
-            $command[] = '--model';
-            $command[] = $request->getModel();
-        }
+        // Model: НЕ доставляется из запроса — модель задаёт командный профиль
+        // (профиль — единственный источник истины, решение владельца 2026-12-01;
+        // паритет с CodexAgentRunnerService). request->model — метаданные.
 
         // Tools — только если не задан в command
         if ($request->getTools() === '' && !in_array('--no-tools', $command, true)) {

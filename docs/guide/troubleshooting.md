@@ -218,8 +218,8 @@ Circuit breaker is open for runner "pi". CircuitBreaker(state=open, failures=5/5
 2. Используйте более дешёвую модель для части шагов:
    ```yaml
    steps:
-     - { type: agent, role: system_analyst, model: glm-4.7 }
-     - { type: agent, role: backend_developer, model: glm-5-turbo }
+     - { type: agent, role: system_analyst_sherlock, model: glm-4.7 }
+     - { type: agent, role: backend_developer_levsha, model: glm-5-turbo }
    ```
 
 3. Ограничьте бюджет на отдельные роли через `per_role`:
@@ -227,7 +227,7 @@ Circuit breaker is open for runner "pi". CircuitBreaker(state=open, failures=5/5
    budget:
      max_cost_total: 5.0
      per_role:
-       backend_developer:
+       backend_developer_levsha:
          max_cost_total: 2.0
    ```
 
@@ -243,7 +243,7 @@ Circuit breaker is open for runner "pi". CircuitBreaker(state=open, failures=5/5
 ```
 или
 ```
-[ResolveChainRunnerService] Fallback runner "codex" also failed for role "backend_developer": ...
+[ResolveChainRunnerService] Fallback runner "codex" also failed for role "backend_developer_levsha": ...
 ```
 
 **Причина:** Резервный запускатель не зарегистрирован в реестре, или его команда содержит ошибки, или fallback тоже упал.
@@ -255,7 +255,7 @@ Circuit breaker is open for runner "pi". CircuitBreaker(state=open, failures=5/5
 2. Проверьте конфигурацию резервного запуска в YAML — он указывается на уровне роли:
    ```yaml
    roles:
-     backend_developer:
+     backend_developer_levsha:
        fallback:
          command:
            - codex
@@ -368,10 +368,17 @@ vendor/bin/task-orchestrator validate:connectivity --role=system_analyst_sherloc
 ### Ручной запуск одного агента
 
 ```bash
-bin/console agent:run --role=system_analyst --task="Analyze codebase"
+bin/console agent:run --role=system_analyst_sherlock --task="Analyze codebase"
 ```
 
-Полезно для проверки, что pi корректно запускается и возвращает валидный JSONL.
+Команда агента резолвится из командного профиля роли в `config/chains.yaml`
+(`command_profile`/`commands_by_complexity`); уровень сложности — `--complexity C0-C5`
+(по умолчанию C3) или `--task-id TASK-*` (из файла задачи). Роль без командного
+профиля — ошибка запуска; флаги `--runner`/`--model` — только проверки согласованности
+с профилем (расхождение — ошибка; профиль — единственный источник истины).
+
+Полезно для проверки, что CLI командного профиля роли корректно запускается и
+возвращает валидный JSONL.
 
 ### Проверить журнал аудита
 

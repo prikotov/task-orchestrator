@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Tests\Unit\Infrastructure\Service\AgentRunner\Pi;
 
+use InvalidArgumentException;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -72,22 +73,28 @@ final class PiAgentRunnerTest extends TestCase
     // ──── buildCommand: default command ─────────────────────────────────
 
     #[Test]
-    public function buildCommandUsesDefaultWhenCommandIsEmpty(): void
+    public function buildCommandThrowsWhenCommandIsEmpty(): void
     {
-        $request = new AgentRunRequestVo(role: 'test', task: 'do something');
-        $command = $this->runner->buildCommand($request);
+        // Контракт командных профилей: пустой профиль роли — fail-fast (паритет
+        // с watch-subagent.sh), а не тихий runner-default ['pi', '--mode', 'json', '-p'].
+        $request = new AgentRunRequestVo(role: 'no_profile_role', task: 'do something');
 
-        self::assertSame('pi', $command[0]);
-        self::assertContains('--mode', $command);
-        self::assertContains('json', $command);
-        self::assertContains('-p', $command);
-        self::assertNotContains('--no-session', $command);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'У роли "no_profile_role" нет командного профиля — задайте command_profile/commands_by_complexity в config/chains.yaml.',
+        );
+
+        $this->runner->buildCommand($request);
     }
 
     #[Test]
     public function buildCommandAppendsUserPromptAtEnd(): void
     {
-        $request = new AgentRunRequestVo(role: 'test', task: 'do something');
+        $request = new AgentRunRequestVo(
+            role: 'test',
+            task: 'do something',
+            command: ['pi', '--mode', 'json', '-p'],
+        );
         $command = $this->runner->buildCommand($request);
 
         $last = end($command);
@@ -98,13 +105,14 @@ final class PiAgentRunnerTest extends TestCase
     public function buildCommandAppendsUserPromptStrictlyLastEvenWithAdditions(): void
     {
         // Историческое поведение без слота: промпт — строго последний элемент argv,
-        // даже когда запрос добавляет --model/--system-prompt/-nc (совместимость).
+        // даже когда запрос добавляет --system-prompt/-nc (совместимость).
         $request = new AgentRunRequestVo(
             role: 'test',
             task: 'do something',
             systemPrompt: 'You are a system analyst.',
             model: 'claude-3.5-sonnet',
             noContextFiles: true,
+            command: ['pi', '--mode', 'json', '-p'],
         );
         $command = $this->runner->buildCommand($request);
 
@@ -120,6 +128,7 @@ final class PiAgentRunnerTest extends TestCase
             role: 'test',
             task: 'do something',
             previousContext: 'previous output',
+            command: ['pi', '--mode', 'json', '-p'],
         );
         $command = $this->runner->buildCommand($request);
 
@@ -131,18 +140,22 @@ final class PiAgentRunnerTest extends TestCase
     // ──── buildCommand: model ───────────────────────────────────────────
 
     #[Test]
-    public function buildCommandAddsModelWhenProvided(): void
+    public function buildCommandDoesNotInjectRequestModelIntoExplicitCommand(): void
     {
+        // CR-2 (решение владельца 2026-12-01): модель задаёт командный профиль —
+        // model из запроса в непустую команду не доставляется (паритет с codex-раннером).
         $request = new AgentRunRequestVo(
             role: 'test',
             task: 'task',
             model: 'claude-3.5-sonnet',
+            command: ['pi', '--mode', 'json', '-p', '--model', 'glm-5.3-flash'],
         );
         $command = $this->runner->buildCommand($request);
 
-        self::assertContains('--model', $command);
-        $idx = array_search('--model', $command, true);
-        self::assertSame('claude-3.5-sonnet', $command[$idx + 1]);
+        self::assertNotContains('claude-3.5-sonnet', $command);
+        self::assertSame(1, count(array_keys($command, '--model', true)), 'exactly one --model flag — from the profile');
+        $idx = (int) array_search('--model', $command, true);
+        self::assertSame('glm-5.3-flash', $command[$idx + 1], 'the profile model wins');
     }
 
     // ──── buildCommand: tools ───────────────────────────────────────────
@@ -154,6 +167,7 @@ final class PiAgentRunnerTest extends TestCase
             role: 'test',
             task: 'task',
             tools: '',
+            command: ['pi', '--mode', 'json', '-p'],
         );
         $command = $this->runner->buildCommand($request);
 
@@ -167,6 +181,7 @@ final class PiAgentRunnerTest extends TestCase
             role: 'test',
             task: 'task',
             tools: 'read,write',
+            command: ['pi', '--mode', 'json', '-p'],
         );
         $command = $this->runner->buildCommand($request);
 
@@ -184,6 +199,7 @@ final class PiAgentRunnerTest extends TestCase
             role: 'test',
             task: 'task',
             systemPrompt: 'You are a system analyst.',
+            command: ['pi', '--mode', 'json', '-p'],
         );
         $command = $this->runner->buildCommand($request);
 
@@ -656,6 +672,7 @@ final class PiAgentRunnerTest extends TestCase
             role: 'test',
             task: 'task',
             noContextFiles: true,
+            command: ['pi', '--mode', 'json', '-p'],
         );
         $command = $this->runner->buildCommand($request);
 
@@ -669,6 +686,7 @@ final class PiAgentRunnerTest extends TestCase
             role: 'test',
             task: 'task',
             noContextFiles: false,
+            command: ['pi', '--mode', 'json', '-p'],
         );
         $command = $this->runner->buildCommand($request);
 
@@ -733,8 +751,8 @@ final class PiAgentRunnerTest extends TestCase
             command: ['codex', 'run'],
         );
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('AgentRunRequestVo::$command must be either empty');
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('AgentRunRequestVo::$command must be a full CLI command');
 
         $this->runner->buildCommand($request);
     }
@@ -748,6 +766,7 @@ final class PiAgentRunnerTest extends TestCase
             role: 'test',
             task: 'task',
             runnerArgs: ['--append-system-prompt', '/tmp/prompt.md'],
+            command: ['pi', '--mode', 'json', '-p'],
         );
         $command = $this->runner->buildCommand($request);
 
