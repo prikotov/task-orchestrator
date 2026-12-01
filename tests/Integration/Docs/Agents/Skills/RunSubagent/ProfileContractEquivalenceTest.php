@@ -18,8 +18,8 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Pi\PiJsonl
 use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\ProcessLivenessWatcher;
 
 /**
- * Интеграционный тест единого контракта командных профилей (contract v2,
- * TASK-feat-unified-profile-command-contract).
+ * Интеграционный тест единого контракта командных профилей
+ * (TASK-feat-unified-profile-command-contract).
  *
  * Один и тот же профиль из chains.yaml потребляется двумя исполнителями:
  * - PHP-оркестратор: PiAgentRunnerService::buildCommand();

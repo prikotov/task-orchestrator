@@ -107,7 +107,7 @@ final readonly class CodexAgentRunnerService implements CodexAgentRunnerServiceI
         }
 
         // Пользовательский промпт: previous context + task (последний позиционный аргумент).
-        // @techdebt 2026-12-01: слот @user-prompt контракта профилей (contract v2,
+        // @techdebt 2026-12-01: слот @user-prompt (контракт профилей,
         // docs/guide/roles.md) в codex-раннере не поддержан — в отличие от
         // PiAgentRunnerService и watch-subagent.sh. Профиль codex со слотом уйдёт
         // в CLI литералом слота, а промпт добавится последним аргументом (ниже).

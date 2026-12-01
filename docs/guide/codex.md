@@ -25,7 +25,7 @@ codex exec --json --skip-git-repo-check -o /tmp/codex-last-message.txt "..."
 
 Codex-специфика (rollout-журналы в `~/.codex/sessions`, `--ephemeral`, файл последнего
 сообщения `-o last_message.txt`) настраивается флагами внутри командного профиля роли:
-профиль — единственный источник истины (contract v2), скрипт codex-флаги не добавляет.
+профиль — единственный источник истины, скрипт codex-флаги не добавляет.
 Ответ скилла извлекается из потока JSONL-событий codex (`turn.completed` /
 `item.completed`) — флаг `-o` для этого не нужен.
 

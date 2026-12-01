@@ -1288,7 +1288,7 @@ YAML);
 
             self::assertNotEmpty(
                 $commands,
-                sprintf('role "%s" has no command profile (contract v2: роль без профиля не запустится)', $roleName),
+                sprintf('role "%s" has no command profile (роль без профиля не запустится)', $roleName),
             );
 
             foreach ($commands as $command) {
