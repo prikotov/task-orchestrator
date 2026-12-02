@@ -7,10 +7,11 @@ priority: P3
 depends_on:
 epic:
 author: Бэкендер Левша (pi)
-assignee:
-branch:
+assignee: Бэкендер Левша (pi)
+branch: task/codex-user-prompt-slot
 pr:
-status: backlog
+status: in_progress
+started: 2026-12-02 14:36:52 (1796222212)
 ---
 
 # TASK-techdebt-codex-user-prompt-slot: Поддержка слота @user-prompt в CodexAgentRunnerService и унификация value-семантики @append-system-prompt (contract v2)
