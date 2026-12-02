@@ -45,10 +45,9 @@
 #   (если переданы оба, действует --complexity). Запуск без уровня — ошибка
 #   (fail-fast): иначе тиры моделей commands_by_complexity не включаются
 #   и запуск незаметно уходит на базовый профиль.
-#   [prompt text]        — промпт. Если не указан — читается из stdin. Аргумент,
-#                          начинающийся с «--», позиционным промптом не является:
-#                          нераспознанный флаг — ошибка запуска (см. выше); промпт,
-#                          начинающийся с «--», передавайте через stdin.
+#   <prompt text>      — задание: позиционным аргументом или через stdin (heredoc).
+#                          Аргумент, начинающийся с «--», — ошибка запуска (см. выше);
+#                          промпт, начинающийся с «--», передавайте через stdin.
 #
 # Базовый системный промпт: по умолчанию scripts/subagent_system.txt (рядом со
 # скриптом). Если в config/chains.yaml у роли задан roles.<role>.system_prompt_file
@@ -162,7 +161,7 @@ while [[ $# -gt 0 ]]; do
         --task-id)          TASK_ID="$2"; shift 2 ;;
         --complexity)       COMPLEXITY="$2"; shift 2 ;;
         -h|--help)
-            echo "Использование: $0 -s <soft-timeout> [options] [prompt text]"
+            echo "Использование: $0 -s <soft-timeout> [options] <prompt text>"
             echo "  -s, --soft-timeout   базовый таймаут в секундах (обязателен)"
             echo "  -m, --hard-timeout   абсолютный максимум в секундах (default: 1800)"
             echo "  -t, --stall-timeout  секунд без событий до зависания (default: 360)"
@@ -171,8 +170,8 @@ while [[ $# -gt 0 ]]; do
             echo "  --task-id <TASK-*>   прочитать complexity из файла задачи"
             echo "  --complexity <C0-C5> явно задать сложность (приоритет над --task-id)"
             echo "                       обязателен хотя бы один из --task-id/--complexity"
-            echo "  [prompt text]        промпт; если не задан — читается из stdin;"
-            echo "                       аргумент с «--» в начале — ошибка (не промпт)"
+            echo "  <prompt text>      задание: позиционным аргументом или через stdin (heredoc);"
+            echo "                      аргумент с «--» в начале — ошибка (не промпт)"
             echo "  -h, --help           эта справка"
             echo
             echo "  Значения runner/provider/model/reasoning берутся только из командного"

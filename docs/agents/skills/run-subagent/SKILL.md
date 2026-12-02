@@ -17,7 +17,7 @@ description: Запуск сабагента для автономного вы�
 
 ```bash
 <skill-dir>/scripts/watch-subagent.sh --soft-timeout <секунды> --role-file <файл-роли> --task-id <TASK-ID> <<'PROMPT'
-<задание сабагенту>
+<prompt text>
 PROMPT
 ```
 
@@ -36,7 +36,7 @@ PROMPT
 | `--role-file` | Путь к файлу роли; обязателен | — |
 | `--task-id` | `TASK-*`, из файла которого читается сложность | — |
 | `--complexity` | Сложность `C0–C5`; приоритет над `--task-id` | — |
-| `[prompt text]` | Текст задания позиционным аргументом после всех опций (как в `--help`). Если нет — читается из stdin (heredoc). Аргумент, начинающийся с `--`, — ошибка «неизвестный флаг» | stdin |
+| `<prompt text>` | Задание: позиционным аргументом после всех опций или через stdin (heredoc). Аргумент, начинающийся с `--`, — ошибка «неизвестный флаг» | stdin |
 
 ## Командный профиль роли
 
@@ -100,7 +100,7 @@ PROMPT
 ```
 
 ```bash
-# Та же задача заданием-аргументом (однострочный промпт, без heredoc)
+# Та же задача с <prompt text> аргументом (без heredoc)
 <skill-dir>/scripts/watch-subagent.sh --soft-timeout 900 --complexity C1 \
   --role-file docs/agents/roles/team/code_reviewer_backend_puaro.ru.md \
   "Проверь текущие изменения. Ничего не изменяй. Верни APPROVE или замечания."
