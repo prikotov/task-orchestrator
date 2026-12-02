@@ -29,6 +29,7 @@ use TaskOrchestrator\Common\Module\ChainExecution\Application\Enum\OrchestrateEx
 use TaskOrchestrator\Common\Module\ChainExecution\Application\UseCase\Command\OrchestrateChain\OrchestrateChainCommandHandler;
 use TaskOrchestrator\Common\Module\ChainExecution\Application\UseCase\Query\GenerateReport\GenerateReportQueryHandler;
 use TaskOrchestrator\Console\Module\Orchestrator\Command\OrchestrateCommand;
+use TaskOrchestrator\Console\Module\Orchestrator\Service\TaskComplexityResolverService;
 use TaskOrchestrator\Tests\Double\Component\BusTestFactory;
 
 /**
@@ -36,10 +37,10 @@ use TaskOrchestrator\Tests\Double\Component\BusTestFactory;
  *
  * Прогоняет полный путь `agent:orchestrate --validate-config --chain <broken>` через
  * РЕАЛЬНЫЕ слои Domain (factory, collector, validator) + Application (handler, mapper) +
- * Infrastructure (YamlChainLoaderService). До фиксы factory fail-fast падала раньше
- * валидатора → пользователь видел «глухое» generic-сообщение без имени группы/шага
- * (слепая зона №2). После фиксы validate-путь ловит carrier-исключение и выводит
- * detailed-диагностику через единый источник (коллектор).
+ * Infrastructure (YamlChainLoaderService). Инвариант: carrier-исключение fail-fast
+ * factory не глушит диагностику — validate-путь ловит его и выводит detailed-диагностику
+ * (имя группы/шага) через единый источник (коллектор); «глухое» generic-сообщение
+ * без имени группы/шага считается дефектом.
  */
 #[CoversNothing]
 final class OrchestrateCommandValidateConfigTest extends TestCase
@@ -212,6 +213,7 @@ YAML);
             BusTestFactory::commandBus($orchestrateHandler),
             BusTestFactory::queryBus($reportHandler, $loadChainHandler, $validateHandler),
             $lockFactory,
+            new TaskComplexityResolverService(),
         );
 
         $application = new Application();

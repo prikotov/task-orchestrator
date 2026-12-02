@@ -22,12 +22,12 @@ use TaskOrchestrator\Console\Module\Orchestrator\Command\InitCommand;
  *    bundles.php, modules.php грузятся из пакета);
  *  - кеш Composer-host изолирован от приложения и разделён по версии пакета;
  *  - кеш/log PHAR изолированы по паре (host-проект, физический путь архива):
- *    изоляция «пары» остаётся действующим контрактом (QA-1);
+ *    изоляция «пары» — действующий контракт;
  *  - phar-зависимые параметры ядра (package_dir/phar_path) — runtime
  *    env-параметры (%env(task_orchestrator_phar:...)%): при перемещении PHAR
  *    на переиспользованном персистентном кеше (debug=false, ConfigCache не
  *    проверяет свежесть) параметры разрешаются от ЗАПУЩЕННОГО архива без
- *    пересборки контейнера и очистки кеша (шаг (A) решения П2);
+ *    пересборки контейнера и очистки кеша;
  *  - локаль AI-ролей (task_orchestrator.locale, env TASK_ORCHESTRATOR_LOCALE) —
  *    runtime env-параметр: автоматический поиск при отсутствии значения,
  *    независимость от APP_LOCALE и от локали Symfony-переводчика
@@ -35,13 +35,10 @@ use TaskOrchestrator\Console\Module\Orchestrator\Command\InitCommand;
  *    очистки кеша при том же корне кеша;
  *  - runtime layout (roles_dir/skills_dir/chains_yaml) — runtime env-параметры
  *    (%env(task_orchestrator_layout:...)%): переход package → host → package на
- *    повторных boot с персистентным кешем без ручной очистки (QA-3) и явное
+ *    повторных boot с персистентным кешем без ручной очистки и явное
  *    исключение при отсутствии обоих кандидатов (битая сборка);
  *  - Resource PHP-файлы (bridge модуля AgentRunner) исключены из auto-discovery
  *    сервисов (resource/exclude в config/services.yaml).
- *
- * Заменяет прежний TaskOrchestratorExtensionTest: после перехода на Kernel
- * TaskOrchestratorExtension удалён, поведение проверяется через реальное ядро.
  */
 #[CoversClass(Kernel::class)]
 final class KernelIntegrationTest extends TestCase
@@ -157,11 +154,10 @@ final class KernelIntegrationTest extends TestCase
     {
         // Локаль AI-ролей (env TASK_ORCHESTRATOR_LOCALE) не задана →
         // пустая локаль включает автоматический поиск доступного role file.
-        // Ранее regression для '%env(default:en:APP_LOCALE)%': Symfony-процессор
-        // `default:fallback:VAR` трактовал fallback как имя container-параметра,
-        // из-за чего чтение локали бросало "parameter 'en' not found". Нормализация
-        // default теперь в TaskOrchestratorLocaleEnvVarProcessor (заменил
-        // parameters.env(APP_LOCALE): en в translation.yaml).
+        // Нормализация default в '%env(default:en:APP_LOCALE)%' — в
+        // TaskOrchestratorLocaleEnvVarProcessor: raw-процессор Symfony
+        // `default:fallback:VAR` трактует fallback как имя container-параметра,
+        // чтение локали падало бы с "parameter 'en' not found".
         $cacheDir = $this->createIsolatedCacheDir();
         $_SERVER['APP_CACHE_DIR'] = $cacheDir;
         $restore = $this->isolateEnvVar('TASK_ORCHESTRATOR_LOCALE', null);
@@ -175,7 +171,7 @@ final class KernelIntegrationTest extends TestCase
             self::assertSame('', $container->getParameter('task_orchestrator.locale'));
             // Локаль Symfony-переводчика — независимая настройка (default `en`).
             self::assertSame('en', $container->getParameter('kernel.default_locale'));
-            // translator конструируется, читая локаль — раньше падал здесь.
+            // translator конструируется, читая локаль — построение не должно падать.
             self::assertNotNull($container->get('translator'));
         } finally {
             $kernel->shutdown();
@@ -226,7 +222,7 @@ final class KernelIntegrationTest extends TestCase
 
             // Даже при APP_LOCALE=ru локаль AI-ролей остаётся в режиме автоматического поиска.
             self::assertSame('', $kernel->getContainer()->getParameter('task_orchestrator.locale'));
-            // APP_LOCALE больше не влияет и на kernel.default_locale.
+            // APP_LOCALE не влияет и на kernel.default_locale.
             self::assertSame('en', $kernel->getContainer()->getParameter('kernel.default_locale'));
         } finally {
             $kernel->shutdown();
@@ -284,15 +280,13 @@ final class KernelIntegrationTest extends TestCase
     #[Test]
     public function layoutParametersSwitchFromPackageToHostAndBackWithoutCacheClearing(): void
     {
-        // Stale-cache regression (QA-3): roles_dir/skills_dir/chains_yaml —
-        // runtime env-параметры (%env(task_orchestrator_layout:...)%). Ранее выбор
-        // host/package запекался при первой компиляции контейнера: PHAR,
-        // впервые запущенный до появления host-ресурсов, фиксировал phar://
-        // fallback, и созданные позже host-роли/skills/цепочки были не видны до
-        // ручной очистки кеша. Теперь переход package → host → package
-        // происходит на повторных boot с ТЕМ ЖЕ персистентным кеш-корнем
-        // (getParameter() в Symfony резолвит плейсхолдер динамически при
-        // обращении).
+        // roles_dir/skills_dir/chains_yaml — runtime env-параметры
+        // (%env(task_orchestrator_layout:...)%): выбор host/package не запекается
+        // при компиляции контейнера (иначе PHAR, впервые запущенный до появления
+        // host-ресурсов, зафиксировал бы phar://-fallback навсегда). Переход
+        // package → host → package обязан работать на повторных boot с ТЕМ ЖЕ
+        // персистентным кеш-корнем (getParameter() в Symfony резолвит плейсхолдер
+        // динамически при обращении).
         $cacheDir = $this->createIsolatedCacheDir();
         $restoreCacheDir = $this->isolateEnvVar('APP_CACHE_DIR', $cacheDir);
         $hostRoot = sys_get_temp_dir() . '/to-kernel-layout-host-' . bin2hex(random_bytes(6));
@@ -324,8 +318,8 @@ final class KernelIntegrationTest extends TestCase
             $second->boot();
             $this->assertLayoutParametersPointToHost($second, $hostRoot);
             // Переиспользование stale-контейнера: тот же набор файлов с теми
-            // же сигнатурами (раньше доказывалось лишь существование корня
-            // кеша — не исключало пересборки между boot).
+            // же сигнатурами — проверки существования корня кеша недостаточно,
+            // она не исключает пересборку между boot.
             $this->assertCompiledContainerReused($containerSnapshot, $cacheDir);
             $second->shutdown();
 
@@ -349,13 +343,13 @@ final class KernelIntegrationTest extends TestCase
     #[Test]
     public function missingHostAndPackageLayoutResourceFailsWithExplicitException(): void
     {
-        // Негативный тест «битой сборки» (правка ревью Локи №1): ни host-, ни
+        // Негативный тест «битой сборки»: ни host-, ни
         // package-ресурса нет → явное исключение с безопасным текстом (без
         // содержимого кеша и несуществующих путей); возврат несуществующего
         // пути запрещён. Повреждённый дистрибутив имитируется швом packageDir():
         // layout-процессор берёт package-корень у провайдера путей запущенного
         // кода (Kernel::packageDir(), а НЕ параметр %task_orchestrator.package_dir%
-        // — тот стал env-плейсхолдером Component/PharRuntime), host-корень пуст.
+        // — он является env-плейсхолдером Component/PharRuntime), host-корень пуст.
         // В «пустом» пакете создаются пустые каталоги PHAR-safe регистратора
         // (компиляция требует их существования, но ресурсных файлов там нет —
         // docs/agents/roles, docs/agents/skills, config/chains.yaml отсутствуют).
@@ -599,9 +593,9 @@ final class KernelIntegrationTest extends TestCase
     #[Test]
     public function pharWritableRootIsIsolatedByHostProjectAndPhysicalPharPath(): void
     {
-        // Regression (QA-1): параметры task_orchestrator.package_dir/phar_path
-        // вычисляются при компиляции и замораживаются в персистентном кеше
-        // контейнера. Корень кеша PHAR обязан изолироваться по физическому
+        // Параметры task_orchestrator.package_dir/phar_path вычисляются при
+        // компиляции и замораживаются в персистентном кеше контейнера.
+        // Корень кеша PHAR обязан изолироваться по физическому
         // пути архива: после перемещения PHAR (mv A → B) без ручной чистки кеша
         // контейнер компилируется заново, а не подхватывает кеш со ссылкой на
         // мёртвый phar://<старый путь>. Физический путь инъектируется через
@@ -637,12 +631,12 @@ final class KernelIntegrationTest extends TestCase
     #[Test]
     public function pharMoveResolvesRuntimeParamsOnReusedPersistentContainer(): void
     {
-        // Шаг (A) решения П2: phar-зависимые параметры task_orchestrator.
-        // package_dir/phar_path — динамические env-параметры (%env(
-        // task_orchestrator_phar:...)%). Сценарий «перемещения PHAR» на
+        // phar-зависимые параметры task_orchestrator.package_dir/phar_path —
+        // динамические env-параметры (%env(task_orchestrator_phar:...)%).
+        // Сценарий «перемещения PHAR» на
         // ПЕРЕИСПОЛЬЗОВАННОМ персистентном кеше (debug=false): ConfigCache не
-        // проверяет свежесть (гипотеза D3 — подтверждается прямо в тесте:
-        // второй boot НЕ пересобирает контейнер), поэтому runtime-разрешение —
+        // проверяет свежесть (второй boot НЕ пересобирает контейнер —
+        // подтверждается прямо в тесте), поэтому runtime-разрешение —
         // единственный источник актуальных путей. Швы: физический путь архива
         // инъецируется через resolvePharPath() (в реальном PHAR —
         // Phar::running(false)), phar://-корень запущенного кода — через
@@ -651,7 +645,7 @@ final class KernelIntegrationTest extends TestCase
         // (изоляция теста от реального <sys_tmp>/task-orchestrator).
         // Корень кеша фиксируется APP_CACHE_DIR (полное пользовательское
         // переопределение изоляции «пары» — конфигурация, которую защищает
-        // шаг (A); с упрощением ключа изоляции в шаге (B) она станет дефолтом).
+        // тест pharWritableRootIsIsolatedByHostProjectAndPhysicalPharPath).
         $hostRoot = sys_get_temp_dir() . '/to-kernel-phar-move-host-' . bin2hex(random_bytes(6));
         mkdir($hostRoot, 0777, true);
         $cacheRoot = sys_get_temp_dir() . '/to-kernel-phar-move-cache-' . bin2hex(random_bytes(6));
@@ -692,13 +686,12 @@ final class KernelIntegrationTest extends TestCase
                 $container = $newLocation->getContainer();
 
                 // Контейнер переиспользован, а не пересобран: тот же набор
-                // артефактов с теми же сигнатурами. Это и есть подтверждение
-                // гипотезы D3: в debug=false ConfigCache не проверяет свежесть —
-                // устаревший контейнер загружается вслепую при изменившемся
-                // физическом пути архива.
+                // артефактов с теми же сигнатурами. Подтверждение: в debug=false
+                // ConfigCache не проверяет свежесть — устаревший контейнер
+                // загружается вслепую при изменившемся физическом пути архива.
                 $this->assertCompiledContainerReused($containerSnapshot, $cacheRoot);
 
-                // Runtime-разрешение шага (A): оба phar-зависимых параметра
+                // Runtime-разрешение: оба phar-зависимых параметра
                 // разрешены от ЗАПУЩЕННОГО (нового) архива — мёртвых
                 // phar://<старый путь>-ссылок нет.
                 self::assertSame(

@@ -15,8 +15,9 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Lifecycle\
 /**
  * Реализация AgentRunnerInterface для Codex CLI (OpenAI).
  *
- * Запускает `codex exec --full-auto --json --sandbox danger-full-access`
- * через Symfony Process.
+ * Запускает команду командного профиля роли через Symfony Process.
+ * Пустой профиль — fail-fast InvalidArgumentException (паритет с bash-контрактом
+ * «профиль — единственный источник истины»).
  *
  * Runtime-жизненный цикл (создание Process, прокси-окружение, буферизация
  * stdout, liveness-ожидание, остановка) делегирован общему
@@ -80,16 +81,18 @@ final readonly class CodexAgentRunnerService implements CodexAgentRunnerServiceI
     {
         $command = $request->getCommand();
 
+        // Контракт командных профилей (паритет с watch-subagent.sh и PiAgentRunnerService):
+        // пустой профиль роли — fail-fast, а не тихий runner-default.
         if ($command === []) {
-            $command = ['codex', 'exec', '--full-auto', '--json', '--sandbox', 'danger-full-access'];
-
-            if ($request->getModel() !== null) {
-                $command[] = '--model';
-                $command[] = $request->getModel();
-            }
-        } elseif ($command[0] !== 'codex' && !str_contains($command[0], 'codex')) {
             throw new InvalidArgumentException(sprintf(
-                'AgentRunRequestVo::$command must be either empty (runner default) or a full CLI command starting with "codex". '
+                'У роли "%s" нет командного профиля — задайте command_profile/commands_by_complexity в config/chains.yaml.',
+                $request->getRole(),
+            ));
+        }
+
+        if ($command[0] !== 'codex' && !str_contains($command[0], 'codex')) {
+            throw new InvalidArgumentException(sprintf(
+                'AgentRunRequestVo::$command must be a full CLI command starting with "codex". '
                 . 'Got: %s',
                 implode(' ', $command),
             ));
@@ -103,7 +106,14 @@ final readonly class CodexAgentRunnerService implements CodexAgentRunnerServiceI
             $command[] = $arg;
         }
 
-        // Пользовательский промпт: previous context + task (последний позиционный аргумент)
+        // Пользовательский промпт: previous context + task (последний позиционный аргумент).
+        // @techdebt 2026-12-01: слот @user-prompt (контракт профилей,
+        // docs/guide/roles.md) в codex-раннере не поддержан — в отличие от
+        // PiAgentRunnerService и watch-subagent.sh. Профиль codex со слотом уйдёт
+        // в CLI литералом слота, а промпт добавится последним аргументом (ниже).
+        // Причина отсрочки: codex-раннер вне скоупа
+        // TASK-feat-unified-profile-command-contract; задача техдолга:
+        // todo/backlog/TASK-techdebt-codex-user-prompt-slot.todo.md.
         $userPrompt = $this->processLifecycle->buildUserPrompt($request);
         $command[] = $userPrompt;
 
@@ -160,6 +170,15 @@ final readonly class CodexAgentRunnerService implements CodexAgentRunnerServiceI
      * @system-prompt → путь к файлу (model_instructions_file читает файл сам).
      * @append-system-prompt → содержимое файла с TOML-экранированием
      *   (developer_instructions принимает текст).
+     *
+     * Подставляются ВСЕ вхождения в элементе (одна семантика с watch-subagent.sh
+     * и PiAgentRunnerService::resolvePromptMarkers).
+     *
+     * @techdebt 2026-12-01: value-семантика слота @append-system-prompt расходится
+     * между потребителями контракта (TASK-feat-unified-profile-command-contract):
+     * здесь подставляется СОДЕРЖИМОЕ файла (TOML), навык run-subagent подставляет ПУТЬ.
+     * Расхождение зафиксировано в docs/guide/roles.md; унификация семантики — в задаче
+     * техдолга todo/backlog/TASK-techdebt-codex-user-prompt-slot.todo.md.
      *
      * Источники путей:
      * - systemPrompt VO-поле (файл роли от RunDynamicLoopAgentService)

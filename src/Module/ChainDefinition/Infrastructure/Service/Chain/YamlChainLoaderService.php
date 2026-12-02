@@ -45,6 +45,9 @@ final class YamlChainLoaderService implements YamlChainLoaderServiceInterface
     /** @var array<string, ChainDefinitionInterface>|null */
     private ?array $chains = null;
 
+    /** @var array<string, RoleConfigVo>|null кэш per-role конфигурации (loadRole) */
+    private ?array $roles = null;
+
     public function __construct(
         string $yamlPath,
         private readonly ChainDefinitionFactory $chainDefinitionFactory,
@@ -67,6 +70,7 @@ final class YamlChainLoaderService implements YamlChainLoaderServiceInterface
     {
         $this->yamlPath = $yamlPath;
         $this->chains = null;
+        $this->roles = null;
     }
 
     #[Override]
@@ -85,6 +89,44 @@ final class YamlChainLoaderService implements YamlChainLoaderServiceInterface
     public function list(): array
     {
         return $this->loadAll();
+    }
+
+    #[Override]
+    public function loadRole(string $roleName): ?RoleConfigVo
+    {
+        $roles = $this->loadRoles();
+
+        return $roles[$roleName] ?? null;
+    }
+
+    /**
+     * Загружает и кэширует per-role конфигурацию (секция roles + command_profiles).
+     *
+     * Отдельно от кэша цепочек: потребитель loadRole() не зависит от наличия
+     * цепочек в конфиге — секции roles/command_profiles глобальные.
+     *
+     * @return array<string, RoleConfigVo>
+     */
+    private function loadRoles(): array
+    {
+        if ($this->roles !== null) {
+            return $this->roles;
+        }
+
+        $this->roles = [];
+
+        if (!file_exists($this->yamlPath)) {
+            return $this->roles;
+        }
+
+        $yaml = Yaml::parseFile($this->yamlPath);
+
+        $this->roles = $this->yamlRoleConfigMapper->mapToRoles(
+            raw: $yaml['roles'] ?? [],
+            profiles: $yaml['command_profiles'] ?? [],
+        );
+
+        return $this->roles;
     }
 
     /**
@@ -110,6 +152,7 @@ final class YamlChainLoaderService implements YamlChainLoaderServiceInterface
             raw: $yaml['roles'] ?? [],
             profiles: $yaml['command_profiles'] ?? [],
         );
+        $this->roles = $roles;
 
         foreach ($rawChains as $name => $raw) {
             $this->chains[$name] = $this->parseChainDefinition($name, $raw, $roles);

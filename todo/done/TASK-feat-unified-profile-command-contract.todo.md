@@ -2,8 +2,8 @@
 type: feat
 created: 2026-11-22 13:40:00 (1795326000)
 due:
-started:
-completed:
+started: 2026-11-30 16:21:42 (1796055702)
+completed: 2026-11-30 18:59:15 (1796065155)
 cancelled:
 value: V3
 complexity: C3
@@ -13,14 +13,14 @@ cost_fact:
 depends_on:
 epic:
 author: Лид Арагорн (pi, host: TasK)
-assignee:
+assignee: Бэкендер Левша (pi@glm-5.3-flash~high)
 consultants: []
 reviewer:
 approver:
 informed: []
-branch:
-pr:
-status: todo
+branch: task/unified-profile-command-contract
+pr: https://github.com/prikotov/task-orchestrator/pull/544
+status: done
 ---
 
 # TASK-feat-unified-profile-command-contract: Единый контракт consumption command_profiles (профиль = команда с плейсхолдерами, без per-runner шаблонов)
@@ -41,6 +41,9 @@ status: todo
   - runner-специфика (например, codex `-c model_instructions_file=...`) — остаётся ВНУТРИ профиля: каждый профиль и так таргетирует один runner, поэтому несоответствие «одна универсальная команда для всех CLV» не требуется.
 - `watch-subagent.sh`: убрать per-runner case-шаблоны в основной путь; взять профиль verbatim, подставить плейсхолдеры, дополнить только общими обязательствами (промпт, роль). Hardcoded шаблоны pi/codex оставить как fallback ТОЛЬКО для профилей с пустой командой (совместимость) и пометить deprecated.
 - Метаданные (provider/model/thinking для CLI-приоритетов и отчётов) — продолжить extracting из профиля (совместимо).
+
+### Ожидаемый результат (Expected Result)
+Один и тот же профиль даёт эквивалентные вызовы у всех потребителей: PHP-оркестратор и `watch-subagent.sh` исполняют команду профиля verbatim с подстановкой слотов; профиль с unknown-CLI запускается скиллом без правки скрипта; пустые профили уходят в deprecated fallback с предупреждением. Добавление нового runner-CLI — только новый профиль, без правок потребителей.
 
 ## 1. Concept and Goal (Концепция и Цель)
 - Один профиль = одна самодостаточная команда для ЛЮБОГО потребителя: PHP-оркестратор, bash-скилл, будущие consumers. Добавление нового runner-CLI не требует правки скилла — только нового профиля.
@@ -70,9 +73,11 @@ status: todo
 4. Тесты (bash + PHP), обновление docs/guide/roles.md и примеров.
 
 ## 5. Definition of Done (Критерии приёмки)
-- [ ] Один и тот же профиль даёт консистентные вызовы в обоих потребителях (интеграционный тест).
-- [ ] Профиль с unknown-CLI (не pi/codex) исполняется скиллом verbatim.
-- [ ] Fallback для пустых профилей сохранён + warning; `make check` репозитория зелёный.
+- [x] Один и тот же профиль даёт консистентные вызовы в обоих потребителях (интеграционный тест `ProfileContractEquivalenceTest`, 6 кейсов; QA-мутационная проверка Хауса).
+- [x] Профиль с unknown-CLI (не pi/codex) исполняется скиллом verbatim (тесты `unknownCliProfileRunsVerbatim…`).
+- [ ] Fallback для пустых профилей сохранён + warning — **отменено решением владельца (2026-12-01)**: fallback-шаблоны удалены полностью, переопределения в обход профиля тоже (см. Comments).
+- [x] Fallback удалён; роль без командного профиля → fail-fast ошибка запуска; `--runner`/`--provider`/`--model`/`--reasoning` — проверки согласованности; env-переопределения удалены (решение владельца 2026-12-01).
+- [x] `make check` репозитория зелёный (1872 теста, 5888 assertions; финальное состояние после решений владельца 2026-12-01 — QA sign-off Хауса, мутационные пробы 5/5).
 
 ## 6. Verification (Самопроверка)
 - Golden-тесты собранных команд для pi/codex/unknown-CLI; прогон скилла и orchestrator на общем профиле.
@@ -87,3 +92,6 @@ status: todo
 ## 9. Comments (Комментарии)
 - Связана: TASK-feat-dynamic-chain-participant-metrics (общий контекст consumption command_profiles).
 - Замечание ревью Снейпа M2 (sync-check host/vendor промптов) — вне этой задачи, отдельным chore.
+- 2026-12-01, решение владельца (по результатам ревью README PR #544): ПРОФИЛЬ = ЕДИНЫЙ ИСТОЧНИК ИСТИНЫ. Fallback-режим удаляется ПОЛНОСТЬЮ, вместе с переопределениями в обход профиля — осознанное отступление от Must Have «fallback сохранён + warning» (формулировки исходной постановки не менялись, см. раздел 3). Суть доработки: deprecated fallback-шаблоны pi/codex и переменная PROFILE_VERBATIM удалены из watch-subagent.sh; пустой профиль → fail-fast «у роли X нет командного профиля — задайте command_profile/commands_by_complexity в config/chains.yaml»; явные `--runner`/`--provider`/`--model`/`--reasoning` — проверки согласованности (совпали — no-op, расхождение — ошибка запуска); env `RUNNER`/`PROVIDER`/`MODEL`/`REASONING` больше не читаются; env `WATCH_CODEX_EPHEMERAL` удалён вместе с fallback (добавлял только --ephemeral в fallback-шаблон codex); метаданные provider/model/thinking из профиля сохранены (run-лог, отчёты). Все командные профили host-конфига `config/chains.yaml` уже содержат `@system-prompt`/`@append-system-prompt` — миграция не потребовалась, закреплена config-линт тестом `everyHostRoleProfileContainsRoleInjectionSlot`.
+- 2026-12-01, доработка по пункту 16 ревью (решение тимлида): паритет контракта на PHP-стороне — скрытые runner-default подстановки удалены: `PiAgentRunnerService::buildCommand()` и `CodexAgentRunnerService::buildCommand()` при пустой команде роли бросают fail-fast `InvalidArgumentException` с той же подсказкой (ранее тест `buildCommandUsesDefaultWhenCommandIsEmpty` закреплял подмену `['pi','--mode','json','-p']`); тот же fail-fast добавлен в `PromptFormatterService::buildAgentInvocation()` (ChainExecution и DynamicLoop, ранее тихий pi-шаблон в строке вызова); connectivity-резолвер и `DynamicRoleCommandHelper` уже были fail-fast. Фикстуры/тесты, полагавшиеся на дефолт, получают явные команды — проверки не ослаблены.
+- 2026-12-01, доработка по CR-1/CR-2 полного ревью Пуаро (решение владельца — вариант A «паритет с agent:orchestrate»): `agent:run` резолвит командный профиль роли из `config/chains.yaml` по тому же ACL-пути, что и `agent:orchestrate` (новый query `LoadRoleProfileQuery` в ChainDefinition.Application, Integration-сервис `RoleProfileProviderService` в ChainExecution); добавлены `--complexity` (C0–C5, default C3) и `--task-id` (файл задачи, общий резолвер `TaskComplexityResolver` с agent:orchestrate); `--runner`/`--model` — проверки согласованности с профилем; интеграционный тест собирает argv через реальный `PiAgentRunnerService::buildCommand` на host-конфиге (роль team_lead_alex → профиль glm_flash_high), `RunCommandTest` переведён на реальный `RunAgentCommandHandler`. CR-2: инъекция `--model` из запроса удалена из `PiAgentRunnerService::buildCommand` и обоих `PromptFormatterService::buildAgentInvocation` — модель задаёт только профиль (паритет с codex), строка invocation соответствует фактическому argv. Наблюдения Пуаро: O-1 (тест совпадения `--provider`), O-3 (fail-fast ветки `load_role_profile` — нет конфига/битый YAML), O-4 (комментарий в backlog-задаче о невозможном override), O-5 (подсказка «в профиле не задан» вместо `('')`, подсказка в сообщении `--runner`), O-6 (usage `--runner <runner>`), O-7 (нейтральный `codex_flags=per-profile` в run summary). O-2 (англ. сообщения) — осознанно не блокирует, оставлено.

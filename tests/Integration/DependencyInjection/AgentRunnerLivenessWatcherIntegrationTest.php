@@ -18,7 +18,7 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\ProcessLiv
 /**
  * Интеграционная проверка общей DI-связки liveness watcher-а.
  *
- * Раннеры больше не держат watcher напрямую: он внедрён внутрь общего
+ * Раннеры не держат watcher напрямую: он внедрён внутрь общего
  * RunAgentProcessLifecycleService, который раннеры получают по интерфейсу.
  */
 #[CoversClass(ProcessLivenessWatcher::class)]

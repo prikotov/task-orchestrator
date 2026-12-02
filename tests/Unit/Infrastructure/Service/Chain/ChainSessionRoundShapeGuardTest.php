@@ -18,8 +18,7 @@ use TaskOrchestrator\Common\Module\DynamicLoop\Domain\Service\Session\DynamicLoo
  * Канон — docblock DynamicLoopSessionReaderInterface::getRoundFiles().
  * Все инлайн-копии полной формы в src/, apps/, tests/ обязаны быть
  * байт-в-байт равны канону: дрейф любой копии роняет тест в CI, не полагаясь
- * на ручные сверки при ревью (закрывает OBS-2 ревью PR #526 и AR-5
- * архитектурного ревью TASK-techdebt-writer-round-shape-drift).
+ * на ручные сверки (контекст задач: TASK-techdebt-writer-round-shape-drift).
  *
  * Канон извлекается рефлексией, а не хардкодом сигнатуры: при переносе
  * интерфейса или реформатировании docblock тест остаётся точным.
@@ -32,8 +31,8 @@ use TaskOrchestrator\Common\Module\DynamicLoop\Domain\Service\Session\DynamicLoo
  * начинающаяся с `system:` (включая открытую с завершающим `...` и узкую
  * закрытую с усечённым набором ключей) — такая копия уронит сторож при
  * дрейфе; объявление от иного первого ключа (потребляющая форма
- * restoreFromRoundFiles() от `round`) — вне выборки, правила AR-1/AR-2
- * не нарушаются. Сам этот докблок литерал формы не содержит, чтобы не
+ * restoreFromRoundFiles() от `round`) — вне выборки, её форма канону
+ * не противоречит. Сам этот докблок литерал формы не содержит, чтобы не
  * попасть в собственную выборку.
  */
 final class ChainSessionRoundShapeGuardTest extends TestCase

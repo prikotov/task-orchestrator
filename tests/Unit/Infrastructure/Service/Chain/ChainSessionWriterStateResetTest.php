@@ -14,20 +14,20 @@ use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Service\ChainSessi
 /**
  * Чистый старт сессии и нормализация пустого error_message при resume.
  *
- * Закрывает находки ревью PR #527:
- * - OBS-6 (Пуаро): инвариант «startSession() начинает с чистого состояния» —
- *   переиспользование экземпляра Writer (resume → startSession) не наследует
+ * Инварианты:
+ * - «startSession() начинает с чистого состояния» — переиспользование
+ *   экземпляра Writer (resume → startSession) не наследует
  *   накопленное состояние прежней сессии: rounds, invocation, budget,
  *   resumedState. Мутационная проверка: удаление любого сброса в
  *   startSession() роняет тест startSessionAfterResumeStartsWithCleanState().
- * - QA-3 (Хаус): пустая строка error_message в rounds[i] при resume
+ * - пустая строка error_message в rounds[i] при resume
  *   эквивалентна отсутствию ключа ('' ≡ «нет сообщения»); перезапись
  *   session.json ключ не возвращает — поведение задокументировано док-гардом
  *   в resumeSession() и закреплено тестом emptyErrorMessageOnResumeIsEquivalentToMissingKey().
- * - OBS-1 (Пуаро, верификационное ревью PR #530): значение error_message
- *   не строкового типа при разборе отбрасывается как отсутствие ключа
- *   (is_string-гейт, симметрично соседним опциональным полям model/provider/
- *   thinking/invocation); закреплено тестом nonStringErrorMessageOnResumeBehavesAsMissingKey().
+ * - значение error_message не строкового типа при разборе отбрасывается как
+ *   отсутствие ключа (is_string-гейт, симметрично соседним опциональным полям
+ *   model/provider/thinking/invocation); закреплено тестом
+ *   nonStringErrorMessageOnResumeBehavesAsMissingKey().
  */
 #[CoversClass(ChainSessionWriter::class)]
 #[CoversClass(ChainSessionLogger::class)]

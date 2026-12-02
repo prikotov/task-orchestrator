@@ -29,8 +29,8 @@ use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\StaticChai
 /**
  * @see ValidateChainConfigQueryHandler
  *
- * Подход D′: при падении load() на domain-исключении конфигурации Handler достаивает
- * detailed-нарушения из carrier-исключения через коллектор (слепая зона №2).
+ * Подход: при падении load() на domain-исключении конфигурации Handler достаивает
+ * detailed-нарушения из carrier-исключения через коллектор.
  */
 #[AllowMockObjectsWithoutExpectations]
 #[CoversClass(ValidateChainConfigQueryHandler::class)]
