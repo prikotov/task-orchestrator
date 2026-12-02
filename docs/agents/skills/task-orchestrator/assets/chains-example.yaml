@@ -14,9 +14,14 @@
 #   command      — массив аргументов CLI-команды, обязательное
 #   fallback     — запасная команда при недоступности основной, опциональное
 #
-# Специальные плейсхолдеры в command:
-#   @system-prompt        → резолвится в путь к файлу из prompt_file
-#   @append-system-prompt → резолвится в путь к файлу дополнения (если указан)
+# Специальные плейсхолдеры в command (контракт профилей — docs/guide/roles.md):
+#   @system-prompt        → резолвится в путь к файлу базового системного промпта
+#   @append-system-prompt → резолвится в путь к файлу роли (prompt_file)
+#   @user-prompt          → резолвится в финальный промпт задачи (опционально;
+#                           без него промпт доставляется по умолчанию: PHP —
+#                           последним аргументом, навык — через stdin)
+# Профиль обязан быть самодостаточным: без слота @system-prompt базовый промпт
+# не передаётся, без @append-system-prompt роль не инжектится (см. roles.md).
 #
 # Секция command — массив аргументов, которые передаются в Symfony Process.
 # Поддерживается любой CLI-раннер: pi, qwen, gemini, opencode, kilo и т.д.
@@ -33,7 +38,9 @@ roles:
       - --model
       - gpt-4o
       - --system-prompt
-      - "@system-prompt"               # → путь к prompts/analyst.md
+      - "@system-prompt"               # → путь к базовому системному промпту
+      - --append-system-prompt
+      - "@append-system-prompt"        # → путь к prompts/analyst.md
 
   developer:
     prompt_file: prompts/developer.md
@@ -47,6 +54,8 @@ roles:
       - gpt-4o
       - --system-prompt
       - "@system-prompt"
+      - --append-system-prompt
+      - "@append-system-prompt"
 
   reviewer:
     prompt_file: prompts/reviewer.md
@@ -60,6 +69,8 @@ roles:
       - gpt-4o
       - --system-prompt
       - "@system-prompt"
+      - --append-system-prompt
+      - "@append-system-prompt"
 
   # ── Роль с fallback-раннером ──────────────────────────────────────────────
   #

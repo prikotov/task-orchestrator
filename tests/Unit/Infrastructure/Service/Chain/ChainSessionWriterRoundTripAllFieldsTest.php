@@ -24,9 +24,9 @@ use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Service\ChainSessi
  * 18-полевая форма — объединение двух потоков записи Writer, поэтому тест
  * покрывает оба потока всеми полями: success-запись (response + invocation +
  * модельные поля + кэш-токены) и error-запись (error/error_message +
- * invocation) — закрывает QA-1/QA-2 QA-отчёта ветки task/writer-round-shape-sync.
+ * invocation).
  *
- * Дополнительно закрепляет решение по BZ-1: верхнеуровневое invocation
+ * Дополнительно: верхнеуровневое invocation
  * (поток logInvocation()) восстанавливается при resume и переживает перезапись
  * session.json до ближайшего logInvocation(); семантика latest-wins сохраняется.
  */

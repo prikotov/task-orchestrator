@@ -7,6 +7,7 @@ namespace TaskOrchestrator\Tests\Unit\Infrastructure\Service\Connectivity;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ConnectivityResolvedCommandVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ConnectivityRoleTargetVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Service\Connectivity\ProductionLikeConnectivityCommandResolverService;
@@ -99,5 +100,46 @@ final class ProductionLikeConnectivityCommandResolverServiceTest extends TestCas
         foreach ($paths as $path) {
             self::assertFileDoesNotExist($path);
         }
+    }
+
+    #[Test]
+    public function substitutesUserPromptSlotInsteadOfAppending(): void
+    {
+        // Слот-контракт профилей: слот @user-prompt подменяется тестовым промптом
+        // на своей позиции; дублирующий append в конец не выполняется.
+        $resolved = $this->resolver->resolve(new ConnectivityRoleTargetVo(
+            roleName: 'qa_backend_house',
+            command: ['pi', '--mode', 'json', '-p', '@user-prompt', '--model', 'glm-5.3'],
+        ));
+
+        try {
+            $command = $resolved->getCommand();
+
+            self::assertNotContains('@user-prompt', $command);
+            self::assertSame(ProductionLikeConnectivityCommandResolverService::USER_PROMPT, $command[4], 'prompt occupies the slot position');
+            self::assertSame('glm-5.3', $command[6], 'no trailing duplicate prompt after profile args');
+            self::assertCount(7, $command);
+            self::assertSame([], $resolved->getCleanupPaths(), 'user prompt slot needs no temp files');
+        } finally {
+            $this->resolver->cleanup($resolved);
+        }
+    }
+
+    #[Test]
+    public function rejectsDuplicateUserPromptSlotLikeRealConsumers(): void
+    {
+        // Дубль @user-prompt (в разных элементах и дважды в одном) реальные
+        // потребители отклоняют fail-fast до запуска (PiAgentRunnerService,
+        // watch-subagent.sh); validate:connectivity не должен одобрять профиль,
+        // который молча не запустится (ложное зелёное хуже отсутствия проверки).
+        // Fail-fast происходит до создания temp-файлов — cleanup не требуется.
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('@user-prompt');
+        $this->expectExceptionMessage('2 times');
+
+        $this->resolver->resolve(new ConnectivityRoleTargetVo(
+            roleName: 'backend_developer_tony',
+            command: ['pi', '--mode', 'json', '-p', '@user-prompt', '-c', 'prompt=@user-prompt'],
+        ));
     }
 }

@@ -14,19 +14,17 @@ use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Service\ChainSessi
  * is_string-гейты строковых полей формы раунда при разборе session.json
  * (parseRoundFiles()).
  *
- * Закрывает CR-4 ревью ветки task/round-error-message-string-gate
- * (TASK-techdebt-round-file-fields-string-gate): гейт error_message закрыл
- * только одно поле. Опциональные response_file/error_file по-прежнему
- * пропускали не-строки в форму getRoundFiles() (passthrough нарушал declared
- * shape), а обязательные system/user/role строились через ?? '' без проверки
- * типа: system_prompt_file: 789 давал system === 789 (int) при объявленной
- * форме system: string.
+ * Гейт error_message — только одно поле: опциональные response_file/error_file
+ * без гейта пропускали бы не-строки в форму getRoundFiles() (passthrough
+ * нарушал declared shape), а обязательные system/user/role строились бы через
+ * ?? '' без проверки типа: system_prompt_file: 789 давал бы system === 789
+ * (int) при объявленной форме system: string. Контекст задач:
+ * TASK-techdebt-round-file-fields-string-gate.
  *
  * Контракт: значение не строкового типа при разборе эквивалентно отсутствию
  * ключа — не попадает в форму (для system/user/role — fallback '') и не
  * восстанавливается при перезаписи session.json. Пустая строка сохраняет
- * контракт '' ≡ «нет артефакта»/«нет сообщения» (для error_message закреплён
- * PR #530, для response/error закреплён
+ * контракт '' ≡ «нет артефакта»/«нет сообщения» (см.
  * emptyStringFileFieldsOnResumeAreEquivalentToMissingKey()). Тело файла
  * артефакта в каталоге сессии не удаляется.
  *
@@ -143,9 +141,9 @@ final class ChainSessionWriterStringFieldGateTest extends TestCase
     {
         // Arrange: success-раунд; в session.json подменяем system_prompt_file
         // (int), user_prompt_file (bool) и role (int) — нестроки разных типов.
-        // Для role значение 42 выбрано дискриминирующим: null ?? '' даёт ''
-        // и в старой реализации (без is_string-гейта), поэтому null мутацию
-        // «вернуть role к ?? ''» не ловит (CR-1 ревью 2026-11-29).
+        // Для role значение 42 выбрано дискриминирующим: null ?? '' тоже даёт '',
+        // поэтому мутация «вернуть role к ?? ''» (без is_string-гейта) не была бы
+        // поймана.
         $sessionDir = $this->startSessionWithRound('Non-string mandatory fields');
 
         $damaged = $this->decodeSessionJson($sessionDir);

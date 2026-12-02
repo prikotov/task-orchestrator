@@ -166,11 +166,11 @@ final class BecomeRoleScriptTest extends TestCase
     #[Test]
     public function becomeRoleReportsExplicitErrorOnMissingRoleFile(): void
     {
-        // Regression: аргумент похож на путь, но файла нет — раньше путь целиком
-        // уходил в CLI как «имя роли» и агент получал бессвязную диагностику
-        // (usage CLI). Теперь резолвинг и диагностика — в CLI (модуль AgentRole):
-        // «Файл роли не найден» с перечнем базисов и подсказкой; скрипт
-        // прокидывает её в stderr и добавляет общий заголовок.
+        // Аргумент похож на путь, но файла нет: путь целиком не уходит в CLI как
+        // «имя роли» — иначе агент получает бессвязную диагностику (usage CLI).
+        // Резолвинг и диагностика — в CLI (модуль AgentRole): «Файл роли не найден»
+        // с перечнем базисов и подсказкой; скрипт прокидывает её в stderr
+        // и добавляет общий заголовок.
         $process = $this->runScript('docs/agents/roles/team/ghost_role_xyz.ru.md');
 
         // Assert
@@ -289,9 +289,9 @@ final class BecomeRoleScriptTest extends TestCase
     #[Test]
     public function becomeRoleReportsExplicitErrorOnEmptyPharBinding(): void
     {
-        // Regression (QA-2): пустая runtime-привязка .phar-binding — не fallback
-        // на host bin/task-orchestrator, которого в managed-копии нет: явная
-        // диагностика с подсказкой agent:init --force, до любого обращения к CLI.
+        // Пустая runtime-привязка .phar-binding — не fallback на host
+        // bin/task-orchestrator (которого в managed-копии нет): явная диагностика
+        // с подсказкой agent:init --force, до любого обращения к CLI.
         // Управляемая копия воспроизводится во временном каталоге (source-копия
         // skill в пакете привязки не имеет — файл создаёт только PHAR-установка).
         $temp = sys_get_temp_dir() . '/become-role-binding-' . bin2hex(random_bytes(6));

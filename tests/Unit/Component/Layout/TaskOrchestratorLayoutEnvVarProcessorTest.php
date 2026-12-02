@@ -21,8 +21,8 @@ use TaskOrchestrator\Common\Component\PharRuntime\PharRuntimePathsProviderInterf
  *    %task_orchestrator.base_path%) и провайдер путей запущенного кода
  *    PharRuntimePathsProviderInterface (env-free сервис, alias на `kernel`):
  *    package-корень берётся в runtime методом packageDir(); передача
- *    %task_orchestrator.package_dir% параметром больше невозможна — тот стал
- *    env-плейсхолдером (шаг (A) решения П2), а %env(...)% в аргументах процессора
+ *    %task_orchestrator.package_dir% параметром невозможна — он является
+ *    env-плейсхолдером, а %env(...)% в аргументах процессора
  *    запрещён — рекурсия Container::getEnv(), см. PHPDoc класса);
  *  - имя в плейсхолдере — дискриминатор ресурса, а не env-переменная: $getEnv
  *    не вызывается, значение из окружения не читается;

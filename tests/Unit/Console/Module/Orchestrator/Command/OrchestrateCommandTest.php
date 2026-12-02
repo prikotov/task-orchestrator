@@ -39,6 +39,7 @@ use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Specification\Chain\Fi
 use TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Service\Chain\YamlChainLoaderService;
 use TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Service\Chain\ResolveYamlDynamicPromptsService;
 use TaskOrchestrator\Console\Module\Orchestrator\Command\OrchestrateCommand;
+use TaskOrchestrator\Console\Module\Orchestrator\Service\TaskComplexityResolverService;
 use TaskOrchestrator\Tests\Double\Component\BusTestFactory;
 
 #[AllowMockObjectsWithoutExpectations]
@@ -93,6 +94,7 @@ final class OrchestrateCommandTest extends TestCase
             BusTestFactory::commandBus($this->orchestrateHandler),
             BusTestFactory::queryBus($this->reportHandler, $this->loadChainHandler, $this->validateChainConfigHandler),
             $this->lockFactory,
+            new TaskComplexityResolverService(),
         );
 
         $app = new Application();
@@ -503,6 +505,7 @@ YAML);
                 BusTestFactory::commandBus($this->orchestrateHandler),
                 BusTestFactory::queryBus($this->reportHandler, $loadHandler, $this->validateChainConfigHandler),
                 $this->lockFactory,
+                    new TaskComplexityResolverService(),
             );
 
             $application = new Application();
@@ -555,6 +558,7 @@ YAML);
                 BusTestFactory::commandBus($this->orchestrateHandler),
                 BusTestFactory::queryBus($this->reportHandler, $this->loadChainHandler, $validateHandler),
                 $this->lockFactory,
+                    new TaskComplexityResolverService(),
             );
 
             $application = new Application();
@@ -913,6 +917,7 @@ YAML);
             BusTestFactory::commandBus($this->orchestrateHandler),
             BusTestFactory::queryBus($this->reportHandler, $this->loadChainHandler, $this->validateChainConfigHandler),
             $this->lockFactory,
+            new TaskComplexityResolverService(),
         );
 
         $application = new Application();

@@ -165,7 +165,7 @@ final class RunAgentProcessLifecycleServiceTest extends TestCase
             'CODEX_HTTP_PROXY' => 'http://new-proxy:8080',
         ]);
 
-        // HTTP-прокси: подменяем как раньше
+        // HTTP-прокси: подменяем env-значением
         self::assertSame('http://new-proxy:8080', $env['HTTPS_PROXY']);
     }
 

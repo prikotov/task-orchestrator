@@ -17,8 +17,7 @@ use TaskOrchestrator\Common\Module\GitIdentity\GitIdentityModule;
  * Kernel::build() (через {@see ModuleKernelTrait}) + {@see ModuleCompilerPass} должны
  * поднять сервисы модуля GitIdentity из реестра config/modules.php.
  *
- * В отличие от прежней версии (тестировавшей TaskOrchestratorExtension напрямую),
- * здесь используется реальное ядро: boot() компилирует контейнер со всеми бандлами,
+ * Здесь используется реальное ядро: boot() компилирует контейнер со всеми бандлами,
  * пакетами и модулями. Успешная загрузка сама по себе доказывает, что ModuleCompilerPass
  * отработал — иначе Domain Service aliases модуля GitIdentity отсутствовали бы и
  * компиляция упала с ServiceNotFoundException (Cannot autowire TokenCacheInterface).

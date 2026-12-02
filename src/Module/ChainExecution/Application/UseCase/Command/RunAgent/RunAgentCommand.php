@@ -19,6 +19,12 @@ final readonly class RunAgentCommand
         public int $timeout = 300,
         public bool $noContextFiles = false,
         public ?string $previousContext = null,
+        /**
+         * Сложность задачи уровнем 0–5 (C0–C5): выбирает команду роли из отклонений
+         * commands_by_complexity (RoleConfigVo::resolveCommandByComplexity()).
+         * Единый контракт с agent:orchestrate и навыком run-subagent; по умолчанию C3.
+         */
+        public int $complexity = 3,
     ) {
     }
 }

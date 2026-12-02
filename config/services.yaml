@@ -119,3 +119,13 @@ services:
 
   TaskOrchestrator\Console\Module\Orchestrator\Skill\InstallBecomeRoleServiceInterface:
     alias: TaskOrchestrator\Console\Module\Orchestrator\Skill\Service\InstallBecomeRoleService
+
+  # --- Презентационный сервис: резолв сложности задачи (C0–C5) ---
+  # Общий для CLI-команд agent:run и agent:orchestrate (единый контракт с
+  # навыком run-subagent): приоритет явная --complexity > файл задачи --task-id > C3.
+  # Каталог Service/ apps/console не регистрируется ConsoleServicesRegistrar
+  # (только Command/ и EventSubscriber/) — явное определение здесь, autowire.
+  TaskOrchestrator\Console\Module\Orchestrator\Service\TaskComplexityResolverService: ~
+
+  TaskOrchestrator\Console\Module\Orchestrator\Service\TaskComplexityResolverServiceInterface:
+    alias: TaskOrchestrator\Console\Module\Orchestrator\Service\TaskComplexityResolverService

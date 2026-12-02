@@ -14,7 +14,7 @@ chains:
       multiplier: 2.0                 # Экспоненциальная задержка
     steps:
       - type: agent
-        role: system_analyst
+        role: system_analyst_sherlock
         retry_policy:                  # Переопределение на уровне шага
           max_retries: 5
 ```
@@ -50,7 +50,7 @@ chains:
 
 ```yaml
 roles:
-  backend_developer:
+  backend_developer_levsha:
     prompt_file: docs/agents/roles/team/backend_developer_levsha.ru.md
     command: [pi, ...]
     fallback:

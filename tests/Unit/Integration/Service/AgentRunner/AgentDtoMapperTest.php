@@ -95,6 +95,27 @@ final class AgentDtoMapperTest extends TestCase
     }
 
     #[Test]
+    public function mapToRunAgentCommandResolvesRunnerNameByBasenameFromAbsoluteCommandPath(): void
+    {
+        // Ветка «command непуст + runnerName null» (dynamic-цикл):
+        // DynamicLoopRunRequestVo всегда несёт runnerName = null, имя раннера
+        // выводится из command[0]. Профиль с абсолютным путём резолвится
+        // в реестре по короткому имени (basename), а не по сырому пути (A-T-3).
+        $vo = new ChainRunRequestVo(
+            role: 'dev',
+            task: 'Fix bug',
+            command: ['/usr/local/bin/pi', '--mode', 'json'],
+        );
+
+        $result = $this->mapper->mapToRunAgentCommand($vo);
+
+        self::assertSame('pi', $result->runnerName);
+        // Команда сохраняется дословно: basename — только имя в реестре,
+        // исполняется абсолютный путь.
+        self::assertSame(['/usr/local/bin/pi', '--mode', 'json'], $result->command);
+    }
+
+    #[Test]
     public function mapToRunAgentCommandWithEnabledRetryPolicy(): void
     {
         $vo = new ChainRunRequestVo(role: 'dev', task: 'Write code', runnerName: 'pi');

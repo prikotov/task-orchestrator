@@ -30,7 +30,13 @@ final readonly class AgentDtoMapper
     ): RunAgentCommand {
         $runnerName = $valueObject->getRunnerName();
         if (($runnerName === null || $runnerName === '') && $valueObject->getCommand() !== []) {
-            $runnerName = $valueObject->getCommand()[0];
+            // Имя раннера для реестра — basename первого элемента команды: паритет
+            // с ExecuteAgentStepService::extractRunnerNameFromCommand,
+            // RunAgentCommandHandler (agent:run) и watch-subagent.sh. Сама команда
+            // исполняется дословно (см. command ниже), basename — только резолв
+            // имени в реестре: профиль с абсолютным путём (/usr/local/bin/pi)
+            // резолвится в 'pi'.
+            $runnerName = basename($valueObject->getCommand()[0]);
         }
         $runnerName = $runnerName ?? '';
 

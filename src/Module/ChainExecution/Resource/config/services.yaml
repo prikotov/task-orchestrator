@@ -60,6 +60,11 @@ services:
   TaskOrchestrator\Common\Module\ChainExecution\Domain\Service\ChainDefinition\ChainExecutionDefinitionMapperServiceInterface:
     alias: TaskOrchestrator\Common\Module\ChainExecution\Integration\Service\ChainDefinition\ChainExecutionDefinitionMapperService
 
+  # Прямой запуск одного агента (agent:run): командный профиль роли — единственный
+  # источник истины. ACL к ChainDefinition через LoadRoleProfileQueryHandler.
+  TaskOrchestrator\Common\Module\ChainExecution\Domain\Service\ChainDefinition\RoleProfileProviderInterface:
+    alias: TaskOrchestrator\Common\Module\ChainExecution\Integration\Service\ChainDefinition\RoleProfileProviderService
+
   TaskOrchestrator\Common\Module\ChainExecution\Domain\Service\Static\FormatPromptServiceInterface:
     alias: TaskOrchestrator\Common\Module\ChainExecution\Integration\Service\Prompt\FormatPromptService
 

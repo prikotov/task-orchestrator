@@ -222,11 +222,14 @@ roles:
   # ──────────────────────────────────────────────────────────────────────────────
 
   # ──────────────────────────────────────────────────────────────────────────────
-  # Примеры конфигурации ролей с другими CLI-раннерами
+  # Примеры конфигурации ролей с другими CLI-раннерами (контракт слотов —
+  # docs/guide/roles.md: профиль = полная команда; слоты @system-prompt,
+  # @append-system-prompt, @user-prompt подставляются обоими потребителями —
+  # PHP-оркестратором и watch-subagent.sh).
   # ──────────────────────────────────────────────────────────────────────────────
   #
   # Qwen CLI (qwen) — https://github.com/QwenLM/qwen-code
-  # Поддерживает --system-prompt для инъекции роли через @system-prompt.
+  # Поддерживает --system-prompt для инъекции роли через слот @system-prompt.
   # Флаги: --yolo (авто-подтверждение), --output-format json, --max-session-turns.
   #
   # backend_developer_levsha_qwen:
@@ -242,11 +245,11 @@ roles:
   #     - "1"
   #     - --system-prompt
   #     - "@system-prompt"
+  #     - "@user-prompt"                # промпт задачи на позиции слота — без stdin
   #
   # Gemini CLI (gemini) — https://github.com/google-gemini/gemini-cli
-  # Не имеет флага --system-prompt; проектные инструкции читаются из AGENTS.md
-  # в корне проекта. Runner должен подставить содержимое prompt_file в AGENTS.md
-  # или передать через stdin. Флаги: -p (headless), --yolo, --output-format json.
+  # Не имеет флага системного промпта; проектные инструкции читаются из AGENTS.md
+  # в корне проекта. Флаги: -p (headless), --yolo, --output-format json.
   #
   # backend_developer_levsha_gemini:
   #   prompt_file: docs/agents/roles/team/backend_developer_levsha.ru.md
@@ -258,14 +261,12 @@ roles:
   #     - --output-format
   #     - json
   #     - -p
-  #     - "@system-prompt"              # @system-prompt резолвится в путь к файлу;
-  #                                     # Runner должен прочитать файл и передать
-  #                                     # содержимое как prompt в headless mode
+  #     - "@user-prompt"                # слот @user-prompt: промпт подставляется
+  #                                     # на позиции флага -p, stdin не используется
   #
   # OpenCode (opencode) — https://github.com/opencode-ai/opencode
   # Подкоманда `run` для non-interactive режима, --format json для машинного вывода.
-  # Не имеет флага --system-prompt; инструкции берутся из OPENCODE.md или config.
-  # Runner должен инжектировать prompt через --prompt или stdin.
+  # Не имеет флага системного промпта; инструкции берутся из OPENCODE.md или config.
   #
   # backend_developer_levsha_opencode:
   #   prompt_file: docs/agents/roles/team/backend_developer_levsha.ru.md
@@ -277,13 +278,11 @@ roles:
   #     - --format
   #     - json
   #     - --prompt
-  #     - "@system-prompt"              # @system-prompt резолвится в путь к файлу;
-  #                                     # Runner должен прочитать и передать как prompt
+  #     - "@user-prompt"                # слот @user-prompt: промпт задачи как аргумент
   #
   # Kilo CLI (kilo) — https://github.com/kilocode/kilo
   # Форк OpenCode с идентичным CLI-интерфейсом. Подкоманда `run`, --format json,
   # флаг --auto для автономного режима (без подтверждений).
-  # Не имеет флага --system-prompt; инструкции берутся из конфига проекта.
   #
   # backend_developer_levsha_kilo:
   #   prompt_file: docs/agents/roles/team/backend_developer_levsha.ru.md
@@ -296,8 +295,7 @@ roles:
   #     - json
   #     - --auto
   #     - --prompt
-  #     - "@system-prompt"              # @system-prompt резолвится в путь к файлу;
-  #                                     # Runner должен прочитать и передать как prompt
+  #     - "@user-prompt"                # слот @user-prompt: промпт задачи как аргумент
 
 chains:
   # ──────────────────────────────────────────────────────────────────────────

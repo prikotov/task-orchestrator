@@ -17,8 +17,8 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\ProcessLiv
 /**
  * Общий жизненный цикл процесса AI-агента для раннеров Codex/Pi.
  *
- * Единственная точка изменения runtime-поведения, общего для обоих раннеров
- * (замечание №1 ревью PR #356): таймауты, прокси-мост, буферизация stdout,
+ * Единственная точка изменения runtime-поведения, общего для обоих раннеров:
+ * таймауты, прокси-мост, буферизация stdout,
  * stderr-tail, остановка процесса и моста. Раннеры делегируют сюда свой run()
  * через callbacks {@see RunAgentProcessLifecycleServiceInterface::run()},
  * сохраняя runner-specific `buildCommand()` и `buildResult()` hook.

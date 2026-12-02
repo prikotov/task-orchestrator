@@ -44,7 +44,7 @@ Agent runner "codex" not found.
    объявляются в контракте модуля — `ModuleInterface::getServiceExcludePaths()` (а не в `services.yaml`).
    Тег `agent.runner` назначается автоматически через на уровне контейнера autoconfiguration
    (`Kernel::build()` → `registerForAutoconfiguration()`), единообразно для классов модуля
-   `AgentRunner` и реализаций в других модулях. Module-local `_instanceof` больше не используется.
+   `AgentRunner` и реализаций в других модулях. Module-local `_instanceof` не используется.
 
 3. При использовании `--runner=<name>` убедитесь, что `getName()` возвращает то же имя.
 
@@ -218,8 +218,8 @@ Circuit breaker is open for runner "pi". CircuitBreaker(state=open, failures=5/5
 2. Используйте более дешёвую модель для части шагов:
    ```yaml
    steps:
-     - { type: agent, role: system_analyst, model: glm-4.7 }
-     - { type: agent, role: backend_developer, model: glm-5-turbo }
+     - { type: agent, role: system_analyst_sherlock, model: glm-4.7 }
+     - { type: agent, role: backend_developer_levsha, model: glm-5-turbo }
    ```
 
 3. Ограничьте бюджет на отдельные роли через `per_role`:
@@ -227,7 +227,7 @@ Circuit breaker is open for runner "pi". CircuitBreaker(state=open, failures=5/5
    budget:
      max_cost_total: 5.0
      per_role:
-       backend_developer:
+       backend_developer_levsha:
          max_cost_total: 2.0
    ```
 
@@ -243,7 +243,7 @@ Circuit breaker is open for runner "pi". CircuitBreaker(state=open, failures=5/5
 ```
 или
 ```
-[ResolveChainRunnerService] Fallback runner "codex" also failed for role "backend_developer": ...
+[ResolveChainRunnerService] Fallback runner "codex" also failed for role "backend_developer_levsha": ...
 ```
 
 **Причина:** Резервный запускатель не зарегистрирован в реестре, или его команда содержит ошибки, или fallback тоже упал.
@@ -255,7 +255,7 @@ Circuit breaker is open for runner "pi". CircuitBreaker(state=open, failures=5/5
 2. Проверьте конфигурацию резервного запуска в YAML — он указывается на уровне роли:
    ```yaml
    roles:
-     backend_developer:
+     backend_developer_levsha:
        fallback:
          command:
            - codex
@@ -317,7 +317,7 @@ Quality gate "PHP CodeSniffer" failed (exit code 1)
 The service "TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Service\Prompt\RolePromptBuilder" has a dependency on a non-existent parameter "task_orchestrator.roles_dir".
 ```
 
-**Причина:** Параметры `task_orchestrator.*` задаются ядром `TaskOrchestrator\Common\Kernel` на этапе `getKernelParameters()` — это самый ранний шаг сборки контейнера (раньше любого импорта конфигурации). Если параметр отсутствует, значит ядро не собралось либо собралось в неверном контексте путей.
+**Причина:** Параметры `task_orchestrator.*` задаются ядром `TaskOrchestrator\Common\Kernel` на этапе `getKernelParameters()` — это самый ранний шаг сборки контейнера (до любого импорта конфигурации). Если параметр отсутствует, значит ядро не собралось либо собралось в неверном контексте путей.
 
 **Решение:**
 
@@ -363,15 +363,22 @@ vendor/bin/task-orchestrator validate:connectivity --dry-run
 vendor/bin/task-orchestrator validate:connectivity --role=system_analyst_sherlock --timeout=30
 ```
 
-Проверяет top-level `roles` из `chains.yaml`: резолвит `@system-prompt`/`@append-system-prompt`, запускает `command` как argv array, добавляет минимальный user prompt последним argv-аргументом и считает роль успешной при exit code `0` и непустом stdout.
+Проверяет top-level `roles` из `chains.yaml`: резолвит слоты `@system-prompt`/`@append-system-prompt`/`@user-prompt`, запускает `command` как argv array; при отсутствии слота `@user-prompt` добавляет минимальный user prompt последним argv-аргументом и считает роль успешной при exit code `0` и непустом stdout. Повтор слота `@user-prompt` — ошибка конфигурации (fail-fast до запуска, как у реальных потребителей).
 
 ### Ручной запуск одного агента
 
 ```bash
-bin/console agent:run --role=system_analyst --task="Analyze codebase"
+bin/console agent:run --role=system_analyst_sherlock --task="Analyze codebase"
 ```
 
-Полезно для проверки, что pi корректно запускается и возвращает валидный JSONL.
+Команда агента резолвится из командного профиля роли в `config/chains.yaml`
+(`command_profile`/`commands_by_complexity`); уровень сложности — `--complexity C0-C5`
+(по умолчанию C3) или `--task-id TASK-*` (из файла задачи). Роль без командного
+профиля — ошибка запуска; флаги `--runner`/`--model` — только проверки согласованности
+с профилем (расхождение — ошибка; профиль — единственный источник истины).
+
+Полезно для проверки, что CLI командного профиля роли корректно запускается и
+возвращает валидный JSONL.
 
 ### Проверить журнал аудита
 
@@ -389,7 +396,7 @@ cat var/log/agent_audit.jsonl | python3 -m json.tool
 
 **Симптом:** `php task-orchestrator.phar agent:init` (или с `--force`) завершается с кодом `1` и предлагает использовать Composer.
 
-**Причина:** PHAR-сборки, выпущенные до введения полной поддержки установки (`v0.6.0` и более ранние), используют безопасный fail-fast контракт: команда завершается до любых файловых записей, не создаёт `.agents` и не изменяет существующие файлы.
+**Причина:** PHAR-сборки `v0.6.0` и более ранние используют безопасный fail-fast контракт: команда завершается до любых файловых записей, не создаёт `.agents` и не изменяет существующие файлы.
 
 **Решение:** скачайте свежий `task-orchestrator.phar` из [релизов GitHub](https://github.com/prikotov/task-orchestrator/releases) и повторите установку:
 
@@ -410,12 +417,12 @@ bash .agents/skills/become-role/scripts/become-role.sh <role|file>
 php /новый/путь/task-orchestrator.phar agent:init --force
 ```
 
-Ручная чистка кеша не требуется: кеш контейнера PHAR изолируется по паре (host-проект, физический путь архива), поэтому запуск из нового расположения компилирует свежий контейнер вместо устаревшего кеша прежнего пути. Устаревший кеш-корень прежнего расположения удаляется автоматически при следующем запуске PHAR: политика очистки описана в [архитектуре](architecture.md#жизненный-цикл-и-очистка-кеш-корней-phar-fr-4); корни без маркера владения (созданные до её введения) не идентифицируются и сохраняются — при желании их можно удалить вручную из `<sys_tmp>/task-orchestrator/`.
+Ручная чистка кеша не требуется: кеш контейнера PHAR изолируется по паре (host-проект, физический путь архива), поэтому запуск из нового расположения компилирует свежий контейнер вместо устаревшего кеша прежнего пути. Устаревший кеш-корень прежнего расположения удаляется автоматически при следующем запуске PHAR: политика очистки описана в [архитектуре](architecture.md#жизненный-цикл-и-очистка-кеш-корней-phar-fr-4); корни без маркера владения не идентифицируются и сохраняются — при желании их можно удалить вручную из `<sys_tmp>/task-orchestrator/`.
 
 ### PHAR не видит роли/skills/цепочки, созданные в host-проекте
 
 **Симптом:** после первого запуска PHAR в host-проект добавлены роли (`docs/agents/roles/team/`), skills (`docs/agents/skills/`) или `config/chains.yaml`, но CLI продолжает использовать встроенные ресурсы PHAR.
-**Причина (устаревшие сборки):** версии до исправления QA-3 запекали выбор host/package при первой компиляции контейнера — до ручной очистки кеша новые host-ресурсы не замечались.
+**Причина (устаревшие сборки):** устаревшие сборки запекают выбор host/package при первой компиляции контейнера — до ручной очистки кеша новые host-ресурсы не замечались.
 **Решение:** обновите PHAR до версии с runtime layout: пути `roles_dir`/`skills_dir`/`chains_yaml` разрешаются при каждом запуске (env-процессор `task_orchestrator_layout`), поэтому созданные позже host-ресурсы подхватываются уже на следующем запуске без очистки кеша. При отсутствии и host-, и package-ресурса запуск завершается явной ошибкой «Ни host-, ни package-ресурс не найден — дистрибутив повреждён» (повреждённая сборка, скачайте свежий архив).
 
 Если `.phar-binding` существует, но пуст или содержит только пробелы, `become-role.sh` завершается с явной диагностикой `runtime-привязка PHAR пуста или повреждена` и той же подсказкой `agent:init --force` (скрипт не пытается запускать отсутствующий host-бинарник).

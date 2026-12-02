@@ -14,6 +14,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 use TaskOrchestrator\Common\Component\CommandBus\CommandBusComponentInterface;
 use TaskOrchestrator\Common\Module\ChainExecution\Application\UseCase\Command\RunAgent\RunAgentCommand;
 use TaskOrchestrator\Common\Module\ChainExecution\Application\UseCase\Command\RunAgent\RunAgentResultDto;
+use TaskOrchestrator\Console\Module\Orchestrator\Service\TaskComplexityResolverServiceInterface;
 
 #[AsCommand(
     name: 'agent:run',
@@ -30,9 +31,12 @@ final class RunCommand extends Command
     private const string OPT_NO_CONTEXT_FILES = 'no-context-files';
     private const string OPT_TIMEOUT = 'timeout';
     private const string OPT_CONTEXT = 'context';
+    private const string OPT_COMPLEXITY = 'complexity';
+    private const string OPT_TASK_ID = 'task-id';
 
     public function __construct(
         private readonly CommandBusComponentInterface $commandBus,
+        private readonly TaskComplexityResolverServiceInterface $complexityResolver,
     ) {
         parent::__construct();
     }
@@ -43,13 +47,15 @@ final class RunCommand extends Command
         $this
             ->addOption(self::OPT_ROLE, 'r', InputOption::VALUE_REQUIRED, 'Роль агента (например, system_analyst)')
             ->addOption(self::OPT_TASK, 't', InputOption::VALUE_REQUIRED, 'Задача для агента')
-            ->addOption(self::OPT_RUNNER, null, InputOption::VALUE_OPTIONAL, 'Движок (по умолчанию: pi)', 'pi')
-            ->addOption(self::OPT_MODEL, 'm', InputOption::VALUE_OPTIONAL, 'Модель LLM')
+            ->addOption(self::OPT_RUNNER, null, InputOption::VALUE_OPTIONAL, 'Проверка согласованности: движок командного профиля роли (совпал — no-op, отличается — ошибка)')
+            ->addOption(self::OPT_MODEL, 'm', InputOption::VALUE_OPTIONAL, 'Проверка согласованности: модель командного профиля роли (совпала — no-op, отличается — ошибка)')
             ->addOption(self::OPT_TOOLS, null, InputOption::VALUE_OPTIONAL, 'Список инструментов')
             ->addOption(self::OPT_WORKING_DIR, 'd', InputOption::VALUE_OPTIONAL, 'Рабочая директория')
             ->addOption(self::OPT_NO_CONTEXT_FILES, null, InputOption::VALUE_NONE, 'Отключить автоматическую загрузку контекстных файлов (AGENTS.md, CLAUDE.md)')
             ->addOption(self::OPT_TIMEOUT, null, InputOption::VALUE_OPTIONAL, 'Таймаут выполнения агента в секундах (0 = без лимита)', '300')
-            ->addOption(self::OPT_CONTEXT, null, InputOption::VALUE_OPTIONAL, 'Дополнительный контекст для агента (JSON-строка)');
+            ->addOption(self::OPT_CONTEXT, null, InputOption::VALUE_OPTIONAL, 'Дополнительный контекст для агента (JSON-строка)')
+            ->addOption(self::OPT_COMPLEXITY, null, InputOption::VALUE_REQUIRED, 'Явная сложность задачи C0-C5: выбирает команду роли из commands_by_complexity (по умолчанию C3)')
+            ->addOption(self::OPT_TASK_ID, null, InputOption::VALUE_OPTIONAL, 'Идентификатор задачи TASK-*: сложность читается из поля complexity файла todo/<id>.todo.md (todo/, done/, backlog/, cancelled/)');
     }
 
     #[Override]
@@ -61,6 +67,8 @@ final class RunCommand extends Command
         $role = $input->getOption(self::OPT_ROLE);
         /** @var string $task */
         $task = $input->getOption(self::OPT_TASK);
+        // --runner/--model БЕЗ default: null = «не передан» — это проверка
+        // согласованности с командным профилем роли, а не источник команды.
         $runner = $input->getOption(self::OPT_RUNNER);
         $model = $input->getOption(self::OPT_MODEL);
         $tools = $input->getOption(self::OPT_TOOLS);
@@ -68,8 +76,23 @@ final class RunCommand extends Command
         $noContextFiles = (bool) $input->getOption(self::OPT_NO_CONTEXT_FILES);
         $timeout = (int) $input->getOption(self::OPT_TIMEOUT);
         $contextRaw = $input->getOption(self::OPT_CONTEXT);
+        /** @var string|null $complexityOption */
+        $complexityOption = $input->getOption(self::OPT_COMPLEXITY);
+        /** @var string|null $taskId */
+        $taskId = $input->getOption(self::OPT_TASK_ID);
 
-        $io->text(sprintf('🤖 Running agent: %s @ %s', $role, $runner ?? 'pi'));
+        // Сложность задачи (C0-C5) резолвится до вызова Application: отклонения
+        // commands_by_complexity применяются при резолве командного профиля роли,
+        // до запуска агента. Единый контракт с agent:orchestrate.
+        try {
+            $complexity = $this->complexityResolver->resolve($complexityOption, $taskId, $workingDir);
+        } catch (\InvalidArgumentException $e) {
+            $io->error($e->getMessage());
+
+            return Command::FAILURE;
+        }
+
+        $io->text(sprintf('🤖 Running agent: %s @ %s (complexity C%d)', $role, $runner ?? 'profile', $complexity));
 
         // Валидация JSON в --context
         $previousContext = null;
@@ -95,6 +118,7 @@ final class RunCommand extends Command
                 timeout: $timeout,
                 noContextFiles: $noContextFiles,
                 previousContext: $previousContext,
+                complexity: $complexity,
             ));
         } catch (\Throwable $e) {
             $io->error($e->getMessage());

@@ -14,7 +14,12 @@ use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\Connectivi
  * Собирает production-like argv (массив аргументов) для проверки запуска роли из chains.yaml.
  *
  * Подставляет минимальные prompt-файлы/инструкции вместо `@system-prompt` и
- * `@append-system-prompt`, затем добавляет user prompt последним positional argument (позиционным аргументом).
+ * `@append-system-prompt`, слот `@user-prompt` — тестовый промпт; затем добавляет
+ * user prompt последним позиционным аргументом (позиционным аргументом), если слот
+ * `@user-prompt` в команде отсутствует. Повтор слота `@user-prompt` — ошибка (fail-fast):
+ * реальные потребители (PiAgentRunnerService, watch-subagent.sh) отклоняют дубль до
+ * запуска, валидация не должна одобрять профиль, который молча не запустится.
+ * Слот-контракт — docs/guide/roles.md.
  */
 final readonly class ProductionLikeConnectivityCommandResolverService implements ConnectivityCommandResolverInterface
 {
@@ -30,12 +35,27 @@ PROMPT;
 
     private const string SYSTEM_MARKER = '@system-prompt';
     private const string APPEND_MARKER = '@append-system-prompt';
+    private const string USER_PROMPT_MARKER = '@user-prompt';
 
     #[Override]
     public function resolve(ConnectivityRoleTargetVo $target): ConnectivityResolvedCommandVo
     {
         $command = $target->getCommand();
         $cleanupPaths = [];
+
+        // Повтор слота @user-prompt — fail-fast до создания temp-файлов: те же
+        // семантики, что у реальных потребителей — подсчёт вхождений
+        // (substring-семантика: два слота в одном элементе — тоже дубль).
+        $userPromptOccurrences = $this->countMarkerOccurrences($command, self::USER_PROMPT_MARKER);
+        if ($userPromptOccurrences > 1) {
+            throw new RuntimeException(sprintf(
+                'Command of role "%s" contains the %s slot %d times: duplicate user prompt slot '
+                . 'is rejected by real consumers (fail-fast before launch). Keep the slot at most once.',
+                $target->getRoleName(),
+                self::USER_PROMPT_MARKER,
+                $userPromptOccurrences,
+            ));
+        }
 
         $systemPromptPath = null;
         if ($this->containsMarker($command, self::SYSTEM_MARKER)) {
@@ -50,13 +70,22 @@ PROMPT;
             $cleanupPaths[] = $appendPromptPath;
         }
 
+        // Слот @user-prompt: тестовый промпт подставляется в слот; без слота —
+        // добавляется последним позиционным аргументом (обратная совместимость).
+        $userPromptValue = $userPromptOccurrences === 1
+            ? self::USER_PROMPT
+            : null;
+
         try {
             $resolvedCommand = $this->replaceMarkers(
                 command: $command,
                 systemPromptPath: $systemPromptPath,
                 appendPromptValue: $usesCodexSemantics ? $this->escapeTomlString(self::APPEND_PROMPT) : $appendPromptPath,
+                userPromptValue: $userPromptValue,
             );
-            $resolvedCommand[] = self::USER_PROMPT;
+            if ($userPromptValue === null) {
+                $resolvedCommand[] = self::USER_PROMPT;
+            }
 
             return new ConnectivityResolvedCommandVo(
                 roleName: $target->getRoleName(),
@@ -101,11 +130,32 @@ PROMPT;
     }
 
     /**
+     * Считает полные вхождения маркера по всем элементам команды (substring-семантика:
+     * два слота в одном элементе — тоже два вхождения).
+     *
      * @param list<string> $command
+     */
+    private function countMarkerOccurrences(array $command, string $marker): int
+    {
+        $occurrences = 0;
+        foreach ($command as $argument) {
+            $occurrences += substr_count($argument, $marker);
+        }
+
+        return $occurrences;
+    }
+
+    /**
+     * @param list<string> $command
+     * @param string|null $userPromptValue значение слота @user-prompt или null, если слота нет
      * @return list<string>
      */
-    private function replaceMarkers(array $command, ?string $systemPromptPath, ?string $appendPromptValue): array
-    {
+    private function replaceMarkers(
+        array $command,
+        ?string $systemPromptPath,
+        ?string $appendPromptValue,
+        ?string $userPromptValue = null,
+    ): array {
         $resolved = [];
 
         foreach ($command as $argument) {
@@ -117,6 +167,10 @@ PROMPT;
 
             if ($appendPromptValue !== null) {
                 $value = str_replace(self::APPEND_MARKER, $appendPromptValue, $value);
+            }
+
+            if ($userPromptValue !== null) {
+                $value = str_replace(self::USER_PROMPT_MARKER, $userPromptValue, $value);
             }
 
             $resolved[] = $value;

@@ -12,13 +12,13 @@ chains:
   implement:
     description: "Полный цикл реализации фичи с тестами"
     steps:
-      - { type: agent, role: system_analyst }
-      - { type: agent, role: system_architect }
+      - { type: agent, role: system_analyst_sherlock }
+      - { type: agent, role: system_architect_gandalf }
       - type: agent
-        role: backend_developer
+        role: backend_developer_levsha
         name: implement
       - type: agent
-        role: code_reviewer_backend
+        role: code_reviewer_backend_puaro
         name: review
       - type: quality_gate
         command: 'make lint-php'
@@ -29,7 +29,7 @@ chains:
         label: 'Unit Tests'
         timeout_seconds: 120
       - type: agent
-        role: qa_backend
+        role: qa_backend_house
         name: test
     fix_iterations:
       - group: dev-review
@@ -39,14 +39,14 @@ chains:
   analyze:
     description: "Анализ без реализации"
     steps:
-      - { type: agent, role: system_analyst }
-      - { type: agent, role: system_architect }
+      - { type: agent, role: system_analyst_sherlock }
+      - { type: agent, role: system_architect_gandalf }
 
   hotfix:
     description: "Срочный фикс"
     steps:
-      - { type: agent, role: backend_developer }
-      - { type: agent, role: code_reviewer_backend }
+      - { type: agent, role: backend_developer_levsha }
+      - { type: agent, role: code_reviewer_backend_puaro }
 ```
 
 ### Итерационные циклы (fix_iterations)
@@ -70,7 +70,7 @@ Step 3: reviewer          ← iteration 2
   ↓ iteration 2 < 3 → jump back to step 2
 Step 2: developer        ← iteration 3
 Step 3: reviewer          ← iteration 3 = max → warning, продолжаем
-Step 4: qa_backend       ← name: "test"
+Step 4: qa_backend_house  ← name: "test"
 ```
 
 **Поля шага для итераций:**
@@ -134,8 +134,8 @@ chains:
   brainstorm:
     no_context_files: true      # ← все шаги цепочки без контекста
     steps:
-      - { type: agent, role: system_analyst }
-      - { type: agent, role: marketer }
+      - { type: agent, role: system_analyst_sherlock }
+      - { type: agent, role: technical_writer_hermione }
 ```
 
 **Выборочно — только один шаг без контекста:**
@@ -144,10 +144,10 @@ chains:
 chains:
   implement:
     steps:
-      - { type: agent, role: system_analyst }            # контекст загружен
-      - { type: agent, role: backend_developer }         # контекст загружен
+      - { type: agent, role: system_analyst_sherlock }     # контекст загружен
+      - { type: agent, role: backend_developer_levsha }    # контекст загружен
       - type: agent
-        role: translator
+        role: technical_writer_hermione
         no_context_files: true                            # ← без контекста проекта
 ```
 
@@ -158,9 +158,9 @@ chains:
   mixed:
     no_context_files: true      # все шаги без контекста...
     steps:
-      - { type: agent, role: system_analyst }             # ← без контекста (наследует)
+      - { type: agent, role: system_analyst_sherlock }   # ← без контекста (наследует)
       - type: agent
-        role: backend_developer
+        role: backend_developer_levsha
         no_context_files: false                           # ← контекст загружен (переопределено)
 ```
 
@@ -169,8 +169,8 @@ chains:
 Аналогичная опция доступна из командной строки:
 
 ```bash
-# Запуск одного агента без контекстных файлов
-php vendor/bin/task-orchestrator app:agent:run -r system_analyst -t "Analyze this text" --no-context-files
+# Запуск одного агента без контекстных файлов (команда — из командного профиля роли)
+php vendor/bin/task-orchestrator agent:run -r system_analyst_sherlock -t "Analyze this text" --no-context-files
 
 # Запуск цепочки без контекстных файлов
 php vendor/bin/task-orchestrator implement --no-context-files
@@ -223,7 +223,7 @@ Quality gates — настраиваемые shell-команды, предст�
 ### Как это работает
 
 ```
-Step: backend_developer (type: agent) → результат AI-агента
+Step: backend_developer_levsha (type: agent) → результат AI-агента
   ↓
 Step: Lint (type: quality_gate) → make lint-php → exit code 0 → ✓
   ↓
@@ -242,13 +242,13 @@ chains:
   implement:
     description: "Полный цикл реализации с тестами и проверками"
     steps:
-      - { type: agent, role: system_analyst }
-      - { type: agent, role: system_architect }
+      - { type: agent, role: system_analyst_sherlock }
+      - { type: agent, role: system_architect_gandalf }
       - type: agent
-        role: backend_developer
+        role: backend_developer_levsha
         name: implement
       - type: agent
-        role: code_reviewer_backend
+        role: code_reviewer_backend_puaro
         name: review
       - type: quality_gate
         command: 'make lint-php'
@@ -283,10 +283,10 @@ Domain VO (`QualityGateVo`) выбрасывает `InvalidArgumentException` п
 При выполнении цепочки в консоли agent-шаги и quality_gate-шаги отображаются по-разному:
 
 ```
-[1/6] system_analyst @ pi ... ✓ (↑3.1k ↓1.2k $0.0089, 8s)
-[2/6] system_architect @ pi ... ✓ (↑4.5k ↓2.0k $0.0156, 11s)
-[3/6] backend_developer @ pi ... ✓ (↑12.3k ↓5.8k $0.0421, 25s)
-[4/6] code_reviewer_backend @ pi ... ✓ (↑2.1k ↓0.9k $0.0078, 6s)
+[1/6] system_analyst_sherlock @ pi ... ✓ (↑3.1k ↓1.2k $0.0089, 8s)
+[2/6] system_architect_gandalf @ pi ... ✓ (↑4.5k ↓2.0k $0.0156, 11s)
+[3/6] backend_developer_levsha @ pi ... ✓ (↑12.3k ↓5.8k $0.0421, 25s)
+[4/6] code_reviewer_backend_puaro @ pi ... ✓ (↑2.1k ↓0.9k $0.0078, 6s)
 🔍 [5/6] PHP CodeSniffer ... ✓ (0.1s)
 🔍 [6/6] Unit Tests ... ✗ (0.5s, exit 1)
 ```
@@ -329,19 +329,19 @@ Infrastructure:
 
 ## Cross-model Verification (кросс-модельная верификация)
 
-Кросс-модельная верификация позволяет проверить результат agent-шага другим агентом с другой моделью для снижения ошибок и галлюцинаций. Реализуется как **обычный agent-шаг** с любой подходящей ролью (например, `code_reviewer_backend`) — никаких специальных механизмов не требуется.
+Кросс-модельная верификация позволяет проверить результат agent-шага другим агентом с другой моделью для снижения ошибок и галлюцинаций. Реализуется как **обычный agent-шаг** с любой подходящей ролью (например, `code_reviewer_backend_puaro`) — никаких специальных механизмов не требуется.
 
 Используются существующие механизмы цепочек: roles, context passing, audit trail, fix iterations.
 
 ### Как это работает
 
 ```
-Step 2: system_architect @ pi → результат архитектора
+Step 2: system_architect_gandalf @ pi → результат архитектора
   ↓ previousContext = результат архитектора
-Step 3: code_reviewer_backend @ pi (--model glm-4.7) → получает результат через context
+Step 3: code_reviewer_backend_puaro @ pi (--model glm-4.7) → получает результат через context
   ↓ проверяет на корректность, отвечает замечания или одобрение
   ↓ previousContext = ответ верификатора
-Step 4: backend_developer → получает контекст верификатора
+Step 4: backend_developer_levsha → получает контекст верификатора
 ```
 
 **Ключевое отличие:** верификатор использует **другую модель** (через параметр `model` роли в YAML). Это снижает эффект систематических ошибок одной модели.
@@ -353,7 +353,7 @@ Step 4: backend_developer → получает контекст верифика
 ```yaml
 roles:
   verifier:
-    prompt_file: docs/agents/roles/team/code_reviewer_backend.md
+    prompt_file: docs/agents/roles/team/code_reviewer_backend_puaro.ru.md
     command:
       - pi
       - --mode
@@ -372,18 +372,18 @@ chains:
   implement_verified:
     description: "Полный цикл с верификацией архитектурных решений"
     steps:
-      - { type: agent, role: system_analyst }
+      - { type: agent, role: system_analyst_sherlock }
       - type: agent
-        role: system_architect
+        role: system_architect_gandalf
         name: architect
       - type: agent
         role: verifier              # ← роль с другой моделью
         name: verify_architect
       - type: agent
-        role: backend_developer
+        role: backend_developer_levsha
         name: implement
       - type: agent
-        role: code_reviewer_backend
+        role: code_reviewer_backend_puaro
         name: review
     fix_iterations:
       - group: architect-verify
@@ -399,17 +399,17 @@ chains:
 Верификатор отображается как обычный шаг:
 
 ```
-[1/5] system_analyst @ pi ... ✓ (↑3.1k ↓1.2k $0.0089, 8s)
-[2/5] system_architect @ pi ... ✓ (↑4.5k ↓2.0k $0.0156, 11s)
+[1/5] system_analyst_sherlock @ pi ... ✓ (↑3.1k ↓1.2k $0.0089, 8s)
+[2/5] system_architect_gandalf @ pi ... ✓ (↑4.5k ↓2.0k $0.0156, 11s)
 [3/5] verifier @ pi ... ✓ (↑1.2k ↓0.5k $0.003, 4s)
-[4/5] backend_developer @ pi ... ✓ (↑12.3k ↓5.8k $0.0421, 25s)
-[5/5] code_reviewer_backend @ pi ... ✓ (↑2.1k ↓0.9k $0.0078, 6s)
+[4/5] backend_developer_levsha @ pi ... ✓ (↑12.3k ↓5.8k $0.0421, 25s)
+[5/5] code_reviewer_backend_puaro @ pi ... ✓ (↑2.1k ↓0.9k $0.0078, 6s)
 ```
 
 ### Преимущества подхода «обычный шаг»
 
 - **Audit trail** работает из коробки — верификатор логируется как обычный шаг
-- **Fix iterations** — можно включить верификатор в итерационную группу (architect ↔ verifier)
+- **Fix iterations** — можно включить верификатор в итерационную группу (system_architect_gandalf ↔ verifier)
 - **Budget** — токены верификатора учитываются в бюджете как обычный шаг
 - **Fallback** — верификатор может использовать fallback runner как любая другая роль
 - **Контекст** — следующий шаг получает замечания верификатора, что полезнее сырого текста
@@ -422,7 +422,7 @@ chains:
 ## Dynamic-цепочки (фасилитатор)
 
 Фасилитатор-агент получает весь накопленный контекст и в рантайме решает:
-- дать слово участнику (`{"next_role": "architect"}`)
+- дать слово участнику (`{"next_role": "system_architect_gandalf"}`)
 - или подвести итог и завершить (`{"done": true, "synthesis": "..."}`)
 
 Цикл ограничен `max_rounds`. Если фасилитатор возвращает неизвестную роль — цикл продолжает запрашивать фасилитатора.
@@ -438,8 +438,8 @@ chains:
   brainstorm:
     type: dynamic
     description: "Фасилитируемый brainstorm с динамическим routing"
-    facilitator: team_lead
-    participants: [product_owner, system_analyst, marketer, system_architect]
+    facilitator: team_lead_alex
+    participants: [system_analyst_sherlock, technical_writer_hermione, system_architect_gandalf, backend_developer_levsha]
     max_rounds: 20
     prompts:
       brainstorm_system: prompts/brainstorm/brainstorm_system.txt
@@ -453,10 +453,10 @@ chains:
 
 **Поток данных:**
 ```
-ROUND 1: Facilitator(topic) → {next_role: "architect"}
-ROUND 2: Architect(topic + history) → architect_response
-ROUND 3: Facilitator(full_context) → {next_role: "marketer"}
-ROUND 4: Marketer(context) → marketer_response
+ROUND 1: Facilitator(topic) → {next_role: "system_analyst_sherlock"}
+ROUND 2: system_analyst_sherlock(topic + history) → analyst_response
+ROUND 3: Facilitator(full_context) → {next_role: "technical_writer_hermione"}
+ROUND 4: technical_writer_hermione(context) → writer_response
 ...
 ROUND N: Facilitator → {done: true, synthesis: "..."}
 ```
@@ -504,8 +504,8 @@ chains:
     type: dynamic
     timeout: 1800             # ← 30 минут, применяется без явного --timeout
     max_time: 7200            # ← 2 часа сессии, применяется без явного --max-time
-    facilitator: team_lead
-    participants: [architect, marketer]
+    facilitator: team_lead_alex
+    participants: [system_architect_gandalf, technical_writer_hermione]
     max_rounds: 20
 ```
 
@@ -514,8 +514,8 @@ chains:
 chains:
   brainstorm:
     type: dynamic
-    facilitator: team_lead
-    participants: [architect, marketer]
+    facilitator: team_lead_alex
+    participants: [system_architect_gandalf, technical_writer_hermione]
 ```
 
 В этом случае действуют hard defaults: `timeout=600` (static и dynamic), для dynamic также
@@ -533,8 +533,8 @@ chains:
   my_chain:
     description: "My custom chain"
     steps:
-      - { role: backend_developer, tools: "read,write,grep" }
-      - { role: code_reviewer_backend }
+      - { role: backend_developer_levsha, tools: "read,write,grep" }
+      - { role: code_reviewer_backend_puaro }
 ```
 
 С итерационным циклом:
@@ -545,10 +545,10 @@ chains:
     description: "Разработка с циклом ревью"
     steps:
       - type: agent
-        role: backend_developer
+        role: backend_developer_levsha
         name: implement
       - type: agent
-        role: code_reviewer_backend
+        role: code_reviewer_backend_puaro
         name: review
     fix_iterations:
       - group: dev-review
@@ -564,10 +564,10 @@ chains:
     description: "Разработка с ревью и автоматическими проверками"
     steps:
       - type: agent
-        role: backend_developer
+        role: backend_developer_levsha
         name: implement
       - type: agent
-        role: code_reviewer_backend
+        role: code_reviewer_backend_puaro
         name: review
       - type: quality_gate
         command: 'make lint-php'
@@ -593,7 +593,7 @@ chains:
   design_review:
     type: dynamic
     description: "Итеративное design review"
-    facilitator: system_architect
-    participants: [system_analyst, backend_developer, code_reviewer_backend]
+    facilitator: system_architect_gandalf
+    participants: [system_analyst_sherlock, backend_developer_levsha, code_reviewer_backend_puaro]
     max_rounds: 8
 ```

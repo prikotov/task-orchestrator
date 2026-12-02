@@ -1928,7 +1928,7 @@ YAML);
         try {
             $this->loader->overridePath($altPath);
 
-            // implement больше не должен существовать — кэш сброшен
+            // implement не должен существовать — кэш сброшен
             $this->expectException(ChainNotFoundException::class);
             $this->loader->load('implement');
         } finally {

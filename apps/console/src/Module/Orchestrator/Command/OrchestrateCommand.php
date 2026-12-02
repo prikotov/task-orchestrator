@@ -27,6 +27,7 @@ use TaskOrchestrator\Common\Module\ChainExecution\Application\UseCase\Command\Or
 use TaskOrchestrator\Common\Module\ChainExecution\Application\UseCase\Command\OrchestrateChain\OrchestrateChainResultDto;
 use TaskOrchestrator\Common\Module\ChainExecution\Application\UseCase\Query\GenerateReport\GenerateReportQuery;
 use TaskOrchestrator\Common\Module\ChainExecution\Application\UseCase\Query\GenerateReport\GenerateReportResultDto;
+use TaskOrchestrator\Console\Module\Orchestrator\Service\TaskComplexityResolverServiceInterface;
 
 #[AsCommand(
     name: 'agent:orchestrate',
@@ -72,12 +73,13 @@ final class OrchestrateCommand extends Command
     /**
      * Сложность задачи по умолчанию: уровень C3 (единый контракт с навыком run-subagent).
      */
-    public const int DEFAULT_COMPLEXITY = 3;
+    public const int DEFAULT_COMPLEXITY = TaskComplexityResolverServiceInterface::DEFAULT_COMPLEXITY;
 
     public function __construct(
         private readonly CommandBusComponentInterface $commandBus,
         private readonly QueryBusComponentInterface $queryBus,
         private readonly LockFactory $lockFactory,
+        private readonly TaskComplexityResolverServiceInterface $complexityResolver,
     ) {
         parent::__construct();
     }
@@ -268,10 +270,8 @@ final class OrchestrateCommand extends Command
      * явная --complexity > сложность из session.json при resume > поле complexity файла
      * задачи --task-id > C3.
      *
-     * Единый контракт с навыком run-subagent (watch-subagent.sh): сложность выбирает
-     * команду роли из отклонений commands_by_complexity (см.
-     * RoleConfigVo::resolveCommandByComplexity()). База поиска файла задачи —
-     * рабочая директория (--working-dir), иначе текущая директория процесса.
+     * Разбор явной опции и файла задачи делегирован общему сервису
+     * {@see TaskComplexityResolverServiceInterface} (единый контракт с agent:run и навыком run-subagent).
      *
      * Для resume (--resume без явной --complexity) возвращает null: сессия хранит
      * сложность, зафиксированную при первичном запуске (поле complexity в session.json,
@@ -288,11 +288,7 @@ final class OrchestrateCommand extends Command
         $complexityOption = $input->getOption(self::OPT_COMPLEXITY);
 
         if ($complexityOption !== null && $complexityOption !== '') {
-            if (preg_match('/^C[0-5]$/', $complexityOption) !== 1) {
-                throw new InvalidArgumentException(sprintf('Invalid complexity "%s": expected C0-C5.', $complexityOption));
-            }
-
-            return (int) substr($complexityOption, 1);
+            return $this->complexityResolver->fromOption($complexityOption);
         }
 
         if ($resumeDir !== null && $resumeDir !== '') {
@@ -303,45 +299,7 @@ final class OrchestrateCommand extends Command
         $taskId = $input->getOption(self::OPT_TASK_ID);
 
         if ($taskId !== null && $taskId !== '') {
-            return $this->resolveComplexityFromTaskFile($taskId, $workingDir);
-        }
-
-        return self::DEFAULT_COMPLEXITY;
-    }
-
-    /**
-     * Читает сложность задачи из поля complexity файла todo/<taskId>.todo.md.
-     *
-     * Файл ищется ровно один в todo/, todo/done/, todo/backlog/, todo/cancelled/;
-     * отсутствие поля complexity означает уровень по умолчанию (C3).
-     *
-     * @throws InvalidArgumentException если файл не найден ровно один, нечитаем
-     *         или содержит невалидное значение complexity.
-     */
-    private function resolveComplexityFromTaskFile(string $taskId, null|string $workingDir): int
-    {
-        $baseDir = $workingDir !== null && $workingDir !== '' ? rtrim($workingDir, '/') : (string) getcwd();
-        $paths = glob($baseDir . '/todo/{,done/,backlog/,cancelled/}' . $taskId . '.todo.md', GLOB_BRACE);
-
-        if ($paths === false || count($paths) !== 1) {
-            throw new InvalidArgumentException(sprintf(
-                'Expected exactly one task file for task "%s" in todo/ (todo, done, backlog, cancelled).',
-                $taskId,
-            ));
-        }
-
-        $content = file_get_contents($paths[0]);
-
-        if ($content === false) {
-            throw new InvalidArgumentException(sprintf('Unable to read task file "%s".', $paths[0]));
-        }
-
-        if (preg_match('/^complexity:\s*(C[0-5])\s*$/mi', $content, $matches) === 1) {
-            return (int) substr($matches[1], 1);
-        }
-
-        if (preg_match('/^complexity:\s*(\S+)\s*$/mi', $content, $matches) === 1) {
-            throw new InvalidArgumentException(sprintf('Invalid complexity "%s" in task "%s".', $matches[1], $taskId));
+            return $this->complexityResolver->fromTaskFile($taskId, $workingDir);
         }
 
         return self::DEFAULT_COMPLEXITY;
