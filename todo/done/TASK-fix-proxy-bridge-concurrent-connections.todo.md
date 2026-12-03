@@ -3,7 +3,7 @@ type: fix
 created: 2026-12-03 15:01:04 (1796310064)
 due: 
 started: 2026-12-03 15:07:02 (1796310422)
-completed: 
+completed: 2026-12-03 17:51:01 (1796320261)
 cancelled: 
 value: V3
 complexity: C2
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/fix-proxy-bridge-concurrent-connections
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/547
+status: done
 ---
 
 # TASK-fix-proxy-bridge-concurrent-connections: Параллельные CONNECT-соединения и длинные туннели в HTTPS-прокси-мосте
@@ -57,32 +57,32 @@ status: in_progress
 ## 2. Контекст и Границы (Context and Scope)
 
 *   **Где делаем:**
-    *   [src/Module/AgentRunner/Infrastructure/Service/Codex/Resources/bridge.php](../src/Module/AgentRunner/Infrastructure/Service/Codex/Resources/bridge.php) — основной объект изменений (скрипт моста);
-    *   [src/Module/AgentRunner/Infrastructure/Service/Codex/HttpsProxyBridge.php](../src/Module/AgentRunner/Infrastructure/Service/Codex/HttpsProxyBridge.php) — только если потребуется согласовать контракт запуска скрипта/PHPDoc ([Сервис (Service)](../docs/conventions/core-patterns/service.md), слой [Инфраструктуры (Infrastructure)](../docs/conventions/layers/infrastructure.md));
-    *   тесты: [tests/Unit/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeTest.php](../tests/Unit/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeTest.php), [tests/Integration/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeIntegrationTest.php](../tests/Integration/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeIntegrationTest.php) и/или новые тестовые файлы рядом ([Testing](../docs/conventions/testing/index.md)).
+    *   [src/Module/AgentRunner/Infrastructure/Service/Codex/Resources/bridge.php](../../src/Module/AgentRunner/Infrastructure/Service/Codex/Resources/bridge.php) — основной объект изменений (скрипт моста);
+    *   [src/Module/AgentRunner/Infrastructure/Service/Codex/HttpsProxyBridge.php](../../src/Module/AgentRunner/Infrastructure/Service/Codex/HttpsProxyBridge.php) — только если потребуется согласовать контракт запуска скрипта/PHPDoc ([Сервис (Service)](../../docs/conventions/core-patterns/service.md), слой [Инфраструктуры (Infrastructure)](../../docs/conventions/layers/infrastructure.md));
+    *   тесты: [tests/Unit/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeTest.php](../../tests/Unit/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeTest.php), [tests/Integration/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeIntegrationTest.php](../../tests/Integration/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeIntegrationTest.php) и/или новые тестовые файлы рядом ([Testing](../../docs/conventions/testing/index.md)).
 *   **Текущее поведение:** цикл приёма соединений (`stream_socket_accept`, ~строка 67 `bridge.php`) после `pcntl_fork` (~строка 184) остаётся в родителе с блокирующим `pipeStream($client, $upstream)` (~строки 203–207) до закрытия туннеля; новые параллельные соединения (у pi одновременно открыты поток модели и вызовы инструментов) ждут в очереди приёма до клиентского таймаута → «other side closed». В fallback-режиме без `pcntl` `forwardSelect` (~строка 252) обрывает любой туннель через 300 с (~строка 256) независимо от активности.
 *   **Прецеденты для переиспользования:** `HttpsProxyBridgeTest::bridgeProcessAcceptsConnectRequest` — запуск `bridge.php` с env-окружением и ручной обмен по сокету (база для теста параллельных CONNECT); `HttpsProxyBridgeIntegrationTest::bridgeTunnelsConnectRequestThroughTlsUpstream` — полный туннель через фейковый TLS-upstream (база для теста длинного туннеля). Переносить способ запуска моста и фейковый upstream из этих тестов.
-*   **Критичные конвенции:** слой [Инфраструктуры (Infrastructure)](../docs/conventions/layers/infrastructure.md), [Сервис (Service)](../docs/conventions/core-patterns/service.md), [Testing](../docs/conventions/testing/index.md).
+*   **Критичные конвенции:** слой [Инфраструктуры (Infrastructure)](../../docs/conventions/layers/infrastructure.md), [Сервис (Service)](../../docs/conventions/core-patterns/service.md), [Testing](../../docs/conventions/testing/index.md).
 *   **Границы (Out of Scope):** рефакторинг слот-контракта и смежных контрактов раннеров; провайдеры (upstream HTTPS-прокси, LLM-провайдеры и их конфигурация); сам pi (клиент/харнесс) и его настройки; смена прокси-топологии.
 
 ## 3. Требования, MoSCoW (Requirements)
 ### 🔴 Обязательно (Must Have)
-- [ ] Параллельные CONNECT-соединения обслуживаются мостом одновременно: пока активен один туннель, новые соединения принимаются и обслуживаются без ожидания закрытия первого.
-- [ ] У туннеля нет абсолютного лимита времени жизни (включая 300 с в `forwardSelect`): туннель завершается только по EOF/ошибке одной из сторон либо по явно задокументированному порогу неактивности, превышающему время штатного длинного шага.
-- [ ] Регрессионный тест: 2+ параллельных CONNECT обслуживаются одновременно (второе соединение не ждёт закрытия первого).
-- [ ] Регрессионный тест: туннель длинее 300 с при активности не обрывается мостом (без реального ожидания 300 с в CI — ускоренный сценарий, детали за исполнителем).
-- [ ] Нет зомби-процессов дочерних обработчиков соединений (уборка `pcntl_waitpid(..., WNOHANG)`/по сигналу `SIGCHLD`) и нет утечки сокетов/дескрипторов при многократных соединениях.
+- [x] Параллельные CONNECT-соединения обслуживаются мостом одновременно: пока активен один туннель, новые соединения принимаются и обслуживаются без ожидания закрытия первого.
+- [x] У туннеля нет абсолютного лимита времени жизни (включая 300 с в `forwardSelect`): туннель завершается только по EOF/ошибке одной из сторон либо по явно задокументированному порогу неактивности, превышающему время штатного длинного шага.
+- [x] Регрессионный тест: 2+ параллельных CONNECT обслуживаются одновременно (второе соединение не ждёт закрытия первого).
+- [x] Регрессионный тест: туннель длинее 300 с при активности не обрывается мостом (без реального ожидания 300 с в CI — ускоренный сценарий, детали за исполнителем).
+- [x] Нет зомби-процессов дочерних обработчиков соединений (уборка `pcntl_waitpid(..., WNOHANG)`/по сигналу `SIGCHLD`) и нет утечки сокетов/дескрипторов при многократных соединениях.
 ### 🟡 Желательно (Should Have)
-- [ ] В PHPDoc ([HttpsProxyBridge.php](../src/Module/AgentRunner/Infrastructure/Service/Codex/HttpsProxyBridge.php), [bridge.php](../src/Module/AgentRunner/Infrastructure/Service/Codex/Resources/bridge.php)) объяснить причину подмены `HTTPS_PROXY`/`HTTP_PROXY` раннера на локальный URL моста (клиент раннера не поддерживает схему `https://` у прокси).
-- [ ] Подтвердить или исключить третий источник обрыва длинных туннелей (~5 мин) рядом с мостом (см. раздел «Риски») и зафиксировать вывод в комментариях к задаче.
+- [x] В PHPDoc ([HttpsProxyBridge.php](../../src/Module/AgentRunner/Infrastructure/Service/Codex/HttpsProxyBridge.php), [bridge.php](../../src/Module/AgentRunner/Infrastructure/Service/Codex/Resources/bridge.php)) объяснить причину подмены `HTTPS_PROXY`/`HTTP_PROXY` раннера на локальный URL моста (клиент раннера не поддерживает схему `https://` у прокси).
+- [x] Подтвердить или исключить третий источник обрыва длинных туннелей (~5 мин) рядом с мостом (см. раздел «Риски») и зафиксировать вывод в комментариях к задаче.
 ### 🟢 Опционально (Could Have)
-- [ ] Диагностический вывод моста о числе активных туннелей (для отладки подобных сбоев).
+- [x] Диагностический вывод моста о числе активных туннелей (для отладки подобных сбоев).
 ### ⚫ Won't Have (Не будем делать)
-- [ ] Смена прокси-топологии: отказ от моста, прямое подключение к upstream-прокси, замена моста другим решением.
-- [ ] Рефакторинг слот-контракта и смежных контрактов раннеров.
-- [ ] Изменения в провайдерах (upstream HTTPS-прокси, LLM-провайдеры, их конфигурация) и в самом pi.
-- [ ] Новые зависимости (composer-пакеты).
-- [ ] Изменение публичных контрактов (`AgentRunnerInterface`, `RunAgentProcessLifecycleServiceInterface`, форматы env-переменных моста) и «улучшения вокруг» без отдельной задачи.
+- [x] Смена прокси-топологии: отказ от моста, прямое подключение к upstream-прокси, замена моста другим решением.
+- [x] Рефакторинг слот-контракта и смежных контрактов раннеров.
+- [x] Изменения в провайдерах (upstream HTTPS-прокси, LLM-провайдеры, их конфигурация) и в самом pi.
+- [x] Новые зависимости (composer-пакеты).
+- [x] Изменение публичных контрактов (`AgentRunnerInterface`, `RunAgentProcessLifecycleServiceInterface`, форматы env-переменных моста) и «улучшения вокруг» без отдельной задачи.
 
 ## 4. План реализации (Implementation Plan)
 1. [ ] Выбрать и обосновать вариант обслуживания параллельных соединений: **A)** родитель после `pcntl_fork` не перекачивает данные сам — обработка обоих направлений выносится из цикла приёма, и родитель сразу возвращается в `stream_socket_accept`; **B)** единый цикл `stream_select` над слушателем и всеми активными туннелями без `pcntl`. Вариант A сохраняет форк-архитектуру (требует корректного реапа детей), вариант B убирает зависимость от `pcntl`, но проверяется на длинных TLS-сессиях.
@@ -93,13 +93,13 @@ status: in_progress
 6. [ ] Обновить PHPDoc (Should), прогнать самопроверку.
 
 ## 5. Критерии приёмки (Definition of Done)
-- [ ] 2+ параллельных CONNECT обслуживаются одновременно — регрессионный тест зелёный.
-- [ ] Туннель активный дольше 300 с не обрывается мостом — регрессионный тест зелёный.
-- [ ] При многократных соединениях не накапливаются зомби-процессы и открытые дескрипторы (проверено тестом либо описанным в задаче сценарием).
-- [ ] Существующие тесты моста (одиночный CONNECT: юнит и интеграция) зелёные — регрессий нет.
-- [ ] Сценарий протестирован (Unit/Integration); `vendor/bin/phpunit` и `vendor/bin/psalm` проходят.
-- [ ] Нет регрессий в смежных модулях (`AgentRunner`, оркестрация цепочек).
-- [ ] Вывод по «третьему» источнику обрыва ~5 мин зафиксирован в комментариях к задаче (см. Should).
+- [x] 2+ параллельных CONNECT обслуживаются одновременно — регрессионный тест зелёный.
+- [x] Туннель активный дольше 300 с не обрывается мостом — регрессионный тест зелёный.
+- [x] При многократных соединениях не накапливаются зомби-процессы и открытые дескрипторы (проверено тестом либо описанным в задаче сценарием).
+- [x] Существующие тесты моста (одиночный CONNECT: юнит и интеграция) зелёные — регрессий нет.
+- [x] Сценарий протестирован (Unit/Integration); `vendor/bin/phpunit` и `vendor/bin/psalm` проходят.
+- [x] Нет регрессий в смежных модулях (`AgentRunner`, оркестрация цепочек).
+- [x] Вывод по «третьему» источнику обрыва ~5 мин зафиксирован в комментариях к задаче (см. Should).
 
 ## 6. Самопроверка (Verification)
 ```bash
@@ -120,8 +120,8 @@ php vendor/bin/todo-md validate TASK-fix-proxy-bridge-concurrent-connections  # 
 - Внешняя зависимость: воспроизведение симптома требует upstream HTTPS-прокси и длинных параллельных сессий pi (thinking 30–45K символов) — не всё проверяется в автотестах, часть — ручной проверкой.
 
 ## 8. Источники (Sources)
-- Код: [bridge.php](../src/Module/AgentRunner/Infrastructure/Service/Codex/Resources/bridge.php) (цикл приёма ~строки 62–215, `pipeStream` ~строка 226, `forwardSelect` ~строка 252), [HttpsProxyBridge.php](../src/Module/AgentRunner/Infrastructure/Service/Codex/HttpsProxyBridge.php) (запуск скрипта, подмена env), [RunAgentProcessLifecycleService.php](../src/Module/AgentRunner/Infrastructure/Service/Lifecycle/RunAgentProcessLifecycleService.php) (`attachProxyEnvironment`), [ProcessLivenessWatcher.php](../src/Module/AgentRunner/Infrastructure/Service/ProcessLivenessWatcher.php) (idle-порог 330 с, hard cap 1800 с).
-- Тесты (текущее покрытие — одиночный CONNECT, параллельность и длинные туннели не покрыты): [HttpsProxyBridgeTest.php](../tests/Unit/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeTest.php), [HttpsProxyBridgeIntegrationTest.php](../tests/Integration/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeIntegrationTest.php).
+- Код: [bridge.php](../../src/Module/AgentRunner/Infrastructure/Service/Codex/Resources/bridge.php) (цикл приёма ~строки 62–215, `pipeStream` ~строка 226, `forwardSelect` ~строка 252), [HttpsProxyBridge.php](../../src/Module/AgentRunner/Infrastructure/Service/Codex/HttpsProxyBridge.php) (запуск скрипта, подмена env), [RunAgentProcessLifecycleService.php](../../src/Module/AgentRunner/Infrastructure/Service/Lifecycle/RunAgentProcessLifecycleService.php) (`attachProxyEnvironment`), [ProcessLivenessWatcher.php](../../src/Module/AgentRunner/Infrastructure/Service/ProcessLivenessWatcher.php) (idle-порог 330 с, hard cap 1800 с).
+- Тесты (текущее покрытие — одиночный CONNECT, параллельность и длинные туннели не покрыты): [HttpsProxyBridgeTest.php](../../tests/Unit/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeTest.php), [HttpsProxyBridgeIntegrationTest.php](../../tests/Integration/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeIntegrationTest.php).
 - Воспроизведение (одинаковый промпт, провайдер `xiaomi-token-plan-sgp` / модель `mimo-v2.6-pro`, pi 1.8.0): сырой pi напрямую — 273 с, 0 ошибок; тот же pi через `bridge.php` — 30 с, 20 ошибок `UND_ERR_SOCKET`.
 - Симптом в оркестрации: `All 3 attempts exhausted for runner pi. Last error: terminated: other side closed (UND_ERR_SOCKET)` на шагах 5–7 мин с множеством вызовов инструментов; короткие шаги (< ~5 мин, одно соединение) проходят.
 - Проверено в CLI PHP: `pcntl` загружен, `pcntl_fork` доступен — в падениях работает форк-путь моста, лимит 300 с относится к fallback-пути.
@@ -129,7 +129,20 @@ php vendor/bin/todo-md validate TASK-fix-proxy-bridge-concurrent-connections  # 
 
 ## 9. Комментарии (Comments)
 
+**Вывод по «третьему» источнику обрыва ~5 мин** (Should, DoD §5.7; проверено тимлидом на реальной нагрузке после переработки моста):
+
+- Основной источник подтверждён и устранён — старый мост: accept-цикл блокировался на время туннеля (curl-проверка: второй запрос висел 6.5 с и рвался), плюс абсолютный лимит 300 с в fallback-пути.
+- После переработки моста: pi с реальным длинным промптом через новый мост — 200 с, 15 tool-вызовов, 0 сетевых ошибок (старый мост на том же промпте падал); параллельные CONNECT при живом 90-с стриме проходят за ~1 с.
+- Сессия 200 с прошла чисто — абсолютные лимиты моста/pi в этом диапазоне исключены. Для будущих срывов на шагах >5 мин оставшиеся кандидаты: idle-kill `ProcessLivenessWatcher` (`AGENT_RUNNER_IDLE_TIMEOUT_SEC`, по умолчанию 330 с — убивает процесс раннера, а не туннель), таймауты HTTP-клиента pi, лимиты upstream-прокси. Симптом на фикшеном мосту не воспроизводится — отдельного расследования сейчас не требуется.
+
+**Доработка по архитектурному ревью (TD-1, единственный блокирующий для апрува; ревью Локи от 2026-12-04, `docs/agents/reports/system-architect-loki/2026-12-04_00-31_architecture-review-proxy-bridge-concurrent-connections.md`, §5 TD-1)**:
+
+- Устранена тихая деградация при исчерпании `pcntl_fork`: inline-обслуживание туннеля в родителе удалено — при `pcntl_fork() === -1` соединению отказывается явно (HTTP 503 Service Unavailable + закрытие сокета, `handleForkFailure`), причина (strerror + errno через `forkFailureReason`) пишется в stderr моста, родитель немедленно возвращается в accept — остальные туннели продолжают работать. Сценарий «мост на пределе нагрузки теряет параллельность» больше не существует.
+- Тест: реальный отказ `pcntl_fork` надёжно не симулируется (подмена встроенной функции невозможна; `ulimit -u`/`RLIMIT_NPROC` считается по всему UID — опасен для машины теста), поэтому контракт проверен юнит-тестом `BridgeScriptForkFailureTest` на выделенной функции: 503 клиенту, закрытие сокета, запись причины в stderr; детерминированная pcntl-ошибка (waitpid по несуществующему PID → ECHILD) проверяет `forkFailureReason`. Для включения функций в тестовый процесс они вынесены в `bridge-functions.php` (без побочных эффектов); `bridge.php` — точка входа, контракт запуска (env, `PORT:`) не менялся; непрерывность accept-цикла после отказа — на уровне код-ревью (вызов не содержит обслуживающих операций).
+- Проверки: `make check` полностью зелёный (phpstan, deptrac, psalm, phpmd — исключение `bridge.php` расширено на оба файла моста с сохранением обоснования, phpcs, md-links, validate-todo, validate-roles, validate-language, PHPUnit: 1888 тестов, 6039 утверждений, 2 skipped — ранее существовавшие).
+
 ## История изменений (Change History)
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-03 15:01:04 (1796310064) | Аналитик Шерлок (pi) | Создание задачи |
+| 2026-12-04 00:43:48 (1796319828) | Бэкендер Тони (pi) | Доработка TD-1 (архревью): отказ соединению при исчерпании `pcntl_fork` (503 + stderr) вместо inline-деградации; функции моста вынесены в `bridge-functions.php`; юнит-тест `BridgeScriptForkFailureTest` |
