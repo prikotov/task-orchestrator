@@ -43,8 +43,12 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Lifecycle\
  * Повторное вхождение `@user-prompt` — fail-fast (по вхождениям, не элементам).
  * Именованные слоты имеют приоритет над резолвом `@file → содержимое`: файл `user-prompt`
  * в рабочей директории не перехватывает слот.
- * Ограничение: `@user-prompt` в PHP поддержан только Pi-раннером (codex-раннер
- * слот не подставляет — @techdebt в CodexAgentRunnerService).
+ * Слот `@user-prompt` поддержан обоими PHP-раннерами (pi и codex): подсчёт вхождений
+ * (substring) и fail-fast на повтор едины; состав финального промпта — ответственность
+ * потребителя. Место скана runner-специфично (правило roles.md): pi сканирует уже
+ * собранную команду (после runnerArgs и резолва `@file → содержимое`), codex-раннер
+ * и watch-subagent.sh — авторский профиль до любых подстановок (подстановки
+ * не пересканируются).
  *
  * Совместим с watch-subagent.sh (общий тест-фикстура профилей:
  * ProfileContractEquivalenceTest).

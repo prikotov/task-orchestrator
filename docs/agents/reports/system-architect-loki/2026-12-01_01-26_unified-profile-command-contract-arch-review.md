@@ -125,7 +125,7 @@ Deptrac чист (0 violations — прогоны Пуаро, §3 его отч�
 
 ### A-CR-5 (мелкое). Битая ссылка в `@techdebt`-комментарии (незакрытый остаток V-R-1 Пуаро) — [`CodexAgentRunnerService.php:113`](../../../../src/Module/AgentRunner/Infrastructure/Service/Codex/CodexAgentRunnerService.php)
 
-**Что:** комментарий указывает `todo/TASK-techdebt-codex-user-prompt-slot.todo.md`, файл фактически в [`todo/backlog/TASK-techdebt-codex-user-prompt-slot.todo.md`](../../../../todo/backlog/TASK-techdebt-codex-user-prompt-slot.todo.md). Пуаро просил поправить в этом же коммите — не сделано.
+**Что:** комментарий указывает `todo/TASK-techdebt-codex-user-prompt-slot.todo.md`, файл фактически в `todo/backlog/TASK-techdebt-codex-user-prompt-slot.todo.md` (задача `TASK-techdebt-codex-user-prompt-slot`; ссылка — по ID без относительного пути: файл задачи переезжает в `todo/done/`). Пуаро просил поправить в этом же коммите — не сделано.
 
 **Что сделать:** поправить путь в комментарии; поиском проверить, что в документах PR нет других ссылок на `todo/TASK-techdebt-codex-user-prompt-slot` без `backlog/`.
 
@@ -190,7 +190,7 @@ Deptrac чист (0 violations — прогоны Пуаро, §3 его отч�
 | :--- | :--- | :--- |
 | A-CR-1 (слот без значения — fail-fast) | **устранено** | пробы V1, V2; тесты `buildCommandRejectsSystemPromptSlotWithoutResolvableValue`, `buildCommandRejectsAppendPromptSlotWithoutResolvableValue`; правило в [roles.md](../../../../docs/guide/roles.md) («Правила контракта») |
 | A-CR-2 (все слоты в элементе + симметрия подавления пар) | **устранено** | пробы V3, V4; тесты `buildCommandResolvesAllSlotsInSingleElement`, `buildCommandDoesNotDuplicateSystemPromptPairAfterNonFlagSlotEmbedding` |
-| A-CR-3 (codex путь/содержимое: контракт + задача техдолга) | **устранено** (в минимуме из запроса на изменение) | [roles.md](../../../../docs/guide/roles.md): исключение в таблице контракта, сужение claim эквивалентности до pi-профилей, раздел «Примеры профилей для разных CLI»; [задача техдолга](../../../../todo/backlog/TASK-techdebt-codex-user-prompt-slot.todo.md) дополнена вторым контуром |
+| A-CR-3 (codex путь/содержимое: контракт + задача техдолга) | **устранено** (в минимуме из запроса на изменение) | [roles.md](../../../../docs/guide/roles.md): исключение в таблице контракта, сужение claim эквивалентности до pi-профилей, раздел «Примеры профилей для разных CLI»; задача техдолга `TASK-techdebt-codex-user-prompt-slot` дополнена вторым контуром |
 | A-CR-4 (connectivity валит дубль `@user-prompt`) | **устранено** | проба V5 (дубль — `RuntimeException` до создания temp-файлов), V6 (одиночный слот — подстановка в позиции); тест `rejectsDuplicateUserPromptSlotLikeRealConsumers` |
 | A-CR-5 (путь в `@techdebt`-комментарии) | **устранено** | оба комментария в [`CodexAgentRunnerService.php`](../../../../src/Module/AgentRunner/Infrastructure/Service/Codex/CodexAgentRunnerService.php) указывают `todo/backlog/…`; поиском других живых ссылок без `backlog/` не найдено |
 | Перенос отчёта в `system-architect-loki/` | **выполнено** | файл в `docs/agents/reports/system-architect-loki/`, в `system-architect/` копии нет; относительные ссылки живы (глубина пути не изменилась); ссылка в задаче техдолга обновлена |

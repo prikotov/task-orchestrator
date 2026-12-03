@@ -12,6 +12,8 @@ use TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject\AgentRunReques
 use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\ProcessLivenessClockComponent;
 use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\ProcessLivenessProbeUnavailableComponent;
 use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\ProcessLivenessSleeperComponent;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Codex\CodexAgentRunnerService;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Codex\CodexJsonlParser;
 use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Lifecycle\RunAgentProcessLifecycleService;
 use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Pi\PiAgentRunnerService;
 use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Pi\PiJsonlParser;
@@ -31,6 +33,10 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\ProcessLiv
  * элементам, кроме финального пользовательского промпта: PHP собирает его как
  * «previous context + [Задача]: task», навык передаёт промпт навыка как есть —
  * составление финального промпта остаётся ответственностью потребителя).
+ * Второе задокументированное расхождение — слот @append-system-prompt в codex-профилях
+ * (runner-специфичный контракт, A-CR-3): PHP codex-раннер подставляет TOML-экранированное
+ * СОДЕРЖИМОЕ файла роли (developer_instructions принимает только текст), навык — ПУТЬ.
+ * Равенства по определению нет — обе стороны закрепляет отдельный тест-фиксатор.
  */
 #[CoversNothing]
 final class ProfileContractEquivalenceTest extends TestCase
@@ -96,6 +102,32 @@ final class ProfileContractEquivalenceTest extends TestCase
         'prompts=role:@append-system-prompt,base:@system-prompt',
     ];
 
+    /** @var list<string> */
+    private array $codexProfileWithUserPromptSlot = [
+        'codex', 'exec', '--json',
+        '--skip-git-repo-check',
+        '--model', 'equivalence-model',
+        '-c', 'model_instructions_file="@system-prompt"',
+        '@user-prompt',
+    ];
+
+    /** @var list<string> */
+    private array $codexProfileWithEmbeddedUserPromptSlot = [
+        'codex', 'exec', '--json',
+        '--skip-git-repo-check',
+        '--model', 'equivalence-model',
+        '-c', 'model_instructions_file="@system-prompt"',
+        '--prompt=@user-prompt',
+    ];
+
+    /** @var list<string> */
+    private array $codexProfileWithAppendSystemPromptSlot = [
+        'codex', 'exec', '--json',
+        '--skip-git-repo-check',
+        '--model', 'equivalence-model',
+        '-c', 'developer_instructions="@append-system-prompt"',
+    ];
+
     protected function setUp(): void
     {
         $tempDir = sys_get_temp_dir() . '/profile-equivalence-test-' . bin2hex(random_bytes(6));
@@ -115,6 +147,7 @@ final class ProfileContractEquivalenceTest extends TestCase
         file_put_contents($this->baseSystemFile, "Equivalence base system prompt.\n");
         $this->writeChainsConfig($this->profileWithUserPromptSlot);
         $this->writeFakeRunner();
+        $this->writeFakeCodexRunner();
     }
 
     protected function tearDown(): void
@@ -291,31 +324,162 @@ final class ProfileContractEquivalenceTest extends TestCase
         self::assertSame(self::TASK_PROMPT, trim((string) file_get_contents($this->stdinCaptureFile)), 'prompt delivered via stdin');
     }
 
+    #[Test]
+    public function bothConsumersBuildEquivalentArgvForCodexProfileWithUserPromptSlot(): void
+    {
+        // Codex-профиль (TASK-techdebt-codex-user-prompt-slot): слот @user-prompt
+        // подставляется на своей позиции у обоих потребителей — argv эквивалентны,
+        // stdin пуст (промпт не дублируется).
+        $this->writeChainsConfig($this->codexProfileWithUserPromptSlot);
+        $this->runSkill();
+
+        $skillArgv = $this->capturedSkillArgv();
+        $orchestratorArgv = array_slice(
+            $this->orchestratorArgv($this->codexProfileWithUserPromptSlot, runner: 'codex'),
+            1,
+        );
+
+        self::assertCount(count($orchestratorArgv), $skillArgv, 'argv length must match');
+
+        $slotIndex = (int) array_search('@user-prompt', $this->codexProfileWithUserPromptSlot, true) - 1;
+        foreach ($orchestratorArgv as $index => $expected) {
+            if ($index === $slotIndex) {
+                // Финальный промпт каждый потребитель собирает по-своему
+                // (PHP: [Задача]: task; навык: промпт навыка как есть).
+                self::assertSame('[Задача]: ' . self::TASK_PROMPT, $expected);
+                self::assertSame(self::TASK_PROMPT, $skillArgv[$index]);
+                continue;
+            }
+            self::assertSame(
+                $expected,
+                $skillArgv[$index],
+                sprintf('argv element #%d must be identical for both consumers', $index),
+            );
+        }
+
+        self::assertSame('', file_get_contents($this->stdinCaptureFile), 'stdin must be empty when the slot is used');
+    }
+
+    #[Test]
+    public function bothConsumersBuildEquivalentArgvForCodexProfileWithEmbeddedUserPromptSlot(): void
+    {
+        // Встроенная форма слота в codex-профиле (--prompt=@user-prompt):
+        // substring-семантика одинакова у обоих потребителей.
+        $this->writeChainsConfig($this->codexProfileWithEmbeddedUserPromptSlot);
+        $this->runSkill();
+
+        $skillArgv = $this->capturedSkillArgv();
+        $orchestratorArgv = array_slice(
+            $this->orchestratorArgv($this->codexProfileWithEmbeddedUserPromptSlot, runner: 'codex'),
+            1,
+        );
+
+        self::assertCount(count($orchestratorArgv), $skillArgv, 'argv length must match');
+
+        $slotIndex = (int) array_search('--prompt=@user-prompt', $this->codexProfileWithEmbeddedUserPromptSlot, true) - 1;
+        foreach ($orchestratorArgv as $index => $expected) {
+            if ($index === $slotIndex) {
+                self::assertSame('--prompt=[Задача]: ' . self::TASK_PROMPT, $expected);
+                self::assertSame('--prompt=' . self::TASK_PROMPT, $skillArgv[$index], 'slot must be substituted inside the element');
+                continue;
+            }
+            self::assertSame(
+                $expected,
+                $skillArgv[$index],
+                sprintf('argv element #%d must be identical for both consumers', $index),
+            );
+        }
+
+        self::assertSame('', file_get_contents($this->stdinCaptureFile), 'stdin must be empty when the embedded slot is used');
+    }
+
+    #[Test]
+    public function codexAppendSystemPromptSlotDivergenceIsFixedByBothConsumers(): void
+    {
+        // Фиксатор расхождения (A-CR-3, runner-специфичный контракт): PHP codex-раннер
+        // подставляет в слот @append-system-prompt TOML-экранированное СОДЕРЖИМОЕ файла
+        // роли (developer_instructions codex принимает только текст), навык run-subagent —
+        // ПУТЬ к файлу. Равенства по определению нет — тест фиксирует ОБЕ стороны: если
+        // одна дрейфует (раннер начнёт подставлять путь или навык — содержимое), тест
+        // покраснеет. Унификация — будущая задача A-T-2 (per-runner value-стратегия
+        // слот-контракта); остальные элементы argv эквивалентны.
+        $this->writeChainsConfig($this->codexProfileWithAppendSystemPromptSlot);
+        $this->runSkill();
+
+        $skillArgv = $this->capturedSkillArgv();
+        $orchestratorArgv = array_slice(
+            $this->orchestratorArgv($this->codexProfileWithAppendSystemPromptSlot, runner: 'codex'),
+            1,
+        );
+
+        // Профиль без слота @user-prompt: PHP добавляет промпт последним позиционным
+        // аргументом, навык передаёт через stdin — сравниваем argv без хвостового промпта.
+        self::assertCount(count($orchestratorArgv) - 1, $skillArgv, 'skill argv = profile without trailing prompt');
+
+        $slotIndex = (int) array_search(
+            'developer_instructions="@append-system-prompt"',
+            $this->codexProfileWithAppendSystemPromptSlot,
+            true,
+        ) - 1;
+
+        // PHP: содержимое файла роли, TOML-экранированное (без пути — CLI принимает только текст).
+        self::assertSame('developer_instructions="# Contract role"', $orchestratorArgv[$slotIndex]);
+
+        // Навык: путь к файлу роли (кавычки — из авторского элемента профиля:
+        // подстановка внутри элемента сохраняет окружение слота).
+        self::assertSame('developer_instructions="' . $this->roleFile . '"', $skillArgv[$slotIndex]);
+
+        // Расхождение — только в элементе append-слота; остальные элементы эквивалентны.
+        foreach ($skillArgv as $index => $actual) {
+            if ($index === $slotIndex) {
+                continue;
+            }
+            self::assertSame(
+                $orchestratorArgv[$index],
+                $actual,
+                sprintf('argv element #%d must be identical for both consumers', $index),
+            );
+        }
+
+        self::assertSame(
+            self::TASK_PROMPT,
+            trim((string) file_get_contents($this->stdinCaptureFile)),
+            'prompt delivered via stdin (profile without @user-prompt slot)',
+        );
+    }
+
     /**
      * argv PHP-оркестратора: тот же профиль + резолв слотов из request.
      *
      * @param list<string> $profile
+     * @param string $runner исполняемый раннера ('pi'|'codex') — определяет PHP-раннер
      *
      * @return list<string>
      */
-    private function orchestratorArgv(array $profile, ?string $prompt = null): array
+    private function orchestratorArgv(array $profile, ?string $prompt = null, string $runner = 'pi'): array
     {
-        $runner = new PiAgentRunnerService(
-            new PiJsonlParser(),
-            new RunAgentProcessLifecycleService(
-                new ProcessLivenessWatcher(
-                    probe: new ProcessLivenessProbeUnavailableComponent(),
-                    clock: new ProcessLivenessClockComponent(),
-                    sleeper: new ProcessLivenessSleeperComponent(),
-                ),
+        $processRunner = new RunAgentProcessLifecycleService(
+            new ProcessLivenessWatcher(
+                probe: new ProcessLivenessProbeUnavailableComponent(),
+                clock: new ProcessLivenessClockComponent(),
+                sleeper: new ProcessLivenessSleeperComponent(),
             ),
         );
 
-        return $runner->buildCommand(new AgentRunRequestVo(
+        $agentRunner = $runner === 'codex'
+            ? new CodexAgentRunnerService(new CodexJsonlParser(), $processRunner)
+            : new PiAgentRunnerService(new PiJsonlParser(), $processRunner);
+
+        // Пара --append-system-prompt передаётся обоим раннерам: pi подставляет в
+        // слот путь, codex — TOML-содержимое файла (runner-специфичное значение);
+        // если профиль слота не содержит, codex-раннер фильтрует пару из argv.
+        $runnerArgs = ['--append-system-prompt', $this->roleFile];
+
+        return $agentRunner->buildCommand(new AgentRunRequestVo(
             role: 'contract_role',
             task: $prompt ?? self::TASK_PROMPT,
             systemPrompt: $this->baseSystemFile,
-            runnerArgs: ['--append-system-prompt', $this->roleFile],
+            runnerArgs: $runnerArgs,
             command: $profile,
         ));
     }
@@ -397,6 +561,22 @@ set -euo pipefail
 printf '%s\0' "$@" > "$ARGS_NUL_FILE"
 cat > "$STDIN_CAPTURE_FILE"
 printf '{"type":"agent_end"}\n'
+BASH
+        );
+        chmod($path, 0755);
+    }
+
+    private function writeFakeCodexRunner(): void
+    {
+        // Codex-фейк: дамп argv + stdin, событие turn.completed — событийный
+        // контракт codex-раннера в watch-subagent.sh (успех запуска).
+        $path = $this->fakeBinDir . '/codex';
+        file_put_contents($path, <<<'BASH'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\0' "$@" > "$ARGS_NUL_FILE"
+cat > "$STDIN_CAPTURE_FILE"
+printf '{"type":"turn.completed","usage":{"input_tokens":1,"cached_input_tokens":0,"output_tokens":1,"reasoning_output_tokens":0,"cost":0.01}}\n'
 BASH
         );
         chmod($path, 0755);

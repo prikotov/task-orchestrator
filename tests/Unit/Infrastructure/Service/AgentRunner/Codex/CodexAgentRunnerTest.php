@@ -224,6 +224,251 @@ final class CodexAgentRunnerTest extends TestCase
         self::assertContains('--other-flag', $command);
     }
 
+    // ──── @user-prompt: слот финального промпта ─────────────────────────
+
+    #[Test]
+    public function buildCommandSubstitutesUserPromptSlotAsWholeElement(): void
+    {
+        // Точная форма: слот — отдельный элемент argv, промпт подставляется
+        // на позиции слота; дубля последним аргументом нет.
+        $request = new AgentRunRequestVo(
+            role: 'test',
+            task: 'design the architecture',
+            command: ['codex', 'exec', '--json', '@user-prompt'],
+        );
+        $command = $this->runner->buildCommand($request);
+
+        self::assertCount(4, $command, 'argv length must stay the same as the profile');
+        self::assertSame('[Задача]: design the architecture', $command[3]);
+    }
+
+    #[Test]
+    public function buildCommandSubstitutesUserPromptSlotInEmbeddedForm(): void
+    {
+        // Встроенная форма (substring-семантика, как в watch-subagent.sh и
+        // connectivity-резолвере): слот внутри элемента.
+        $request = new AgentRunRequestVo(
+            role: 'test',
+            task: 'design the architecture',
+            command: ['codex', 'exec', '--json', '--prompt=@user-prompt'],
+        );
+        $command = $this->runner->buildCommand($request);
+
+        self::assertCount(4, $command);
+        self::assertSame('--prompt=[Задача]: design the architecture', $command[3]);
+    }
+
+    #[Test]
+    public function buildCommandRejectsDuplicateUserPromptSlotInSeparateElements(): void
+    {
+        // Повтор вхождения (substring-семантика) — fail-fast до запуска:
+        // паритет с PiAgentRunnerService::resolveUserPromptSlot и watch-subagent.sh.
+        $request = new AgentRunRequestVo(
+            role: 'test',
+            task: 'task',
+            command: ['codex', 'exec', '--json', '@user-prompt', '--prompt=@user-prompt'],
+        );
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('must contain the @user-prompt slot at most once, got 2 occurrences');
+
+        $this->runner->buildCommand($request);
+    }
+
+    #[Test]
+    public function buildCommandRejectsDuplicateUserPromptSlotInSingleElement(): void
+    {
+        // Два вхождения в одном элементе — тоже дубль (подсчёт вхождений, не элементов).
+        $request = new AgentRunRequestVo(
+            role: 'test',
+            task: 'task',
+            command: ['codex', 'exec', '--json', '@user-prompt@user-prompt'],
+        );
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('must contain the @user-prompt slot at most once, got 2 occurrences');
+
+        $this->runner->buildCommand($request);
+    }
+
+    #[Test]
+    public function buildCommandResolvesUserPromptSlotTogetherWithSystemPromptSlot(): void
+    {
+        // Слоты @system-prompt и @user-prompt в одном профиле резолвятся оба;
+        // промпт доставляется один раз — на позиции слота @user-prompt.
+        $tmpFile = tempnam(sys_get_temp_dir(), 'codex_sys_');
+        file_put_contents($tmpFile, 'You are Gandalf the architect.');
+
+        try {
+            $request = new AgentRunRequestVo(
+                role: 'test',
+                task: 'design the architecture',
+                systemPrompt: $tmpFile,
+                command: [
+                    'codex', 'exec', '--json',
+                    '-c', 'model_instructions_file="@system-prompt"',
+                    '--prompt=@user-prompt',
+                ],
+            );
+            $command = $this->runner->buildCommand($request);
+
+            self::assertSame(
+                sprintf('model_instructions_file="%s"', $tmpFile),
+                $command[4],
+            );
+            self::assertSame('--prompt=[Задача]: design the architecture', $command[5]);
+            self::assertCount(6, $command, 'user prompt must not be appended after the slot');
+        } finally {
+            @unlink($tmpFile);
+        }
+    }
+
+    #[Test]
+    public function buildCommandIgnoresUserPromptLiteralInjectedViaAppendPromptRoleContent(): void
+    {
+        // Сценарий A (CR-1): профиль СО слотом @user-prompt + текст ролевого
+        // промпта (--append-system-prompt → TOML-контент) содержит литерал
+        // @user-prompt. Скан слота — по авторскому профилю ДО инъекции:
+        // ложного fail-fast нет, промпт подставляется на позиции слота,
+        // инъецированный TOML-контент сохраняется дословно (без пересканирования).
+        $tmpFile = tempnam(sys_get_temp_dir(), 'codex_append_');
+        file_put_contents($tmpFile, 'Role text mentions the literal @user-prompt as data.');
+
+        try {
+            $request = new AgentRunRequestVo(
+                role: 'test',
+                task: 'design the architecture',
+                runnerArgs: ['--append-system-prompt', $tmpFile],
+                command: [
+                    'codex', 'exec', '--json',
+                    '-c', 'developer_instructions="@append-system-prompt"',
+                    '--prompt=@user-prompt',
+                ],
+            );
+            $command = $this->runner->buildCommand($request);
+
+            self::assertCount(6, $command, 'argv length must stay the same as the profile');
+            self::assertSame(
+                'developer_instructions="Role text mentions the literal @user-prompt as data."',
+                $command[4],
+                'injected TOML role content must stay verbatim — its literal must not be substituted',
+            );
+            self::assertSame('--prompt=[Задача]: design the architecture', $command[5]);
+        } finally {
+            @unlink($tmpFile);
+        }
+    }
+
+    #[Test]
+    public function buildCommandAppendsUserPromptPositionallyWhenOnlyRoleContentMentionsSlot(): void
+    {
+        // Сценарий B (CR-1): профиль БЕЗ слота @user-prompt + текст ролевого
+        // промпта содержит литерал @user-prompt. Литерал инъецированного
+        // контента не считается вхождением слота: тихой подстановки промпта
+        // в TOML-строку нет — промпт доставляется последним позиционным
+        // аргументом (историческое поведение).
+        $tmpFile = tempnam(sys_get_temp_dir(), 'codex_append_');
+        file_put_contents($tmpFile, 'Role text mentions the literal @user-prompt as data.');
+
+        try {
+            $request = new AgentRunRequestVo(
+                role: 'test',
+                task: 'design the architecture',
+                runnerArgs: ['--append-system-prompt', $tmpFile],
+                command: [
+                    'codex', 'exec', '--json',
+                    '-c', 'developer_instructions="@append-system-prompt"',
+                ],
+            );
+            $command = $this->runner->buildCommand($request);
+
+            self::assertCount(6, $command, 'positional user prompt appended exactly once');
+            self::assertSame(
+                'developer_instructions="Role text mentions the literal @user-prompt as data."',
+                $command[4],
+                'injected TOML role content must stay verbatim — its literal must not be substituted',
+            );
+            self::assertSame('[Задача]: design the architecture', $command[5]);
+        } finally {
+            @unlink($tmpFile);
+        }
+    }
+
+    #[Test]
+    public function buildCommandPreservesUserPromptLiteralInRoleContentWhenSlotsShareElement(): void
+    {
+        // Совмещённая форма (A-CR-7 ревью 2026-12-02): @append-system-prompt и
+        // @user-prompt в ОДНОМ элементе (легально по roles.md: элемент может нести
+        // несколько разных слотов) + литерал @user-prompt в тексте роли. Скан
+        // слотов — по авторскому профилю ДО любых подстановок: подстановка идёт
+        // по вхождениям авторской строки, поэтому инъецированный TOML-контент
+        // роли не пересканируется — литерал в нём сохраняется дословно, промпт
+        // подставляется только в авторский слот (структурный инвариант:
+        // подстановка str_replace ПОСЛЕ инъекции подменяла и литерал).
+        $tmpFile = tempnam(sys_get_temp_dir(), 'codex_append_');
+        file_put_contents($tmpFile, 'Role text mentions the literal @user-prompt as data.');
+
+        try {
+            $request = new AgentRunRequestVo(
+                role: 'test',
+                task: 'design the architecture',
+                runnerArgs: ['--append-system-prompt', $tmpFile],
+                command: [
+                    'codex', 'exec', '--json',
+                    '-c', 'x="@append-system-prompt" y="@user-prompt"',
+                ],
+            );
+            $command = $this->runner->buildCommand($request);
+
+            self::assertCount(5, $command, 'argv length must stay the same as the profile');
+            self::assertSame(
+                'x="Role text mentions the literal @user-prompt as data."'
+                . ' y="[Задача]: design the architecture"',
+                $command[4],
+                'injected TOML content keeps its literal verbatim; prompt lands only at the author slot',
+            );
+        } finally {
+            @unlink($tmpFile);
+        }
+    }
+
+    #[Test]
+    public function buildCommandDoesNotResolveSlotsInsideSubstitutedUserPrompt(): void
+    {
+        // Промпт, подставленный в слот @user-prompt, не пересканируется: литерал
+        // @system-prompt в значении промпта не уходит в резолв остальных слотов
+        // (скан слотов — по авторскому профилю ДО любых подстановок, A-CR-7).
+        $tmpFile = tempnam(sys_get_temp_dir(), 'codex_sys_');
+        file_put_contents($tmpFile, 'You are Gandalf the architect.');
+
+        try {
+            $request = new AgentRunRequestVo(
+                role: 'test',
+                task: 'mention the @system-prompt slot in the report',
+                systemPrompt: $tmpFile,
+                command: [
+                    'codex', 'exec', '--json',
+                    '-c', 'model_instructions_file="@system-prompt"',
+                    '--prompt=@user-prompt',
+                ],
+            );
+            $command = $this->runner->buildCommand($request);
+
+            self::assertSame(
+                sprintf('model_instructions_file="%s"', $tmpFile),
+                $command[4],
+                'author slot resolves to the file path',
+            );
+            self::assertSame(
+                '--prompt=[Задача]: mention the @system-prompt slot in the report',
+                $command[5],
+                'literal @system-prompt inside the substituted prompt must stay verbatim',
+            );
+        } finally {
+            @unlink($tmpFile);
+        }
+    }
+
     // ──── @system-prompt: resolved as file path ─────────────────────────
 
     #[Test]
