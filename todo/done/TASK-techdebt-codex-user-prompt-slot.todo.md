@@ -9,9 +9,10 @@ epic:
 author: Бэкендер Левша (pi)
 assignee: Бэкендер Левша (pi)
 branch: task/codex-user-prompt-slot
-pr:
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/546
+status: done
 started: 2026-12-02 14:36:52 (1796222212)
+completed: 2026-12-03 01:49:28 (1796262568)
 ---
 
 # TASK-techdebt-codex-user-prompt-slot: Поддержка слота @user-prompt в CodexAgentRunnerService и унификация value-семантики @append-system-prompt (contract v2)
@@ -83,11 +84,11 @@ started: 2026-12-02 14:36:52 (1796222212)
   совместимость.
 - `docs/guide/roles.md`: снять ограничение CR-5; `@techdebt`-комментарий удалить.
 
-### 🟡 Should Have (Желательно, A-CR-3)
-- Унификация value-семантики `@append-system-prompt`: codex-раннер и навык дают
-  одинаковое значение слота; `docs/guide/roles.md` без пометки о расхождении;
-  кейс эквивалентности codex-профиля со слотом `@append-system-prompt` в
-  `ProfileContractEquivalenceTest`.
+### 🟡 Should Have (Желательно, A-CR-3 — решено, см. §9)
+- Value-семантика `@append-system-prompt`: семантика явно разделена как
+  runner-специфичный контракт (codex-раннер — TOML-содержимое, pi-раннер и навык —
+  путь); `docs/guide/roles.md` без пометки о расхождении; тест-фиксатор расхождения
+  codex-профиля со слотом `@append-system-prompt` в `ProfileContractEquivalenceTest`.
 
 ### ⚫ Won't Have (Не будем делать)
 - Изменения pi-раннера, `watch-subagent.sh` и connectivity-резолвера (слот уже поддержан);
@@ -99,10 +100,10 @@ started: 2026-12-02 14:36:52 (1796222212)
 3. Документация: roles.md, CHANGELOG.
 
 ## 5. Definition of Done (Критерии приёмки)
-- [ ] `vendor/bin/phpunit` и `vendor/bin/psalm` зелёные.
-- [ ] Профиль codex со слотом даёт эквивалентный argv в PHP и навыке (интеграционный тест).
-- [ ] Ограничение из `docs/guide/roles.md` снято.
-- [ ] (A-CR-3) Значение слота `@append-system-prompt` одинаково у codex-раннера и
+- [x] `vendor/bin/phpunit` и `vendor/bin/psalm` зелёные.
+- [x] Профиль codex со слотом даёт эквивалентный argv в PHP и навыке (интеграционный тест).
+- [x] Ограничение из `docs/guide/roles.md` снято.
+- [x] (A-CR-3) Значение слота `@append-system-prompt` одинаково у codex-раннера и
       навыка (или семантика явно разделена); пометка о расхождении в `roles.md` снята.
 
 ## 6. Verification (Самопроверка)
@@ -121,3 +122,22 @@ started: 2026-12-02 14:36:52 (1796222212)
 - Родительская задача: TASK-feat-unified-profile-command-contract (контракт v2).
 - Дополнено A-CR-3 (2026-12-01): второй контур задачи — value-семантика
   `@append-system-prompt` (содержимое/TOML в codex-раннере против пути в навыке).
+- Решение по A-CR-3 (2026-12-02, ревью RV-F Пуаро / RV-A Локи, подтверждено тимлидом):
+  Should Have «одинаковое значение слота @append-system-prompt у codex-раннера и навыка»
+  НЕ выполняется — семантика явно разделена как runner-специфичный контракт (ветка DoD
+  «семантика явно разделена»): PHP codex-раннер подставляет TOML-экранированное содержимое,
+  pi-раннер и навык — путь. Причина: `developer_instructions` codex CLI принимает только
+  текст, а правка навыка и connectivity-резолвера запрещена Won't Have постановки —
+  path-унификация в границах задачи недостижима. Вместо кейса эквивалентности «на равенство»
+  добавлен тест-фиксатор расхождения
+  `ProfileContractEquivalenceTest::codexAppendSystemPromptSlotDivergenceIsFixedByBothConsumers`,
+  закрепляющий обе стороны контракта (PHP — содержимое, навык — путь): тихий дрейф любой
+  из сторон краснит тест.
+- Скоуп будущей задачи A-T-2 (общий компонент слот-контракта, A-CR-8 ревью Локи 2026-12-02)
+  расширен: в него включаются (1) per-runner value-стратегия append-слота (путь vs
+  TOML-содержимое + TOML-экранирование) и (2) правило места скана (скан слотов — по
+  авторскому профилю, подстановки не пересканируются). Acceptance миграции — сохранение
+  тестов сценариев A/B (`buildCommandIgnoresUserPromptLiteralInjectedViaAppendPromptRoleContent`,
+  `buildCommandAppendsUserPromptPositionallyWhenOnlyRoleContentMentionsSlot`) и фиксатора
+  расхождения; миграция «по pi-образцу» (скан по собранной команде) регрессирует их —
+  и должна быть отвергнута.
