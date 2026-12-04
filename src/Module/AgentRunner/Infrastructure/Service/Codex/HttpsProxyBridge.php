@@ -14,12 +14,21 @@ use RuntimeException;
  * который принимает CONNECT-запросы и пересылает их через TLS
  * на upstream HTTPS-прокси.
  *
- * Проблема: codex CLI (reqwest 0.12.28) не поддерживает схему https:// для прокси.
- * Решение: мост слушает как обычный HTTP-прокси (http://), а сам подключается
- * к upstream через TLS, отправляя CONNECT с Proxy-Authorization.
+ * Проблема: клиент раннера (codex CLI на reqwest, клиент pi) не поддерживает схему
+ * https:// для прокси. Решение: мост слушает как обычный HTTP-прокси (http://), а сам
+ * подключается к upstream через TLS, отправляя CONNECT с Proxy-Authorization.
  *
- * Bidirectional forwarding реализован через pcntl_fork() (blocking pipes),
- * fallback на stream_select() если pcntl недоступен.
+ * Причина переработки моста: прежняя реализация после pcntl_fork перекачивала данные
+ * туннеля в родительском процессе — accept-цикл блокировался на всё время жизни
+ * туннеля, параллельные соединения клиента ждали до клиентского таймаута
+ * (`UND_ERR_SOCKET` на длинных шагах сабагентов); fallback-режим без pcntl дополнительно
+ * обрывал любой туннель абсолютным лимитом 300 с.
+ *
+ * Модель параллельности: родительский процесс моста только принимает соединения и
+ * раздаёт их дочерним (process-per-connection) — параллельные CONNECT обслуживаются
+ * одновременно, длинный туннель не блокирует приём новых соединений. Абсолютного
+ * лимита жизни туннеля нет: туннель закрывается по EOF/ошибке сторон либо по
+ * idle-таймауту BRIDGE_IDLE_TIMEOUT (по умолчанию 900 с; 0 — без лимита).
  *
  * Жизненный цикл:
  * 1. CodexAgentRunner обнаруживает https:// в CODEX_HTTP_PROXY
@@ -196,6 +205,30 @@ final class HttpsProxyBridge
     }
 
     /**
+     * Возвращает PID процесса моста или 0, если мост не запущен.
+     *
+     * Нужен для диагностики (инспекция дочерних процессов-туннелей) и тестов:
+     * контроль отсутствия зомби/накопления процессов моста.
+     */
+    public function getProcessId(): int
+    {
+        if ($this->process === null || !is_resource($this->process)) {
+            return 0;
+        }
+
+        $status = proc_get_status($this->process);
+
+        // По контракту PHP proc_get_status() возвращает array|false; после guard'а
+        // is_resource() false-ветка контракта практически недостижима, но ?? 0
+        // сохранён как защитный guard — снятие ?? меняло бы поведение защитной
+        // ветки (TypeError вместо 0). PHPStan по stub считает offset 'pid'
+        // всегда существующим и флагает ?? как избыточный.
+        // @techdebt TASK-techdebt-phpstan-suppressions-audit (2026-11-27); прецедент:
+        // booleanNot.alwaysFalse (ProcessLivenessWatcher.php).
+        return $status['pid'] ?? 0; // @phpstan-ignore nullCoalesce.offset
+    }
+
+    /**
      * Возвращает локальный URL моста или пустую строку, если мост не запущен.
      */
     public function getLocalProxyUrl(): string
@@ -284,7 +317,8 @@ final class HttpsProxyBridge
         ];
 
         // Pass through TLS configuration (for testing with self-signed certs)
-        foreach (['BRIDGE_TLS_VERIFY', 'BRIDGE_CA_FILE'] as $var) {
+        // and tunnel idle timeout override (accelerated regression tests, ops tuning)
+        foreach (['BRIDGE_TLS_VERIFY', 'BRIDGE_CA_FILE', 'BRIDGE_IDLE_TIMEOUT'] as $var) {
             $value = getenv($var);
             if ($value !== false) {
                 $env[$var] = $value;
