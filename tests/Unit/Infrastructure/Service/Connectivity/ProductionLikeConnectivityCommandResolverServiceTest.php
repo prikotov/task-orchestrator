@@ -7,10 +7,15 @@ namespace TaskOrchestrator\Tests\Unit\Infrastructure\Service\Connectivity;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Override;
 use RuntimeException;
+use TaskOrchestrator\Common\Component\QueryBus\QueryBusComponentInterface;
+use TaskOrchestrator\Common\Module\AgentRunner\Application\UseCase\Query\CommandProfile\ResolveSlots\ResolveSlotsQuery;
+use TaskOrchestrator\Common\Module\AgentRunner\Application\UseCase\Query\CommandProfile\ResolveSlots\ResolveSlotsQueryHandler;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ConnectivityResolvedCommandVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ConnectivityRoleTargetVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Service\Connectivity\ProductionLikeConnectivityCommandResolverService;
+use TaskOrchestrator\Common\Module\ChainDefinition\Integration\Service\AgentRunner\CommandSlotResolverService;
 
 #[CoversClass(ProductionLikeConnectivityCommandResolverService::class)]
 #[CoversClass(ConnectivityResolvedCommandVo::class)]
@@ -19,9 +24,38 @@ final class ProductionLikeConnectivityCommandResolverServiceTest extends TestCas
 {
     private ProductionLikeConnectivityCommandResolverService $resolver;
 
+    #[Override]
     protected function setUp(): void
     {
-        $this->resolver = new ProductionLikeConnectivityCommandResolverService();
+        // Реальная цепочка слот-контракта: резолвер → порт (CommandSlotResolverInterface)
+        // → Integration ACL → QueryBus → Application API модуля AgentRunner
+        // (ResolveSlotsQueryHandler) → доменный компонент.
+        $queryBus = new class ([
+            ResolveSlotsQuery::class => new ResolveSlotsQueryHandler(),
+        ]) implements QueryBusComponentInterface {
+            /**
+             * @param array<class-string, object> $handlers
+             */
+            public function __construct(
+                private array $handlers,
+            ) {
+            }
+
+            #[Override]
+            public function query(object $query): mixed
+            {
+                $handler = $this->handlers[$query::class] ?? null;
+                if ($handler === null) {
+                    throw new RuntimeException(sprintf('No Query Handler registered for query %s.', $query::class));
+                }
+
+                return $handler($query);
+            }
+        };
+
+        $this->resolver = new ProductionLikeConnectivityCommandResolverService(
+            new CommandSlotResolverService($queryBus),
+        );
     }
 
     #[Test]

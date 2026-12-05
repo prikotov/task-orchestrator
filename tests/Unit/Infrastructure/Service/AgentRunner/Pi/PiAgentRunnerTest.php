@@ -590,6 +590,69 @@ final class PiAgentRunnerTest extends TestCase
         }
     }
 
+    #[Test]
+    public function buildCommandDoesNotResolveSubstitutedPromptStartingWithAt(): void
+    {
+        // Промпт с previousContext, начинающимся с '@' (однострочный контекст
+        // "@notes.txt"): @file-резолв идёт по АВТОРСКОЙ команде ДО подстановки
+        // слотов, поэтому подставленный промпт файлом не подменяется — скрытой
+        // зависимости от формата buildUserPrompt нет.
+        $workingDir = (string) tempnam(sys_get_temp_dir(), 'pi_wd_');
+        @unlink($workingDir);
+        mkdir($workingDir);
+        file_put_contents($workingDir . '/notes.txt', 'hijacked by @file');
+
+        try {
+            $command = $this->runner->buildCommand(new AgentRunRequestVo(
+                role: 'test',
+                task: 'real task',
+                previousContext: '@notes.txt',
+                workingDir: $workingDir,
+                command: ['pi', '--mode', 'json', '-p', '@user-prompt'],
+            ));
+
+            self::assertSame(
+                "@notes.txt\n\n[Задача]: real task",
+                $command[4],
+                'substituted prompt must not be resolved as @file',
+            );
+            self::assertNotContains('hijacked by @file', $command, 'file content must not replace the substituted prompt');
+            self::assertCount(5, $command, 'no trailing duplicate prompt');
+        } finally {
+            @unlink($workingDir . '/notes.txt');
+            @rmdir($workingDir);
+        }
+    }
+
+    #[Test]
+    public function buildCommandResolvesFileReferenceElementBeforeSlotSubstitution(): void
+    {
+        // Резолв «@файл → содержимое» и подстановка слотов — непересекающиеся
+        // источники по АВТОРСКОЙ команде (CommandProfileVo::resolveSlotsOrFiles):
+        // элемент без слотов резолвится в содержимое файла (@file-функция
+        // сохраняется), слот-элемент — из request; порядок элементов не меняется.
+        $workingDir = (string) tempnam(sys_get_temp_dir(), 'pi_wd_');
+        @unlink($workingDir);
+        mkdir($workingDir);
+        file_put_contents($workingDir . '/notes.txt', "meeting agenda\n");
+
+        try {
+            $command = $this->runner->buildCommand(new AgentRunRequestVo(
+                role: 'test',
+                task: 'real task',
+                workingDir: $workingDir,
+                command: ['pi', '--mode', 'json', '-p', '@notes.txt', '@user-prompt'],
+            ));
+
+            self::assertSame('meeting agenda', $command[4], '@file element must resolve to file content');
+            self::assertSame('[Задача]: real task', $command[5], 'slot element must resolve from the request');
+            self::assertCount(6, $command, 'no trailing duplicate prompt');
+        } finally {
+            @unlink($workingDir . '/notes.txt');
+            @rmdir($workingDir);
+        }
+    }
+
     // ──── buildCommand: валидатор pi-профиля (--mode json -p) ──────────
 
     #[Test]

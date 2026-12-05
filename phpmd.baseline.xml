@@ -15,4 +15,12 @@
   <violation rule="PHPMD\Rule\CleanCode\ErrorControlOperator" file="src/Module/GitIdentity/Infrastructure/Service/LoadGitIdentityConfigService.php" method="resolvePrivateKey"/>
   <violation rule="PHPMD\Rule\CleanCode\ErrorControlOperator" file="src/Module/GitIdentity/Infrastructure/Service/OpenSslSignJwtTokenService.php" method="signWithOpenSsl"/>
   <violation rule="PHPMD\Rule\Naming\ShortVariable" file="src/Module/GitIdentity/Infrastructure/Service/OpenSslSignJwtTokenService.php"/>
+<!--
+  CommandProfileVo — named constructors VO/исключений слот-контракта
+  (CommandProfileResolvePlanItemVo, AppendPromptSlotValueVo — private __construct;
+  InvalidCommandProfileException — семантика нарушения контракта инкапсулирована
+  в фабрике). PHPMD StaticAccess — известный false positive на named constructors;
+  публичный конструктор сломал бы инварианты VO.
+-->
+<violation rule="PHPMD\Rule\CleanCode\StaticAccess" file="src/Module/AgentRunner/Domain/ValueObject/CommandProfileVo.php"/>
 </phpmd-baseline>
