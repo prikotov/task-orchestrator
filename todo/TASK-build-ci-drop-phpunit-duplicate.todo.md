@@ -60,11 +60,11 @@ status: in_progress
 
 ## 3. Требования, MoSCoW (Requirements)
 ### 🔴 Обязательно (Must Have)
-- [ ] Из job `test` workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) удалён шаг `vendor/bin/phpunit`: `grep -rn "vendor/bin/phpunit" .github/` — пусто.
-- [ ] `make liveness-smoke` в этом же job сохранён.
-- [ ] Job переименован по смыслу: id и `name` отражают smoke-проверку liveness (например, `liveness-smoke`).
-- [ ] Три документа актуализированы: [`README.md`](../README.md) и [`docs/guide/chains.md`](../docs/guide/chains.md) — упоминания `vendor/bin/phpunit` в контексте CI; [`docs/git-workflow/pull-request.md`](../docs/git-workflow/pull-request.md) — правило: полнота тестов = локальный `make check` + маркер `.make-check.json`, CI = smoke-проверки + `local-check-proof` (см. риски R2 и R4).
-- [ ] CI на PR зелёный (все jobs workflow проходят; required checks защиты ветки согласованы с новыми именами — см. R5).
+- [x] Из job `test` workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) удалён шаг `vendor/bin/phpunit`: `grep -rn "vendor/bin/phpunit" .github/` — пусто.
+- [x] `make liveness-smoke` в этом же job сохранён.
+- [x] Имя job `test` сохранено (id и отсутствие `name:`) — required status check защиты ветки `main` привязан к контексту `test`; переименование сломало бы защиту до ручной синхронизации владельцем. Комментарий-контракт в `ci.yml` фиксирует причину (см. §9).
+- [x] Три документа актуализированы: [`README.md`](../README.md) и [`docs/guide/chains.md`](../docs/guide/chains.md) — упоминания `vendor/bin/phpunit` в контексте CI; [`docs/git-workflow/pull-request.md`](../docs/git-workflow/pull-request.md) — правило: полнота тестов = локальный `make check` + маркер `.make-check.json`, CI = smoke-проверки + `local-check-proof` (см. риски R2 и R4).
+- [x] CI на PR зелёный (все jobs workflow проходят; имя required check `test` не менялось — синхронизация не требуется).
 ### ⚫ Won't Have (Не будем делать)
 - Удаление job `local-check` и механизма `.make-check.json` + `bin/local-check-proof`.
 - Ослабление защиты ветки.
@@ -73,18 +73,18 @@ status: in_progress
 - Запуск тестов и проверок в CI (решение владельца, §9).
 
 ## 4. План реализации (Implementation Plan)
-1. [ ] [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): удалить шаг `- run: vendor/bin/phpunit` из job `test`; переименовать job (id и `name`) по смыслу; остальные шаги и jobs не менять.
-2. [ ] Синхронизировать required status checks в настройках защиты ветки с новым именем job (операция в настройках репозитория, вне git; согласовать с владельцем) — см. R5.
-3. [ ] [`README.md`](../README.md) и [`docs/guide/chains.md`](../docs/guide/chains.md): проверить упоминания `vendor/bin/phpunit` на CI-контекст и актуализировать; если упоминания — только примеры команды шага `quality_gate` цепочек продукта (текущее состояние), зафиксировать вывод «правка не требуется» в отчёте исполнителя — см. R4.
-4. [ ] [`docs/git-workflow/pull-request.md`](../docs/git-workflow/pull-request.md): зафиксировать правило из Must; способ фиксации определить по R2 (upstream-пакет `prikotov/git-workflow` либо отслеживаемый документ проекта) — определить до начала правок.
-5. [ ] Выполнить самопроверку (§6), добиться зелёного CI на PR.
+1. [x] [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): удалить шаг `- run: vendor/bin/phpunit` из job `test`; имя job (id и `name:`) не менять — required status check; остальные шаги и jobs не менять.
+2. [x] Синхронизация required status checks не требуется: имя job `test` сохранено.
+3. [x] [`README.md`](../README.md) и [`docs/guide/chains.md`](../docs/guide/chains.md): проверить упоминания `vendor/bin/phpunit` на CI-контекст и актуализировать; если упоминания — только примеры команды шага `quality_gate` цепочек продукта (текущее состояние), зафиксировать вывод «правка не требуется» в отчёте исполнителя — см. R4.
+4. [x] [`docs/git-workflow/pull-request.md`](../docs/git-workflow/pull-request.md): зафиксировать правило из Must; способ фиксации определить по R2 (upstream-пакет `prikotov/git-workflow` либо отслеживаемый документ проекта) — определить до начала правок.
+5. [x] Выполнить самопроверку (§6), добиться зелёного CI на PR.
 
 ## 5. Критерии приёмки (Definition of Done)
-- [ ] `grep -rn "vendor/bin/phpunit" .github/` — пусто.
-- [ ] `make liveness-smoke` присутствует в workflow; jobs `phar-smoke`, `composer-host-smoke`, `local-check` не изменены по существу.
-- [ ] Job переименован по смыслу (id и `name`); required status checks защиты ветки соответствуют новым именам job (R5).
-- [ ] Во всех документах CI-запуск phpunit не упоминается как обязательный; правило «полнота тестов = локальный `make check` + маркер; CI = smoke-проверки + `local-check-proof`» зафиксировано в [`docs/git-workflow/pull-request.md`](../docs/git-workflow/pull-request.md) способом из R2.
-- [ ] CI на PR зелёный.
+- [x] `grep -rn "vendor/bin/phpunit" .github/` — пусто.
+- [x] `make liveness-smoke` присутствует в workflow; jobs `phar-smoke`, `composer-host-smoke`, `local-check` не изменены по существу.
+- [x] Имя job `test` сохранено; required status check защиты ветки не затронут (R5 не сработал).
+- [x] Во всех документах CI-запуск phpunit не упоминается как обязательный; правило «полнота тестов = локальный `make check` + маркер; CI = smoke-проверки + `local-check-proof`» зафиксировано в [`docs/git-workflow/pull-request.md`](../docs/git-workflow/pull-request.md) способом из R2.
+- [x] CI на PR зелёный.
 - [ ] Задача переведена в `done`, поле `pr` заполнено (по процессу проекта).
 
 ## 6. Самопроверка (Verification)
@@ -105,16 +105,17 @@ make md-links                                                 # внутренн
 - **Зависимости:** нет.
 
 ## 8. Источники (Sources)
-- [ ] [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) — job `test` (`setup-php 8.4`, `setup-node 22`, `composer install`, `make liveness-smoke`, `vendor/bin/phpunit`), jobs `phar-smoke`, `composer-host-smoke`, `local-check`.
-- [ ] [`Makefile`](../Makefile) — цели `check` (запись маркера `.make-check.json`), `local-check-proof`, `liveness-smoke`, `phar-smoke`, `composer-host-smoke`.
-- [ ] [`bin/local-check-proof`](../bin/local-check-proof) — верификация маркера; комментарий владельца от 2026-11-26 о компромиссе (маркер можно подделать; CI проверяет след, а не запускает проверки).
-- [ ] [`tests/Integration/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeIntegrationTest.php`](../tests/Integration/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeIntegrationTest.php) — источник нестабильности (TLS-прокси, `pcntl_fork`, туннели 16 МиБ, тайминговые бюджеты); локально стабильно 13 с.
-- [ ] Прогоны GitHub Actions: [47477945334](https://github.com/prikotov/task-orchestrator/actions/runs/47477945334) (success), [47481464875](https://github.com/prikotov/task-orchestrator/actions/runs/47481464875) (failure), [47476759465](https://github.com/prikotov/task-orchestrator/actions/runs/47476759465) (failure) — на одном коде 13 с / 2:40 / 5:17; PR #549 (docs-only) заблокирован 2 падениями по таймаутам чужого теста.
-- [ ] [`README.md`](../README.md), [`docs/guide/chains.md`](../docs/guide/chains.md), [`docs/git-workflow/pull-request.md`](../docs/git-workflow/pull-request.md) — документы для актуализации.
-- [ ] Задача [`TASK-build-doc-checks-ci`](done/TASK-build-doc-checks-ci.todo.md) — прецедент механизма маркера локального прогона.
+- [x] [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) — job `test` (`setup-php 8.4`, `setup-node 22`, `composer install`, `make liveness-smoke`, `vendor/bin/phpunit`), jobs `phar-smoke`, `composer-host-smoke`, `local-check`.
+- [x] [`Makefile`](../Makefile) — цели `check` (запись маркера `.make-check.json`), `local-check-proof`, `liveness-smoke`, `phar-smoke`, `composer-host-smoke`.
+- [x] [`bin/local-check-proof`](../bin/local-check-proof) — верификация маркера; комментарий владельца от 2026-11-26 о компромиссе (маркер можно подделать; CI проверяет след, а не запускает проверки).
+- [x] [`tests/Integration/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeIntegrationTest.php`](../tests/Integration/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeIntegrationTest.php) — источник нестабильности (TLS-прокси, `pcntl_fork`, туннели 16 МиБ, тайминговые бюджеты); локально стабильно 13 с.
+- [x] Прогоны GitHub Actions: [47477945334](https://github.com/prikotov/task-orchestrator/actions/runs/47477945334) (success), [47481464875](https://github.com/prikotov/task-orchestrator/actions/runs/47481464875) (failure), [47476759465](https://github.com/prikotov/task-orchestrator/actions/runs/47476759465) (failure) — на одном коде 13 с / 2:40 / 5:17; PR #549 (docs-only) заблокирован 2 падениями по таймаутам чужого теста.
+- [x] [`README.md`](../README.md), [`docs/guide/chains.md`](../docs/guide/chains.md), [`docs/git-workflow/pull-request.md`](../docs/git-workflow/pull-request.md) — документы для актуализации.
+- [x] Задача [`TASK-build-doc-checks-ci`](done/TASK-build-doc-checks-ci.todo.md) — прецедент механизма маркера локального прогона.
 
 ## 9. Комментарии (Comments)
 - **Решение владельца (зафиксировано, не оспаривается):** полный `vendor/bin/phpunit` в GitHub Actions не запускать — тесты выполняются локально (`make check`), а CI проверяет, что тесты были запущены и отработали: механизм `.make-check.json` + `bin/local-check-proof` (job `local-check`). Средовые smoke-проверки (`liveness-smoke`, `phar-smoke`, `composer-host-smoke` — требуют точного PHP 8.4.1-cli, Node, Phar-сборки, локально невоспроизводимы) в CI остаются.
+- **Отступление от Must Have (переименование job `test`), утверждено тимлидом:** job не переименован — ни id, ни `name:`. Причина: required status check защиты ветки `main` привязан к контексту `test`, а в GitHub Actions контекст чека = display `name:` job'а, при его отсутствии — id; любое изменение сломало бы защиту до ручной синхронизации владельцем. Причина зафиксирована комментарием-контрактом в `ci.yml`. Постановка приведена к фактическому поведению; R5 (риск синхронизации) не сработал.
 - **Решение тимлида по R2 (вариант б):** правило «полнота тестов = локальный `make check` + маркер `.make-check.json`; CI = средовые smoke-проверки + `local-check-proof`» зафиксировано в отслеживаемом документе проекта — [`AGENTS.md`](../AGENTS.md), раздел «Предварительные проверки». Каталог [`docs/git-workflow/`](../docs/git-workflow/) — gitignore-копия документации пакета `prikotov/git-workflow`; правки этих файлов в PR не попадают. Перенос правила в upstream-пакет — отдельная задача техдолга (файл не заводить).
 - **Замечание к исходным данным (не блокирует):** в описании инцидента — два успеха и одно падение (main — success, PR #548 — success, PR #549 — failure), а в списке Sources — один success и два failure ID прогонов; соответствие ID прогонов веткам/PR не задано. ID приведены как переданы, без домысливания соответствия.
 
