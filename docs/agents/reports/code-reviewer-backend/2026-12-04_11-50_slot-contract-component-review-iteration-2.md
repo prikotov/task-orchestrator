@@ -204,3 +204,46 @@ Should Have требует «ни один публичный сценарий �
 - **Риск после мержа:** `CrossModuleDomainRule` по-прежнему разрешает кросс-модульные VO/Enum — регрессия возможна без срабатывания `make deptrac`; компенсируется только grep/ревью (зафиксировано в §9.6 задачи, отдельная задача на ужесточение правила — вне скоупа).
 - **Риск долга:** `InvalidCommandProfileException`/`CommandSlotResolutionFailedException` наследуют SPL `InvalidArgumentException` (Конвенция value-object.md против) — оформлено в §9.7, нужна отдельная задача техдолга; иначе следующий ревьювер выставит это снова.
 - **Риск объёма:** ~3700 строк added+deleted — существенно за ориентиром; решение «один PR» — владельца, но ревью-нагрузка распределена: Domain-компонент отдельно, Application API/ACL отдельно, потребители отдельно (порядок в §4 плана соблюдён).
+---
+
+## 9. Верификационное ревью (2026-12-05)
+
+**Роль:** Ревьювер Бэка Пуаро
+**Дата:** 2026-12-05
+**Объект:** ветка `task/slot-contract-component`, HEAD `ed7fe27f` (merge `main` — `52ec44ef`, в ветке присутствует #547 `5dd27cff`)
+**Скоуп:** только устранение B-1…B-6 и S-1, S-2, S-5, S-8. O-1…O-10 отложены осознанно — **не проверялись**.
+**Метод:** статическое сопоставление заявленных правок с кодом/документами, grep-самопроверки, независимые прогоны проверок, мутационная проверка невакуумности одного теста. Код не правился.
+
+### 9.1 Результат по замечаниям
+
+| # | Что проверено | Результат |
+|---|---|---|
+| **B-1** | `git merge-base main HEAD` = `5dd27cff` = tip `main` (#547 внутри истории); `git diff main --stat` — 48 файлов, среди них нет ни `.../bridge*.php`, ни `phpmd.xml`; в истории ветки есть merge-коммит `52ec44ef` | ✅ **закрыто** |
+| **B-2** | [`troubleshooting.md:267`](../../../../docs/guide/troubleshooting.md) описывает актуальную цепочку: `FormatPromptServiceInterface::deliverSystemPrompt()` → `ResolveSlotsQuery` (ENSURE_DELIVERY) + runner-флаги. `grep -rn "resolveSlot" docs/guide/ README*.md src/` — пусто; в `docs/` удалённый метод остался только в архивных отчётах (2026-05-01, 2026-12-01, отчёт итерации 2) | ✅ **закрыто** |
+| **B-3** | [`CommandSlotResolutionFailedException.php:25`](../../../../src/Module/ChainDefinition/Domain/Exception/CommandSlotResolutionFailedException.php) → `docs/conventions/core-patterns/exception.md`; `git diff main -- '*.php' \| grep core_patterns` — пусто | ✅ **закрыто** |
+| **B-4** | PHPDoc [`CommandProfileVo::resolveSlotsEnsuringDelivery()`:187](../../../../src/Module/AgentRunner/Domain/ValueObject/CommandProfileVo.php) соответствует коду: итерируются только `providedSlots()` (:195), слоты без значения проходят сквозь, а `buildDeliveryPair()` (:396-403) для переданного значения недоставляемого слота бросает `slotNotDeliverable` — PHPDoc называет именно fail-fast, а не пропуск. Таблица [`CommandProfileSlotEnum`:27-31](../../../../src/Module/AgentRunner/Domain/Enum/CommandProfileSlotEnum.php) приведена: append-флаг помечен «парой НЕ доставляется», у append/user-слотов назван `slotNotDeliverable`. Формулировки «не дописываются / ничего не дописывается» в `src/` и `docs/guide/` отсутствуют; тест `ensuringDeliveryRejectsPairDeliveryForNonSystemSlots` (`CommandProfileVoTest.php:617`) по-прежнему закрепляет исключение | ✅ **закрыто** |
+| **B-5** | [`§9.10`](../../../../todo/TASK-techdebt-slot-contract-component.todo.md) фиксирует изменение флага (`-c model_instructions_file="<путь>"` для codex против жёсткого `--system-prompt` на `main`), обоснование (codex CLI не принимает `--system-prompt`; флаг — по таблице runner-контракта), закрепление тестом и побочное следствие (неизвестный runner — `unknownRunner` fail-fast). Тест [`ResolveChainRunnerServiceTest::fallbackAppendsCodexFlagWhenMarkerAbsent`:165](../../../../tests/Unit/Module/ChainExecution/Infrastructure/Service/Agent/ResolveChainRunnerServiceTest.php) ассертит точный argv fallback и отсутствие литерала `@system-prompt` | ✅ **закрыто** |
+| **B-6** | `git diff 60a2016b -- 2026-12-03_11-02_slot-contract-component-review.md`: ровно 2 изменённые строки — ссылки в O-3 и O-5 превращены в текст (бэктики); исторические утверждения (пути `ChainDefinition/...`, формулы `resolveSlotsOrFiles`/`resolveSlotExactly`) не переписаны. Отчёт архитектора `2026-12-03_11-05_...` не отличается от коммита создания (правки откачены) | ✅ **закрыто** |
+| **S-1** | [`PiAgentRunnerTest.php:631`](../../../../tests/Unit/Infrastructure/Service/AgentRunner/Pi/PiAgentRunnerTest.php) ссылается на `CommandProfileVo::buildResolvePlan()`; `grep resolveSlotsOrFiles src/ tests/` — пусто | ✅ **закрыто** |
+| **S-2** | §9.9 (решение владельца «один PR») есть; §9.5 помечен «СНЯТО решением владельца, §9.9»; в «Истории изменений» есть строки на `e4d9fc44` и на закрытие ревью итерации 2; «DynamicLoop ACL» вычищен из §2 In-scope, §3 Must, §4 решение 8, §9.8 | ⚠️ **закрыто по существу, один остаток** |
+| **S-5** | [`roles.md:53`](../../../../docs/guide/roles.md) — `SlotResolvePolicyEnum::softPreservingLiterals`; регистр совпадает с case (`SlotResolvePolicyEnum.php:30`) | ✅ **закрыто** |
+| **S-8** | Тест [`buildResolvePlanStillFailsOnDuplicateUserPrompt`:427](../../../../tests/Unit/Module/AgentRunner/Domain/ValueObject/CommandProfileVoTest.php) есть, ассертит тип и текст (`…at most once, got 2 occurrences`). **Мутационная проверка невакуумности:** удалил `assertSlotOccursAtMostOnce(...)` из `buildResolvePlan()` → `--filter buildResolvePlanStillFailsOnDuplicateUserPrompt` дал **FAIL** («Failed asserting that exception … is thrown»); правка восстановлена, дерево чистое (`git status` пуст). Тест поймал бы регрессию guard'а | ✅ **закрыто** |
+
+**Остаток S-2 (не блокирует):** `§0 Human Brief` — [`TASK-...todo.md:36`](../../../../todo/TASK-techdebt-slot-contract-component.todo.md) (строка внесена коммитом `e4d9fc44`) по-прежнему утверждает, что внешние потребители — «из трёх модулей (ChainDefinition, ChainExecution, DynamicLoop)» и получают резолв через порт → Integration → Application. Это противоречит §2/§3/§4/§9.8 (у DynamicLoop нет ни ACL, ни потребности в резолве). Правка — одна строка; кода, контрактов и DoD-документации (`roles.md`, PHPDoc, `CHANGELOG.md`) не касается, поэтому в блокирующие не вывожу.
+
+### 9.2 Независимые прогоны на HEAD `ed7fe27f`
+
+| Проверка | Результат |
+|---|---|
+| `vendor/bin/phpunit` (полный) | ✅ 1948 тестов, 6157 assertions, 2 skipped (2:18) |
+| `tests/Unit/Module/{AgentRunner,ChainDefinition,ChainExecution}` | ✅ 162 теста, 397 assertions |
+| Acceptance A/B + фиксатор + тесты-шпильки (`--filter`) | ✅ 58 тестов, 419 assertions |
+| `vendor/bin/psalm --no-progress` | ✅ exit 0, «No errors found!» |
+| `vendor/bin/phpcs --standard=phpcs.xml.dist` (изменённые файлы `src/`) | ✅ exit 0 |
+| `todo-md validate TASK-techdebt-slot-contract-component` | ✅ 0 ошибок, 0 предупреждений |
+
+**Наблюдение (не замечание):** маркер [`.make-check.json`](../../../../.make-check.json) в диффе указывает на `52ec44ef`, а не на ревьюимый HEAD `ed7fe27f`: запись `make check` не удостоверяет последний коммит ветки. Закрыто независимыми прогонами выше; при обновлении PR маркер стоит перегенерировать (`make check`).
+
+### 9.3 Вердикт верификации
+
+✅ **Апрув.** B-1…B-6 закрыты, S-1, S-5, S-8 закрыты, S-2 закрыт по существу (остаётся одна несоответствующая строка в §0 Human Brief — не блокирует мерж, правится одной строкой). Существенных изменений кода, контрактов и тестов относительно итерации 2 нет; новых замечаний в проверенном скоупе не выявлено. O-1…O-10 не проверялись — отложены осознанно.
