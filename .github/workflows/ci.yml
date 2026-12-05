@@ -7,6 +7,12 @@ on:
     branches: [main, 'release/**']
 
 jobs:
+  # Контракт защиты ветки: required status check `test` совпадает с display-именем
+  # job (name:), а при отсутствии name: — с id. Любая смена id или добавление name:
+  # ломает required checks до синхронной правки branch protection (зона владельца).
+  # Полный прогон PHPUnit удалён (владелец, 2026-12-05): дубликат локального
+  # make check. Полнота тестов = локальный make check + маркер .make-check.json
+  # (job local-check); здесь — только средовой smoke: liveness на точном PHP 8.4.
   test:
     runs-on: ubuntu-latest
     steps:
@@ -24,8 +30,6 @@ jobs:
 
       - name: Linux liveness smoke with Node worker and exact PHP 8.4.1
         run: make liveness-smoke
-
-      - run: vendor/bin/phpunit
 
   phar-smoke:
     name: PHP 8.4.1 production install & Phar smoke
