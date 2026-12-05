@@ -22,7 +22,7 @@ use Throwable;
  * Наследует InvalidArgumentException и реализует
  * {@see ChainConfigExceptionInterface} — профиль роли является частью
  * конфигурации цепочек, «выбрасываем реализацию, ловим интерфейс»
- * (docs/conventions/core_patterns/exception.md).
+ * (docs/conventions/core-patterns/exception.md).
  */
 final class CommandSlotResolutionFailedException extends InvalidArgumentException implements ChainConfigExceptionInterface
 {

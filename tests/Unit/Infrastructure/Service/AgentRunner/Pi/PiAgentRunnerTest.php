@@ -628,7 +628,7 @@ final class PiAgentRunnerTest extends TestCase
     public function buildCommandResolvesFileReferenceElementBeforeSlotSubstitution(): void
     {
         // Резолв «@файл → содержимое» и подстановка слотов — непересекающиеся
-        // источники по АВТОРСКОЙ команде (CommandProfileVo::resolveSlotsOrFiles):
+        // источники по АВТОРСКОЙ команде (CommandProfileVo::buildResolvePlan()):
         // элемент без слотов резолвится в содержимое файла (@file-функция
         // сохраняется), слот-элемент — из request; порядок элементов не меняется.
         $workingDir = (string) tempnam(sys_get_temp_dir(), 'pi_wd_');

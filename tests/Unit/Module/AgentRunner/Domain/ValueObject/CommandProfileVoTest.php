@@ -424,9 +424,21 @@ final class CommandProfileVoTest extends TestCase
     }
 
     #[Test]
+    public function buildResolvePlanStillFailsOnDuplicateUserPrompt(): void
+    {
+        // Контрактный тест Should Have: guard-инвариант единственного
+        // @user-prompt — внутри КАЖДОГО публичного сценария, включая план резолва.
+        $profile = new CommandProfileVo(['pi', '@user-prompt', '--x=@user-prompt']);
+
+        $this->expectException(InvalidCommandProfileException::class);
+        $this->expectExceptionMessage('must contain the @user-prompt slot at most once, got 2 occurrences');
+
+        $profile->buildResolvePlan(new CommandProfileSlotValuesVo(userPrompt: 'prompt'));
+    }
+
+    #[Test]
     public function resolvePlanItemGettersRejectWrongCategory(): void
     {
-        $slotItem = CommandProfileResolvePlanItemVo::createSlotElement('resolved');
         $externalItem = CommandProfileResolvePlanItemVo::createExternalElement('@notes.txt');
 
         $this->expectException(\LogicException::class);
@@ -604,9 +616,10 @@ final class CommandProfileVoTest extends TestCase
     #[Test]
     public function ensuringDeliveryRejectsPairDeliveryForNonSystemSlots(): void
     {
-        // Append- и user-слоты доставляются только подстановкой: без маркера в
-        // команде пара «флаг + значение» не дописывается (значение доставляет
-        // потребитель — позиционным аргументом/stdin).
+        // Append- и user-слоты доставляются только подстановкой: переданное
+        // значение при отсутствии маркера — fail-fast slotNotDeliverable (пара
+        // не дописывается; слот без переданного значения проходит сквозь —
+        // доставляет downstream-раннер).
         $profile = new CommandProfileVo(['pi', '--mode', 'json']);
 
         $this->expectException(InvalidCommandProfileException::class);

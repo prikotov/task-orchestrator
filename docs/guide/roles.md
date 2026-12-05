@@ -50,7 +50,7 @@ fail-fast на повтор едины; состав финального про
   при отсутствии существующего `system_prompt_file` роли; слот `@append-system-prompt`
   при отсутствии `prompt_file`). Для strict-потребителей литерал слота никогда не
   уходит в CLI. Исключение — codex-раннер: он работает в soft-режиме
-  (`SlotResolvePolicyEnum::SoftPreservingLiterals`) и слот без резолвнутого значения
+  (`SlotResolvePolicyEnum::softPreservingLiterals`) и слот без резолвнутого значения
   оставляет литералом — осознанное отступление, утверждено владельцем (§9.2 задачи
   TASK-techdebt-slot-contract-component). В
   `watch-subagent.sh` значения слотов есть всегда (файл роли и базовый промпт

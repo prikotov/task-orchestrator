@@ -27,8 +27,8 @@ namespace TaskOrchestrator\Common\Module\AgentRunner\Domain\Enum;
  * | Семантический тип     | Маркер                  | Флаг доставки (pi)            | Флаг доставки (codex)                          | Семантика доставки |
  * |-----------------------|-------------------------|-------------------------------|------------------------------------------------|---------------------|
  * | system_prompt         | `@system-prompt`        | `--system-prompt <путь>`      | `-c model_instructions_file="<путь>"`          | Подстановка (substring); маркера нет — дописывание пары флаг+значение (ENSURE_DELIVERY) |
- * | append_system_prompt  | `@append-system-prompt` | `--append-system-prompt <путь>`| — (парой не доставляется)                     | Подстановка (substring); значение — путь (pi) или сырое содержимое, TOML-экранируемое внутри модуля (codex); без слота ничего не дописывается |
- * | user_prompt           | `@user-prompt`          | — (позиционный аргумент)      | — (позиционный аргумент)                       | Подстановка (substring); без слота потребитель доставляет промпт сам (позиционно/stdin), парой не доставляется |
+ * | append_system_prompt  | `@append-system-prompt` | `--append-system-prompt <путь>` (флаг runnerArgs pi — парой НЕ доставляется) | — (парой не доставляется) | Подстановка (substring); значение — путь (pi) или сырое содержимое, TOML-экранируемое внутри модуля (codex); переданное значение без маркера — fail-fast slotNotDeliverable |
+ * | user_prompt           | `@user-prompt`          | — (позиционный аргумент)      | — (позиционный аргумент)                       | Подстановка (substring); без переданного значения потребитель доставляет промпт сам (позиционно/stdin); переданное значение без маркера — fail-fast slotNotDeliverable |
  */
 enum CommandProfileSlotEnum: string
 {
