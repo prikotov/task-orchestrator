@@ -85,10 +85,10 @@ php vendor/bin/task-orchestrator validate:connectivity --dry-run
 php vendor/bin/task-orchestrator validate:connectivity --timeout=30
 ```
 
-Запустить цепочку:
+Запустить цепочку (уровень сложности обязателен: `--complexity C0–C5` или `--task-id TASK-*`):
 
 ```bash
-php vendor/bin/task-orchestrator agent:orchestrate "Ваша задача"
+php vendor/bin/task-orchestrator agent:orchestrate "Ваша задача" --complexity C2
 ```
 
 ## Конфигурация (`chains.yaml`)
@@ -100,7 +100,7 @@ php vendor/bin/task-orchestrator agent:orchestrate "Ваша задача"
 По умолчанию используется путь к `chains.yaml` из Symfony-конфигурации. Чтобы указать произвольный конфиг — опция `--config`:
 
 ```bash
-php vendor/bin/task-orchestrator agent:orchestrate --config=path/to/chains.yaml "Задача"
+php vendor/bin/task-orchestrator agent:orchestrate --config=path/to/chains.yaml "Задача" --complexity C2
 ```
 
 ## Устранение неполадок

@@ -51,10 +51,14 @@ final class RunCommandTest extends TestCase
 
     private ?ChainRunRequestVo $capturedRequest = null;
 
+    /** Уровень сложности, переданный в Application (захватывается стабом профиля роли). */
+    private ?int $capturedComplexity = null;
+
     #[Override]
     protected function setUp(): void
     {
         $this->capturedRequest = null;
+        $this->capturedComplexity = null;
         $test = $this;
 
         $this->agentRunner = $this->createStub(RunAgentServiceInterface::class);
@@ -79,9 +83,14 @@ final class RunCommandTest extends TestCase
 
         $this->roleProfileProvider = $this->createStub(RoleProfileProviderInterface::class);
         $this->roleProfileProvider->method('loadRoleProfile')->willReturnCallback(
-            fn (string $role, int $complexity): ?ExecutionRoleConfigVo => match ($role) {
-                'system_analyst', 'dev' => $this->createRoleConfig($complexity),
-                default => null,
+            function (string $role, int $complexity) use ($test): ?ExecutionRoleConfigVo {
+                // Захват уровня: тесты проверяют, какой int реально дошёл до Application.
+                $test->setCapturedComplexity($complexity);
+
+                return match ($role) {
+                    'system_analyst', 'dev' => $this->createRoleConfig($complexity),
+                    default => null,
+                };
             },
         );
     }
@@ -89,6 +98,11 @@ final class RunCommandTest extends TestCase
     public function setCapturedRequest(ChainRunRequestVo $request): void
     {
         $this->capturedRequest = $request;
+    }
+
+    public function setCapturedComplexity(int $complexity): void
+    {
+        $this->capturedComplexity = $complexity;
     }
 
     // ──── Basic execution ───────────────────────────────────────────────
@@ -100,6 +114,7 @@ final class RunCommandTest extends TestCase
         $tester->execute([
             '--role' => 'system_analyst',
             '--task' => 'Analyze the codebase',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(0, $tester->getStatusCode());
@@ -121,6 +136,7 @@ final class RunCommandTest extends TestCase
             '--task' => 'Implement feature',
             '--model' => 'glm-5.3-flash',
             '--working-dir' => '/tmp/project',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(0, $tester->getStatusCode());
@@ -138,6 +154,7 @@ final class RunCommandTest extends TestCase
             '--role' => 'dev',
             '--task' => 'task',
             '--runner' => 'codex',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(1, $tester->getStatusCode());
@@ -155,6 +172,7 @@ final class RunCommandTest extends TestCase
             '--role' => 'dev',
             '--task' => 'task',
             '--model' => 'claude-4',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(1, $tester->getStatusCode());
@@ -171,6 +189,7 @@ final class RunCommandTest extends TestCase
             '--role' => 'dev',
             '--task' => 'task',
             '--runner' => 'pi',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(0, $tester->getStatusCode());
@@ -185,6 +204,7 @@ final class RunCommandTest extends TestCase
         $tester->execute([
             '--role' => 'unknown_role',
             '--task' => 'task',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(1, $tester->getStatusCode());
@@ -193,10 +213,10 @@ final class RunCommandTest extends TestCase
         self::assertNull($this->capturedRequest, 'fail-fast before agent start');
     }
 
-    // ──── --complexity / --task-id ──────────────────────────────────────
+    // ──── --complexity / --task-id: уровень обязателен, дефолта нет ─────
 
     #[Test]
-    public function complexityDefaultsToC3(): void
+    public function complexityRequiredFailsWithoutSource(): void
     {
         $tester = $this->createCommandTester();
         $tester->execute([
@@ -204,10 +224,28 @@ final class RunCommandTest extends TestCase
             '--task' => 'task',
         ]);
 
+        $output = (string) preg_replace('/\s+/', ' ', $tester->getDisplay());
+
+        self::assertSame(1, $tester->getStatusCode());
+        self::assertStringContainsString(
+            'Complexity is required: pass --complexity C0-C5 or --task-id TASK-* with a complexity field.',
+            $output,
+        );
+        self::assertNull($this->capturedRequest, 'профиль и раннер не запускаются без уровня');
+    }
+
+    #[Test]
+    public function explicitComplexityC0PassesZeroToProfile(): void
+    {
+        $tester = $this->createCommandTester();
+        $tester->execute([
+            '--role' => 'dev',
+            '--task' => 'task',
+            '--complexity' => 'C0',
+        ]);
+
         self::assertSame(0, $tester->getStatusCode());
-        // Роль резолвит команду уровня C3 (базовый профиль).
-        self::assertSame(self::PROFILE_COMMAND, $this->capturedRequest->getCommand());
-        self::assertStringContainsString('complexity C3', $tester->getDisplay());
+        self::assertSame(0, $this->capturedComplexity, 'явный C0 передаётся в Application как 0');
     }
 
     #[Test]
@@ -272,6 +310,87 @@ final class RunCommandTest extends TestCase
         }
     }
 
+    #[Test]
+    public function taskIdWithoutComplexityFieldFails(): void
+    {
+        $baseDir = sys_get_temp_dir() . '/agent-run-task-' . bin2hex(random_bytes(4));
+        mkdir($baseDir . '/todo', 0777, true);
+        file_put_contents($baseDir . '/todo/TASK-run-nofield.todo.md', "---\ntype: feature\n---\n\n# Task\n");
+
+        try {
+            $tester = $this->createCommandTester();
+            $tester->execute([
+                '--role' => 'dev',
+                '--task' => 'task',
+                '--task-id' => 'TASK-run-nofield',
+                '--working-dir' => $baseDir,
+            ]);
+
+            $output = (string) preg_replace('/\s+/', ' ', $tester->getDisplay());
+
+            self::assertSame(1, $tester->getStatusCode());
+            self::assertStringContainsString(
+                'Missing complexity in task "TASK-run-nofield": expected "complexity: C0-C5" or explicit --complexity.',
+                $output,
+            );
+            self::assertNull($this->capturedRequest);
+        } finally {
+            $this->removeTaskFixture($baseDir, 'TASK-run-nofield');
+        }
+    }
+
+    #[Test]
+    public function taskIdWithInvalidComplexityFieldFails(): void
+    {
+        $baseDir = sys_get_temp_dir() . '/agent-run-task-' . bin2hex(random_bytes(4));
+        mkdir($baseDir . '/todo', 0777, true);
+        file_put_contents($baseDir . '/todo/TASK-run-badfield.todo.md', "---\ncomplexity: C9\n---\n\n# Task\n");
+
+        try {
+            $tester = $this->createCommandTester();
+            $tester->execute([
+                '--role' => 'dev',
+                '--task' => 'task',
+                '--task-id' => 'TASK-run-badfield',
+                '--working-dir' => $baseDir,
+            ]);
+
+            $output = (string) preg_replace('/\s+/', ' ', $tester->getDisplay());
+
+            self::assertSame(1, $tester->getStatusCode());
+            self::assertStringContainsString('Invalid complexity "C9" in task "TASK-run-badfield".', $output);
+            self::assertNull($this->capturedRequest);
+        } finally {
+            $this->removeTaskFixture($baseDir, 'TASK-run-badfield');
+        }
+    }
+
+    #[Test]
+    public function taskIdMissingFileFails(): void
+    {
+        $baseDir = sys_get_temp_dir() . '/agent-run-task-' . bin2hex(random_bytes(4));
+        mkdir($baseDir . '/todo', 0777, true);
+
+        try {
+            $tester = $this->createCommandTester();
+            $tester->execute([
+                '--role' => 'dev',
+                '--task' => 'task',
+                '--task-id' => 'TASK-run-absent',
+                '--working-dir' => $baseDir,
+            ]);
+
+            self::assertSame(1, $tester->getStatusCode());
+            self::assertStringContainsString(
+                'Expected exactly one task file for task "TASK-run-absent" in todo/ (todo, done, backlog, cancelled).',
+                (string) preg_replace('/\s+/', ' ', $tester->getDisplay()),
+            );
+            self::assertNull($this->capturedRequest);
+        } finally {
+            $this->removeTaskFixture($baseDir, null);
+        }
+    }
+
     // ──── --timeout ─────────────────────────────────────────────────────
 
     #[Test]
@@ -281,6 +400,7 @@ final class RunCommandTest extends TestCase
         $tester->execute([
             '--role' => 'dev',
             '--task' => 'task',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(300, $this->capturedRequest->getTimeout());
@@ -294,6 +414,7 @@ final class RunCommandTest extends TestCase
             '--role' => 'dev',
             '--task' => 'task',
             '--timeout' => '600',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(600, $this->capturedRequest->getTimeout());
@@ -307,6 +428,7 @@ final class RunCommandTest extends TestCase
             '--role' => 'dev',
             '--task' => 'task',
             '--timeout' => '0',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(0, $this->capturedRequest->getTimeout());
@@ -322,6 +444,7 @@ final class RunCommandTest extends TestCase
             '--role' => 'dev',
             '--task' => 'task',
             '--context' => '{"key":"value","count":42}',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(0, $tester->getStatusCode());
@@ -336,6 +459,7 @@ final class RunCommandTest extends TestCase
             '--role' => 'dev',
             '--task' => 'task',
             '--context' => '"plain string context"',
+            '--complexity' => 'C3',
         ]);
 
         // json_decode возвращает string → берём decoded value
@@ -350,6 +474,7 @@ final class RunCommandTest extends TestCase
             '--role' => 'dev',
             '--task' => 'task',
             '--context' => '["item1","item2"]',
+            '--complexity' => 'C3',
         ]);
 
         // json_decode возвращает array → берём raw string
@@ -363,6 +488,7 @@ final class RunCommandTest extends TestCase
         $tester->execute([
             '--role' => 'dev',
             '--task' => 'task',
+            '--complexity' => 'C3',
         ]);
 
         self::assertNull($this->capturedRequest->getPreviousContext());
@@ -378,6 +504,7 @@ final class RunCommandTest extends TestCase
             '--role' => 'dev',
             '--task' => 'task',
             '--context' => '{invalid json!!!}',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(1, $exitCode);
@@ -392,6 +519,7 @@ final class RunCommandTest extends TestCase
             '--role' => 'dev',
             '--task' => 'task',
             '--context' => '',
+            '--complexity' => 'C3',
         ]);
 
         self::assertNull($this->capturedRequest->getPreviousContext());
@@ -420,6 +548,7 @@ final class RunCommandTest extends TestCase
         $exitCode = $tester->execute([
             '--role' => 'dev',
             '--task' => 'task',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(1, $exitCode);
@@ -427,6 +556,30 @@ final class RunCommandTest extends TestCase
     }
 
     // ──── Helpers ───────────────────────────────────────────────────────
+
+    /**
+     * Удаляет фикстуру файла задачи без оператора подавления: явные проверки
+     * is_file()/is_dir() перед удалением (требование docs/guide/review-functional.md).
+     *
+     * @param string|null $taskId идентификатор задачи; null — файла нет, удаляется только каталог
+     */
+    private function removeTaskFixture(string $baseDir, null|string $taskId): void
+    {
+        if ($taskId !== null) {
+            $taskFile = $baseDir . '/todo/' . $taskId . '.todo.md';
+            if (is_file($taskFile)) {
+                unlink($taskFile);
+            }
+        }
+
+        if (is_dir($baseDir . '/todo')) {
+            rmdir($baseDir . '/todo');
+        }
+
+        if (is_dir($baseDir)) {
+            rmdir($baseDir);
+        }
+    }
 
     private function createCommandTester(): CommandTester
     {

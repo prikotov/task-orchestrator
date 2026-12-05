@@ -21,7 +21,7 @@
 - Изменения только в `docs/**` (скиллы, guide), `tests/**`, `CHANGELOG.md`, `todo/**`; PHP-код `src/`, конфигурации и зависимости не затронуты.
 - PHAR меняется содержимым скилла (`docs/agents/skills/run-subagent/**`) и bash-скрипта; размер практически не меняется.
 - Миграции данных и новые обязательные переменные окружения не требуются.
-- Задача-последствие `todo/backlog/TASK-fix-orchestrate-complexity-required.todo.md` (фолбэк `C3` в `agent:orchestrate`) сознательно не входит в этот релиз.
+- Задача-последствие `TASK-fix-orchestrate-complexity-required` (фолбэк `C3` в `agent:orchestrate`) сознательно не входит в этот релиз.
 
 ## Порядок публикации
 

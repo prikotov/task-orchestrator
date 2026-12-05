@@ -169,11 +169,11 @@ chains:
 Аналогичная опция доступна из командной строки:
 
 ```bash
-# Запуск одного агента без контекстных файлов (команда — из командного профиля роли)
-php vendor/bin/task-orchestrator agent:run -r system_analyst_sherlock -t "Analyze this text" --no-context-files
+# Запуск одного агента без контекстных файлов (команда — из командного профиля роли; уровень обязателен)
+php vendor/bin/task-orchestrator agent:run -r system_analyst_sherlock -t "Analyze this text" --no-context-files --complexity C2
 
-# Запуск цепочки без контекстных файлов
-php vendor/bin/task-orchestrator implement --no-context-files
+# Запуск цепочки без контекстных файлов (уровень обязателен)
+php vendor/bin/task-orchestrator agent:orchestrate "<задача>" --chain=implement --no-context-files --complexity C2
 ```
 
 CLI-флаг `--no-context-files` комбинируется с YAML-настройкой через OR-логику: если включён хотя бы один из них — контекст отключается.
