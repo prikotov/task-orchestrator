@@ -49,6 +49,8 @@ PROMPT
 - У задачи есть файл — передавай `--task-id`: уровень читается из поля `complexity` её front matter.
 - Файла задачи нет (консультация, ретро, диагностика) — задавай `--complexity` явно.
 
+Если у задачи с `--task-id` в файле нет поля `complexity` (или оно пустое) — это условие отказа: уровень не подставляй и не запускай сценарий с догадкой. Заполни поле в файле задачи либо передай `--complexity` явно (с обоснованием, если уровень отличается от поля). Молчаливых значений по умолчанию в этом случае быть не должно.
+
 | Уровень | Назначение |
 |---|---|
 | `C0` | Тривиальная правка |
@@ -61,7 +63,8 @@ PROMPT
 ## Примеры
 
 ```bash
-# Выполнить задачу в роли бэкендера
+# Выполнить задачу в роли бэкендера (TASK-example — заполнитель: подставьте ID
+# существующей задачи, у файла которой есть поле complexity)
 <skill-dir>/scripts/watch-subagent.sh --soft-timeout 900 \
   --role-file docs/agents/roles/team/backend_developer_levsha.ru.md \
   --task-id TASK-example <<'PROMPT'
@@ -70,7 +73,8 @@ PROMPT
 ```
 
 ```bash
-# Получить только ответ и список изменённых файлов (файл задачи есть — берём --task-id)
+# Получить только ответ и список изменённых файлов (файл задачи есть — берём --task-id;
+# TASK-example — заполнитель: подставьте ID существующей задачи)
 <skill-dir>/scripts/watch-subagent.sh --soft-timeout 900 --output text,files \
   --role-file docs/agents/roles/team/backend_developer_levsha.ru.md \
   --task-id TASK-example <<'PROMPT'
