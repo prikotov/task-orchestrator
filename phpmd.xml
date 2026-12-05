@@ -8,12 +8,14 @@
     <exclude-pattern>*/bin/*</exclude-pattern>
     <exclude-pattern>*/tests/*</exclude-pattern>
     <!--
-        bridge.php — standalone PHP-процесс (запускается через proc_open([PHP_BINARY, $bridgeScript])),
-        а не require'ится в приложение. Функционально эквивалентен bin/-скриптам (уже исключены).
+        bridge.php + bridge-functions.php — standalone PHP-процесс моста
+        (запускается через proc_open([PHP_BINARY, $bridgeScript])), а не require'ится в приложение.
+        Функционально эквивалентен bin/-скриптам (уже исключены). Функции моста вынесены
+        в bridge-functions.php (без побочных эффектов — включается юнит-тестами), природа кода та же.
         @-suppression на stream_socket_*/fread/fwrite/fclose — стандартный PHP-идиом для сетевого I/O
         в concurrent (pcntl_fork) прокси-коде; PHPMD ErrorControlOperator здесь — false positive.
     -->
-    <exclude-pattern>*/Codex/Resources/bridge.php</exclude-pattern>
+    <exclude-pattern>*/Codex/Resources/bridge*.php</exclude-pattern>
 
     <rule ref="rulesets/codesize.xml">
         <exclude name="CyclomaticComplexity"/>
