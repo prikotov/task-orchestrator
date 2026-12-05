@@ -7,9 +7,14 @@ namespace TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Code
 use InvalidArgumentException;
 use Override;
 use Symfony\Component\Process\Process;
+use TaskOrchestrator\Common\Module\AgentRunner\Domain\Enum\CommandProfileSlotEnum;
+use TaskOrchestrator\Common\Module\AgentRunner\Domain\Enum\SlotResolvePolicyEnum;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\Service\CodexAgentRunnerServiceInterface;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject\AgentResultVo;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject\AgentRunRequestVo;
+use TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject\AppendPromptSlotValueVo;
+use TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject\CommandProfileSlotValuesVo;
+use TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject\CommandProfileVo;
 use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Lifecycle\RunAgentProcessLifecycleServiceInterface;
 
 /**
@@ -35,24 +40,22 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Lifecycle\
  * `model_instructions_file` принимает путь — codex сам читает файл.
  * `developer_instructions` принимает текст — runner читает файл и подставляет.
  *
- * Слоты в command (chains.yaml):
- * - `@system-prompt` → путь к файлу (из systemPrompt или runnerArgs)
- * - `@append-system-prompt` → содержимое файла (с TOML-экранированием).
- *   Runner-специфичное значение контракта: CLI принимает только текст
- *   (developer_instructions), поэтому codex-раннер подставляет содержимое,
- *   а не путь — path-семантика pi-раннера и watch-subagent.sh неприменима.
- * - `@user-prompt` → финальный пользовательский промпт. Слот опционален:
- *   без него промпт добавляется последним позиционным аргументом
- *   (историческое поведение, совместимость с профилями без слота).
- *   Повтор вхождения слота — fail-fast (substring-семантика, паритет с
- *   PiAgentRunnerService::resolveUserPromptSlot и watch-subagent.sh).
- *   Скан ВСЕХ слотов — по АВТОРСКОМУ профилю роли, ДО любых подстановок
- *   (правило roles.md: подстановки не пересканируются). Резолв — однопроходная
- *   сборка по вхождениям авторской строки, поэтому инъецированный TOML-контент
- *   роли и подставленный промпт физически не могут быть затронуты сканом:
- *   литерал @user-prompt в тексте ролевого промпта не считается вхождением
- *   и сохраняется дословно, а литерал @system-prompt/@append-system-prompt в
- *   значении промпта не уходит в резолв остальных слотов.
+ * Слот-контракт — дом модуля AgentRunner (CommandProfileVo); раннер использует
+ * свой Domain напрямую с ЯВНОЙ soft-политикой
+ * ({@see SlotResolvePolicyEnum::softPreservingLiterals}): слот без резолвнутого
+ * значения (@system-prompt при отсутствии файла, @append-system-prompt
+ * при отсутствии runnerArgs) остаётся литералом — предсуществующее поведение
+ * codex-раннера. Осознанное отступление от правила fail-fast «литерал слота
+ * не уходит в CLI» зафиксировано с утверждением тимлида (задача
+ * TASK-techdebt-slot-contract-component, §9.2, решение владельца 2026-12-03);
+ * guard-инвариант единственного @user-prompt выполняется в обеих политиках.
+ * Здесь — runner-специфика: значение слота @append-system-prompt — СОДЕРЖИМОЕ
+ * файла, TOML-экранированное (AppendPromptSlotValueVo::createTomlEscapedContent):
+ * CLI принимает только текст, поэтому codex-раннер подставляет содержимое,
+ * а не путь — path-семантика pi-раннера и watch-subagent.sh неприменима.
+ * @user-prompt опционален: без него промпт добавляется последним позиционным
+ * аргументом (историческое поведение, совместимость с профилями без слота);
+ * состав финального промпта — ответственность потребителя.
  *
  * Поддержка HTTPS-прокси через HttpsProxyBridge:
  * Если CODEX_HTTP_PROXY содержит https:// схему, автоматически запускается
@@ -60,15 +63,6 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Lifecycle\
  */
 final readonly class CodexAgentRunnerService implements CodexAgentRunnerServiceInterface
 {
-    /** Слот финального пользовательского промпта в командном профиле. */
-    private const string USER_PROMPT_SLOT = '@user-prompt';
-
-    /** Слот пути к файлу базового системного промпта в командном профиле. */
-    private const string SYSTEM_PROMPT_SLOT = '@system-prompt';
-
-    /** Слот содержимого ролевого промпта (TOML-экранированного) в командном профиле. */
-    private const string APPEND_SYSTEM_PROMPT_SLOT = '@append-system-prompt';
-
     public function __construct(
         private CodexJsonlParser $parser,
         private RunAgentProcessLifecycleServiceInterface $processLifecycle,
@@ -93,10 +87,14 @@ final readonly class CodexAgentRunnerService implements CodexAgentRunnerServiceI
     /**
      * Строит массив CLI-команды для запуска Codex по AgentRunRequestVo.
      *
-     * Обработка слотов в command (скан и подстановка — см. resolveSlotsByAuthorScan):
-     * - `@system-prompt` → подставляется путь к файлу (codex читает сам через model_instructions_file)
-     * - `@append-system-prompt` → подставляется содержимое файла (developer_instructions принимает текст)
-     * - `@user-prompt` → подставляется финальный промпт; без слота — историческое поведение
+     * Слоты резолвятся по скану АВТОРСКОГО профиля
+     * ({@see CommandProfileVo::resolveSlots()} с явной soft-политикой): скан
+     * слотов — до любых подстановок, подстановки не пересканируются (правило
+     * roles.md, единое для всех потребителей) — инъецированный TOML-контент
+     * роли и подставленный промпт физически не могут быть затронуты сканом.
+     * - @system-prompt → путь к файлу (codex читает сам через model_instructions_file)
+     * - @append-system-prompt → содержимое файла с TOML-экранированием
+     * - @user-prompt → финальный промпт; без слота — историческое поведение
      *
      * @param AgentRunRequestVo $request запрос на запуск агента
      *
@@ -124,28 +122,30 @@ final readonly class CodexAgentRunnerService implements CodexAgentRunnerServiceI
             ));
         }
 
-        // Скан слота @user-prompt — по АВТОРСКОМУ профилю, ДО любых подстановок
-        // (правило roles.md: скан слотов — по авторскому профилю; подстановки
-        // не пересканируются). Повтор вхождения — fail-fast до запуска и до
-        // резолва значений (substring-семантика, паритет с PiAgentRunnerService
-        // и watch-subagent.sh).
-        $userPromptSlotCount = $this->countUserPromptSlotOccurrences($command);
-
-        // Резолв слотов по зафиксированному скану АВТОРСКОГО профиля: каждое
-        // вхождение заменяется ровно один раз по позиции в авторской строке —
-        // инъецированный TOML-контент роли и подставленный промпт физически не
-        // пересканируются (литерал слота в подставленном значении сохраняется).
-        $command = $this->resolveSlotsByAuthorScan($command, $request);
+        // Слот-контракт (CommandProfileVo): guard-инвариант единственного
+        // @user-prompt — внутри resolveSlots в обеих политиках; мягкая семантика
+        // codex-раннера (слот без резолвнутого значения остаётся литералом) —
+        // явная soft-политика (осознанное отступление, §9.2 задачи).
+        $userPrompt = $this->processLifecycle->buildUserPrompt($request);
+        $profile = new CommandProfileVo($command);
+        $command = $profile->resolveSlots(
+            new CommandProfileSlotValuesVo(
+                systemPrompt: $this->processLifecycle->resolveSystemPromptPath($request),
+                appendSystemPrompt: $this->resolveEscapedAppendValue($request),
+                userPrompt: $userPrompt,
+            ),
+            SlotResolvePolicyEnum::softPreservingLiterals,
+        );
 
         // Добавить runnerArgs без --system-prompt / --append-system-prompt
         foreach ($this->getFilteredRunnerArgs($request->getRunnerArgs()) as $arg) {
             $command[] = $arg;
         }
 
-        if ($userPromptSlotCount === 0) {
+        if (!$profile->containsSlot(CommandProfileSlotEnum::userPrompt)) {
             // Без слота — историческое поведение: промпт последним позиционным
             // аргументом после всех дополнений (совместимость с профилями без слота).
-            $command[] = $this->processLifecycle->buildUserPrompt($request);
+            $command[] = $userPrompt;
         }
 
         return $command;
@@ -196,66 +196,12 @@ final readonly class CodexAgentRunnerService implements CodexAgentRunnerServiceI
     }
 
     /**
-     * Резолвит слоты @system-prompt, @append-system-prompt и @user-prompt по СКАНУ
-     * авторского профиля команды.
-     *
-     * Скан и подстановка разделены (правило roles.md: скан слотов — по авторскому
-     * профилю; подстановки не пересканируются): вхождения слотов ищутся в строке
-     * АВТОРСКОГО элемента и заменяются ровно один раз, однопроходной сборкой в
-     * порядке следования. Подставленные значения физически не пересканируются:
-     * - финальный промпт с литералом @system-prompt/@append-system-prompt не уходит
-     *   в резолв остальных слотов;
-     * - инъецированное содержимое роли (@append-system-prompt → TOML-контент) с
-     *   литералом @user-prompt сохраняется дословно — подстановка промпта выполняется
-     *   в этом же проходе по вхождениям авторской строки, до которых инъекция
-     *   уже недоступна.
-     *
-     * @system-prompt → путь к файлу (model_instructions_file читает файл сам).
-     * @append-system-prompt → содержимое файла с TOML-экранированием
-     *   (developer_instructions принимает текст). Runner-специфичное значение
-     *   контракта (docs/guide/roles.md): pi-раннер и watch-subagent.sh подставляют
-     *   ПУТЬ к файлу, connectivity-резолвер воспроизводит обе ветки по
-     *   usesCodexSemantics.
-     * @user-prompt → финальный промпт (previous context + задача).
-     *
-     * Слоты без резолвнутого значения (@system-prompt при отсутствии файла,
-     * @append-system-prompt при отсутствии runnerArgs) остаются литералом —
-     * предсуществующее поведение codex-раннера (расхождение с правилом fail-fast
-     * в roles.md — вне скоупа задачи, кандидат в техдолг A-T-2).
-     *
-     * Подставляются ВСЕ вхождения в элементе (одна семантика с watch-subagent.sh
-     * и PiAgentRunnerService::resolvePromptMarkers).
-     *
-     * Источники путей:
-     * - systemPrompt VO-поле (файл роли от RunDynamicLoopAgentService)
-     * - runnerArgs --append-system-prompt <path>
-     *
-     * @param list<string> $authorCommand авторский профиль роли (до любых подстановок)
-     * @param AgentRunRequestVo $request
-     *
-     * @return list<string>
-     */
-    private function resolveSlotsByAuthorScan(array $authorCommand, AgentRunRequestVo $request): array
-    {
-        $slotValues = [
-            self::SYSTEM_PROMPT_SLOT => $this->processLifecycle->resolveSystemPromptPath($request),
-            self::APPEND_SYSTEM_PROMPT_SLOT => $this->resolveEscapedAppendValue($request),
-            self::USER_PROMPT_SLOT => $this->processLifecycle->buildUserPrompt($request),
-        ];
-
-        $resolved = [];
-        foreach ($authorCommand as $element) {
-            $resolved[] = $this->replaceScannedSlots($element, $slotValues);
-        }
-
-        return $resolved;
-    }
-
-    /**
      * Возвращает TOML-экранированное содержимое файла --append-system-prompt <path>
      * из runnerArgs или null, если пара отсутствует/пуста.
      *
-     * developer_instructions принимает текст, поэтому файл читается здесь.
+     * developer_instructions принимает текст, поэтому файл читается здесь;
+     * экранирование — единая реализация компонента
+     * (AppendPromptSlotValueVo::createTomlEscapedContent).
      *
      * @param AgentRunRequestVo $request
      */
@@ -263,110 +209,9 @@ final readonly class CodexAgentRunnerService implements CodexAgentRunnerServiceI
     {
         $appendContent = $this->extractAppendFromRunnerArgs($request->getRunnerArgs());
 
-        return $appendContent !== '' ? $this->escapeTomlString($appendContent) : null;
-    }
-
-    /**
-     * Однопроходно заменяет вхождения слотов в строке авторского элемента.
-     *
-     * На каждой итерации ищется ближайшее вхождение любого слота с доступным
-     * значением; найденное вхождение заменяется ровно один раз, скан продолжается
-     * ПОСЛЕ него в исходной строке — подставленные значения не пересканируются
-     * (структурный инвариант: строка скана не содержит подстановок). Слот без
-     * резолвнутого значения (null в таблице) пропускается — литерал остаётся.
-     *
-     * @param string $element строка авторского элемента argv
-     * @param array<string, string|null> $slotValues слот → значение (null — не резолвится)
-     */
-    private function replaceScannedSlots(string $element, array $slotValues): string
-    {
-        $result = '';
-        $offset = 0;
-        $length = strlen($element);
-
-        while ($offset < $length) {
-            $nextSlot = null;
-            $nextValue = null;
-            $nextPosition = null;
-            foreach ($slotValues as $slot => $value) {
-                if ($value === null) {
-                    continue;
-                }
-                $position = strpos($element, $slot, $offset);
-                if ($position !== false && ($nextPosition === null || $position < $nextPosition)) {
-                    $nextSlot = $slot;
-                    $nextValue = $value;
-                    $nextPosition = $position;
-                }
-            }
-
-            if ($nextSlot === null || $nextValue === null || $nextPosition === null) {
-                $result .= substr($element, $offset);
-                break;
-            }
-
-            $result .= substr($element, $offset, $nextPosition - $offset) . $nextValue;
-            $offset = $nextPosition + strlen($nextSlot);
-        }
-
-        return $result;
-    }
-
-    /**
-     * Подсчитывает вхождения слота @user-prompt в авторском профиле команды.
-     *
-     * Скан — по АВТОРСКОМУ профилю роли ($request->getCommand()), ДО любых
-     * подстановок (правило roles.md: скан слотов — по авторскому профилю;
-     * подстановки не пересканируются): инъецированное содержимое роли
-     * (@append-system-prompt → TOML-контент) прозрачно для скана — литерал
-     * @user-prompt в тексте ролевого промпта не считается вхождением.
-     * Подсчёт — substring-семантика, едина с PiAgentRunnerService::
-     * resolveUserPromptSlot и watch-subagent.sh: вхождения считаются внутри
-     * элементов (встроенная форма `--prompt=@user-prompt` тоже считается).
-     *
-     * Повторное вхождение (в разных элементах или дважды в одном) — fail-fast
-     * (InvalidArgumentException): промпт был бы продублирован. Отсутствие слота —
-     * 0: промпт добавляет вызывающая сторона последним позиционным аргументом
-     * после всех дополнений (историческое поведение, см. buildCommand).
-     *
-     * @param list<string> $authorCommand авторский профиль роли
-     *
-     * @return int число вхождений слота (0 или 1)
-     */
-    private function countUserPromptSlotOccurrences(array $authorCommand): int
-    {
-        $occurrences = 0;
-        foreach ($authorCommand as $element) {
-            $occurrences += substr_count($element, self::USER_PROMPT_SLOT);
-        }
-
-        if ($occurrences > 1) {
-            throw new InvalidArgumentException(sprintf(
-                'AgentRunRequestVo::$command must contain the %s slot at most once, got %d occurrences.',
-                self::USER_PROMPT_SLOT,
-                $occurrences,
-            ));
-        }
-
-        return $occurrences;
-    }
-
-    /**
-     * Экранирует строку для TOML basic string (double-quoted).
-     *
-     * TOML basic string: `"..."`
-     * Спецсимволы: `\` → `\\`, `"` → `\"`, перенос строки → `\n`,
-     * табуляция → `\t`, возврат каретки → `\r`.
-     */
-    private function escapeTomlString(string $value): string
-    {
-        $escaped = str_replace('\\', '\\\\', $value);
-        $escaped = str_replace('"', '\\"', $escaped);
-        $escaped = str_replace("\n", '\\n', $escaped);
-        $escaped = str_replace("\t", '\\t', $escaped);
-        $escaped = str_replace("\r", '\\r', $escaped);
-
-        return $escaped;
+        return $appendContent !== ''
+            ? AppendPromptSlotValueVo::createTomlEscapedContent($appendContent)->getValue()
+            : null;
     }
 
     /**

@@ -51,11 +51,15 @@ final readonly class ResolveChainRunnerService implements ResolveChainRunnerServ
 
         $fallbackCommand = $fallbackConfig->getCommand();
         if ($promptFile !== null) {
-            $fallbackCommand = $this->formatter->resolveSlot(
+            // Доставка значения системного промпта в fallback-команду (ENSURE_DELIVERY,
+            // exact-or-append): маркер слота найден → подстановка, маркера нет —
+            // дописывание пары «флаг + значение». Маркер и флаг — дом слот-контракта
+            // AgentRunner (резолв через Application API, ADR-011); литералы маркера
+            // и флага здесь не возникают — семантический вызов порта.
+            $fallbackCommand = $this->formatter->deliverSystemPrompt(
                 $fallbackCommand,
-                '@system-prompt',
+                $fallbackRunnerName,
                 $promptFile,
-                '--system-prompt',
             );
         }
 

@@ -22,6 +22,18 @@ use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Codex\Http
 #[Group('integration')]
 final class HttpsProxyBridgeIntegrationTest extends TestCase
 {
+    /**
+     * Бюджет чтения 16 МиБ в backpressure-тестах (CR-5 «на медленном CI впритык»).
+     *
+     * Локально 16 МиБ через target → TLS-прокси → мост → клиент (SO_RCVBUF 16 КиБ)
+     * прокачиваются за единицы секунд, но на ubuntu-latest-раннере прежних 25 с
+     * не хватило (падение test-job в PR #548). 75 с — трёхкратный запас к
+     * сорванному бюджету; два backpressure-теста суммарно удлиняют
+     * Integration-прогон не более чем на ~2,5 мин, что приемлемо против
+     * таймингового флака.
+     */
+    private const float BACKPRESSURE_READ_BUDGET_SECS = 75.0;
+
     private string $tempDir = '';
 
     /** @var resource|null Target HTTP server socket */
@@ -204,8 +216,11 @@ final class HttpsProxyBridgeIntegrationTest extends TestCase
         );
         $this->bridge->start();
 
-        // Target-обработчик: keep-alive, отвечает на каждый завершённый запрос
-        $targetHandlerPid = $this->forkTargetKeepAliveHandler(15.0);
+        // Target-обработчик: keep-alive, отвечает на каждый завершённый запрос.
+        // 30 с покрывает худший сценарий теста на медленном CI (keep-alive-фаза
+        // 3 с + read-циклы до 5 с + ожидание EOF до 5 с); процесс всё равно
+        // убивается в finally — удлинение ничего не стоит
+        $targetHandlerPid = $this->forkTargetKeepAliveHandler(30.0);
 
         try {
             $client = $this->openTunnel($this->targetPort);
@@ -281,12 +296,19 @@ final class HttpsProxyBridgeIntegrationTest extends TestCase
                 usleep(100_000);
             }
 
-            // Даём мосту зачистить завершившиеся дочерние процессы
-            usleep(1_500_000);
+            // Мост чистит дочерние процессы по SIGCHLD + waitpid(WNOHANG) — обычно
+            // мгновенно, но под нагрузкой CI сигнал может запаздывать: вместо
+            // фиксированной паузы ждём до 15 с, выходя раньше, если всё зачищено
+            $remaining = $this->childProcessesOf($bridgePid);
+            $reapDeadline = microtime(true) + 15.0;
+            while ($remaining !== [] && microtime(true) < $reapDeadline) {
+                usleep(200_000);
+                $remaining = $this->childProcessesOf($bridgePid);
+            }
 
             self::assertSame(
                 [],
-                $this->childProcessesOf($bridgePid),
+                $remaining,
                 'После закрытия туннелей не должно оставаться дочерних процессов моста (включая зомби)',
             );
         } finally {
@@ -368,7 +390,11 @@ final class HttpsProxyBridgeIntegrationTest extends TestCase
         // и портил TLS-поток. Клиент-«медленный читатель» не читает, пока транспортные
         // буферы не заполнятся, затем забирает данные: каждый байт payload обязан дойти.
         $payload = $this->bulkPayload(4096); // 4096 × 4096 байт = 16 МиБ
-        $targetHandlerPid = $this->forkBulkPayloadHandler($payload, 30.0);
+
+        // Время жизни обработчика привязано к бюджету чтения: blocking-fwrite
+        // таргета освобождается синхронно с чтением клиента, соединение обязано
+        // дожить до конца бюджетного окна даже на медленном CI
+        $targetHandlerPid = $this->forkBulkPayloadHandler($payload, self::BACKPRESSURE_READ_BUDGET_SECS);
 
         try {
             $client = $this->openTunnel($this->targetPort, null, true);
@@ -378,7 +404,7 @@ final class HttpsProxyBridgeIntegrationTest extends TestCase
             // в частичные записи fwrite на non-blocking сокете клиента
             sleep(2);
 
-            $result = $this->readExact($client, strlen($payload), 25.0);
+            $result = $this->readExact($client, strlen($payload), self::BACKPRESSURE_READ_BUDGET_SECS);
 
             self::assertTrue(
                 $result['complete'],
@@ -425,13 +451,15 @@ final class HttpsProxyBridgeIntegrationTest extends TestCase
         try {
             $localUrl = 'tcp://127.0.0.1:' . $fallback['port'];
             $payload = $this->bulkPayload(4096);
-            $targetHandlerPid = $this->forkBulkPayloadHandler($payload, 30.0);
+
+            // Аналогично основному backpressure-тесту: lifetime = бюджет чтения
+            $targetHandlerPid = $this->forkBulkPayloadHandler($payload, self::BACKPRESSURE_READ_BUDGET_SECS);
 
             $client = $this->openTunnel($this->targetPort, $localUrl, true);
 
             sleep(2);
 
-            $result = $this->readExact($client, strlen($payload), 25.0);
+            $result = $this->readExact($client, strlen($payload), self::BACKPRESSURE_READ_BUDGET_SECS);
 
             self::assertTrue(
                 $result['complete'],
@@ -517,6 +545,12 @@ final class HttpsProxyBridgeIntegrationTest extends TestCase
         $certFileSafe = addcslashes($certFile, "'");
         $keyFileSafe = addcslashes($keyFile, "'");
 
+        // Верхняя граница жизни туннеля во встроенном прокси обязана покрывать
+        // бюджет backpressure-чтения с запасом на установку туннеля: иначе на
+        // медленном CI прокси оборвёт туннель посреди 16 МиБ (EOF → ложное
+        // complete=false). Раньше здесь стояли жёсткие 30 с.
+        $tunnelLifetimeSecs = (int) self::BACKPRESSURE_READ_BUDGET_SECS + 15;
+
         return <<<PHP
 <?php
 
@@ -599,7 +633,7 @@ while (true) {
 
         \$startTime = time();
         while (true) {
-            if (time() - \$startTime > 30) {
+            if (time() - \$startTime > {$tunnelLifetimeSecs}) {
                 break;
             }
             \$read = [\$client, \$target];
