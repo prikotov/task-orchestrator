@@ -70,11 +70,6 @@ final class OrchestrateCommand extends Command
 
     public const string LOCK_RESOURCE = 'command:agent:orchestrate';
 
-    /**
-     * Сложность задачи по умолчанию: уровень C3 (единый контракт с навыком run-subagent).
-     */
-    public const int DEFAULT_COMPLEXITY = TaskComplexityResolverServiceInterface::DEFAULT_COMPLEXITY;
-
     public function __construct(
         private readonly CommandBusComponentInterface $commandBus,
         private readonly QueryBusComponentInterface $queryBus,
@@ -105,8 +100,8 @@ final class OrchestrateCommand extends Command
             ->addOption(self::OPT_VALIDATE_CONFIG, null, InputOption::VALUE_NONE, 'Проверить конфигурацию цепочки без запуска оркестрации')
             ->addOption(self::OPT_CONFIG, null, InputOption::VALUE_OPTIONAL, 'Путь к файлу chains.yaml (переопределяет путь по умолчанию)')
             ->addOption(self::OPT_MAX_TIME, null, InputOption::VALUE_OPTIONAL, 'Макс. время сессии в секундах (dynamic). Если не задан — из chain.max_time, иначе default 3600')
-            ->addOption(self::OPT_TASK_ID, null, InputOption::VALUE_REQUIRED, 'Идентификатор задачи TASK-*: сложность читается из поля complexity файла todo/<id>.todo.md (todo/, done/, backlog/, cancelled/)')
-            ->addOption(self::OPT_COMPLEXITY, null, InputOption::VALUE_REQUIRED, 'Явная сложность задачи C0-C5 (приоритет над --task-id и сложностью из session.json при resume; по умолчанию C3)');
+            ->addOption(self::OPT_TASK_ID, null, InputOption::VALUE_REQUIRED, 'Идентификатор задачи TASK-*: сложность читается из обязательного поля complexity файла todo/<id>.todo.md (todo/, done/, backlog/, cancelled/); при --resume игнорируется — уровень берётся из session.json')
+            ->addOption(self::OPT_COMPLEXITY, null, InputOption::VALUE_REQUIRED, 'Явная сложность задачи C0-C5 (приоритет над --task-id и сложностью из session.json при resume); без источника уровня запуск завершается ошибкой');
     }
 
     #[Override]
@@ -208,7 +203,10 @@ final class OrchestrateCommand extends Command
             $isDynamic = $chain->isDynamic;
 
             if ($dryRun) {
-                $this->renderDryRun($io, $chainName, $task, $chain, $isDynamic, $topic, $facilitator, $participants, $maxRounds);
+                // dry-run недостижим при --resume (resume-ветка возвращает управление раньше):
+                // здесь уровень всегда резолвнут в int.
+                assert($complexity !== null);
+                $this->renderDryRun($io, $chainName, $task, $chain, $isDynamic, $topic, $facilitator, $participants, $maxRounds, $complexity);
 
                 return OrchestrateExitCodeEnum::success->value;
             }
@@ -268,19 +266,22 @@ final class OrchestrateCommand extends Command
     /**
      * Вычисляет сложность задачи уровнем 0-5 (C0-C5) по приоритету:
      * явная --complexity > сложность из session.json при resume > поле complexity файла
-     * задачи --task-id > C3.
+     * задачи --task-id > ошибка валидации (источника по умолчанию нет).
      *
-     * Разбор явной опции и файла задачи делегирован общему сервису
-     * {@see TaskComplexityResolverServiceInterface} (единый контракт с agent:run и навыком run-subagent).
+     * Разбор явной опции, файла задачи и ошибку «Complexity is required…» делегирован общему
+     * сервису {@see TaskComplexityResolverServiceInterface} (единый контракт с agent:run и навыком run-subagent);
+     * команда переводит исключение в код выхода 5 (OrchestrateExitCodeEnum::invalidConfig).
      *
      * Для resume (--resume без явной --complexity) возвращает null: сессия хранит
-     * сложность, зафиксированную при первичном запуске (поле complexity в session.json,
+     * сложность, зафиксированную при первичном запуске (обязательное поле complexity в session.json,
      * см. ChainSessionWriter); DynamicExecutionStrategy::resume() применит её.
+     * Файл задачи при resume не читается: --task-id игнорируется независимо от его наличия.
      *
      * @return int|null уровень 0–5 или null — «сложность не задана явно, берём из session.json».
      *
-     * @throws InvalidArgumentException при невалидной --complexity, отсутствующем,
-     *         неоднозначном или нечитаемом файле задачи, невалидном значении complexity в нём.
+     * @throws InvalidArgumentException если оба источника уровня отсутствуют (нет --complexity
+     *         и нет --task-id), при невалидной --complexity, отсутствующем, неоднозначном
+     *         или нечитаемом файле задачи, отсутствии или невалидном значении поля complexity в нём.
      */
     private function resolveComplexity(InputInterface $input, null|string $workingDir, null|string $resumeDir): ?int
     {
@@ -298,11 +299,9 @@ final class OrchestrateCommand extends Command
         /** @var string|null $taskId */
         $taskId = $input->getOption(self::OPT_TASK_ID);
 
-        if ($taskId !== null && $taskId !== '') {
-            return $this->complexityResolver->fromTaskFile($taskId, $workingDir);
-        }
-
-        return self::DEFAULT_COMPLEXITY;
+        // Оба явных источника уровня отсутствуют: resolve() возбудит ошибку
+        // «Complexity is required…» — единый источник правил с agent:run.
+        return $this->complexityResolver->resolve($complexityOption, $taskId, $workingDir);
     }
 
     /**
@@ -386,9 +385,11 @@ final class OrchestrateCommand extends Command
         ?string $facilitator,
         ?array $participants,
         ?int $maxRounds,
+        int $complexity,
     ): void {
         $io->section(sprintf('🚀 DRY RUN: Chain "%s" (%s)', $chainName, $isDynamic ? 'dynamic' : 'static'));
         $io->text(sprintf('Task: %s', $task));
+        $io->text(sprintf('Complexity: C%d', $complexity));
 
         if ($isDynamic) {
             $io->text(sprintf('Facilitator: %s', $facilitator ?? $chain->facilitator ?? 'system_analyst'));
