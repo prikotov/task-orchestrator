@@ -64,7 +64,7 @@ status: in_progress
 - [x] `make liveness-smoke` в этом же job сохранён.
 - [x] Имя job `test` сохранено (id и отсутствие `name:`) — required status check защиты ветки `main` привязан к контексту `test`; переименование сломало бы защиту до ручной синхронизации владельцем. Комментарий-контракт в `ci.yml` фиксирует причину (см. §9).
 - [x] Три документа актуализированы: [`README.md`](../README.md) и [`docs/guide/chains.md`](../docs/guide/chains.md) — упоминания `vendor/bin/phpunit` в контексте CI; [`docs/git-workflow/pull-request.md`](../docs/git-workflow/pull-request.md) — правило: полнота тестов = локальный `make check` + маркер `.make-check.json`, CI = smoke-проверки + `local-check-proof` (см. риски R2 и R4).
-- [x] CI на PR зелёный (все jobs workflow проходят; имя required check `test` не менялось — синхронизация не требуется).
+- [ ] CI на PR зелёный (все jobs workflow проходят; имя required check `test` не менялось — синхронизация не требуется).
 ### ⚫ Won't Have (Не будем делать)
 - Удаление job `local-check` и механизма `.make-check.json` + `bin/local-check-proof`.
 - Ослабление защиты ветки.
@@ -84,7 +84,7 @@ status: in_progress
 - [x] `make liveness-smoke` присутствует в workflow; jobs `phar-smoke`, `composer-host-smoke`, `local-check` не изменены по существу.
 - [x] Имя job `test` сохранено; required status check защиты ветки не затронут (R5 не сработал).
 - [x] Во всех документах CI-запуск phpunit не упоминается как обязательный; правило «полнота тестов = локальный `make check` + маркер; CI = smoke-проверки + `local-check-proof`» зафиксировано в [`docs/git-workflow/pull-request.md`](../docs/git-workflow/pull-request.md) способом из R2.
-- [x] CI на PR зелёный.
+- [ ] CI на PR зелёный.
 - [ ] Задача переведена в `done`, поле `pr` заполнено (по процессу проекта).
 
 ## 6. Самопроверка (Verification)
@@ -116,7 +116,7 @@ make md-links                                                 # внутренн
 ## 9. Комментарии (Comments)
 - **Решение владельца (зафиксировано, не оспаривается):** полный `vendor/bin/phpunit` в GitHub Actions не запускать — тесты выполняются локально (`make check`), а CI проверяет, что тесты были запущены и отработали: механизм `.make-check.json` + `bin/local-check-proof` (job `local-check`). Средовые smoke-проверки (`liveness-smoke`, `phar-smoke`, `composer-host-smoke` — требуют точного PHP 8.4.1-cli, Node, Phar-сборки, локально невоспроизводимы) в CI остаются.
 - **Отступление от Must Have (переименование job `test`), утверждено тимлидом:** job не переименован — ни id, ни `name:`. Причина: required status check защиты ветки `main` привязан к контексту `test`, а в GitHub Actions контекст чека = display `name:` job'а, при его отсутствии — id; любое изменение сломало бы защиту до ручной синхронизации владельцем. Причина зафиксирована комментарием-контрактом в `ci.yml`. Постановка приведена к фактическому поведению; R5 (риск синхронизации) не сработал.
-- **Решение тимлида по R2 (вариант б):** правило «полнота тестов = локальный `make check` + маркер `.make-check.json`; CI = средовые smoke-проверки + `local-check-proof`» зафиксировано в отслеживаемом документе проекта — [`AGENTS.md`](../AGENTS.md), раздел «Предварительные проверки». Каталог [`docs/git-workflow/`](../docs/git-workflow/) — gitignore-копия документации пакета `prikotov/git-workflow`; правки этих файлов в PR не попадают. Перенос правила в upstream-пакет — отдельная задача техдолга (файл не заводить).
+- **Решение тимлида по R2 (вариант б):** правило «полнота тестов = локальный `make check` + маркер `.make-check.json`; CI = средовые smoke-проверки + `local-check-proof`» зафиксировано в отслеживаемом документе проекта — [`AGENTS.md`](../AGENTS.md), раздел «Предварительные проверки». Каталог [`docs/git-workflow/`](../docs/git-workflow/) — gitignore-копия документации пакета `prikotov/git-workflow`; правки этих файлов в PR не попадают. Перенос правила в upstream-пакет — перенос в upstream-пакет не планируется — правило действует из `AGENTS.md` проекта.
 - **Замечание к исходным данным (не блокирует):** в описании инцидента — два успеха и одно падение (main — success, PR #548 — success, PR #549 — failure), а в списке Sources — один success и два failure ID прогонов; соответствие ID прогонов веткам/PR не задано. ID приведены как переданы, без домысливания соответствия.
 
 ## История изменений (Change History)
