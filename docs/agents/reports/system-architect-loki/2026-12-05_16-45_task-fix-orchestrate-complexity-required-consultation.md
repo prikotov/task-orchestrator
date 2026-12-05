@@ -2,7 +2,7 @@
 
 **Роль:** Архитектор Локи
 **Дата:** 2026-12-05
-**Объект:** `todo/backlog/TASK-fix-orchestrate-complexity-required.todo.md`, `OrchestrateCommand`, `TaskComplexityResolverService`, `watch-subagent.sh`, `config/chains.yaml`, тесты, документация
+**Объект:** `TASK-fix-orchestrate-complexity-required`, `OrchestrateCommand`, `TaskComplexityResolverService`, `watch-subagent.sh`, `config/chains.yaml`, тесты, документация
 **Задача:** TASK-fix-orchestrate-complexity-required
 
 ---

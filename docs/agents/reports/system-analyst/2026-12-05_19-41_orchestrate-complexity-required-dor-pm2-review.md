@@ -2,7 +2,7 @@
 
 **Роль:** Аналитик Шерлок
 **Дата:** 2026-12-05
-**Объект:** `todo/backlog/TASK-fix-orchestrate-complexity-required.todo.md`, модель процесса `docs/agents/reports/team-lead/2026-12-05_18-56_brainstorm-complexity-step-model.md`; код CLI-резолва сложности, тесты и документация из инвентаря
+**Объект:** `TASK-fix-orchestrate-complexity-required`, модель процесса `docs/agents/reports/team-lead/2026-12-05_18-56_brainstorm-complexity-step-model.md`; код CLI-резолва сложности, тесты и документация из инвентаря
 **Задача:** TASK-fix-orchestrate-complexity-required
 
 ---

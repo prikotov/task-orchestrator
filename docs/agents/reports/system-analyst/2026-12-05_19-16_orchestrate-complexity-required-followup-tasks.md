@@ -61,7 +61,7 @@
 
 ## Источники
 
-- `todo/backlog/TASK-fix-orchestrate-complexity-required.todo.md` — раздел 9 (черновик постановки, решения владельца).
+- `TASK-fix-orchestrate-complexity-required` — раздел 9 (черновик постановки, решения владельца).
 - `docs/agents/reports/system-architect-gandalf/2026-12-05_16-42_orchestrate-complexity-required-design.md` — Q4, Q6.
 - `docs/agents/reports/system-architect-loki/2026-12-05_16-45_task-fix-orchestrate-complexity-required-consultation.md` — Q2.3–Q2.5, Q4, Q5.
 - PR #479 (v0.15.0/v0.15.1) — контракт обязательного уровня сложности для `watch-subagent.sh`.
