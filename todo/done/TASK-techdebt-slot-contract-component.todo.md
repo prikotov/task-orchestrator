@@ -3,7 +3,7 @@ type: refactor
 created: 2026-12-03 02:14:44 (1796264084)
 due:
 started: 2026-12-03 02:26:11 (1796264771)
-completed:
+completed: 2026-12-05 04:02:45 (1796443365)
 cancelled:
 value: V2
 complexity: C3
@@ -19,8 +19,8 @@ reviewer:
 approver:
 informed: []
 branch: task/slot-contract-component
-pr:
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/548
+status: done
 ---
 
 # TASK-techdebt-slot-contract-component: Доменный компонент слот-контракта командных профилей
@@ -151,13 +151,13 @@ php vendor/bin/todo-md validate TASK-techdebt-slot-contract-component
 - Зависимость `TASK-techdebt-codex-user-prompt-slot` выполнена (value-семантика слота `@append-system-prompt` зафиксирована как runner-специфичный контракт) — блокеров нет.
 
 ## 8. Источники (Sources)
-- [Контракт командных профилей (слоты)](../docs/guide/roles.md)
-- [Value-семантика слота `@append-system-prompt` и границы скоупа компонента](done/TASK-techdebt-codex-user-prompt-slot.todo.md)
-- [Отчёт архитектурного ревью Гэндальфа: A-CR-1…A-CR-3](../docs/agents/reports/system-architect/2026-12-03_11-05_slot-contract-component-architecture-review.md)
-- [Отчёт функционального ревью Пуаро: CR-1…CR-4](../docs/agents/reports/code-reviewer-backend/2026-12-03_11-02_slot-contract-component-review.md)
-- [ADR-011: межмодульное взаимодействие через Application](../docs/adr/011-cross-module-application-api.md), [ADR-007: VO ACL между модулями](../docs/adr/007-vo-acl-boundary.md), [ADR-001](../docs/adr/001-module-decomposition.md), [ADR-008](../docs/adr/008-shared-kernel-contract.md)
-- [Отчёт архитектурного ревью: дубли слот-контракта](../docs/agents/reports/system-architect-loki/2026-12-01_22-42_unified-profile-contract-re-review.md)
-- [Ретроспектива серии: реестр обещаний владельцу](../docs/agents/team-retro/2026-12-02_19-09-profile-contract-brainstorm-prompt-series.md)
+- [Контракт командных профилей (слоты)](../../docs/guide/roles.md)
+- [Value-семантика слота `@append-system-prompt` и границы скоупа компонента](TASK-techdebt-codex-user-prompt-slot.todo.md)
+- [Отчёт архитектурного ревью Гэндальфа: A-CR-1…A-CR-3](../../docs/agents/reports/system-architect/2026-12-03_11-05_slot-contract-component-architecture-review.md)
+- [Отчёт функционального ревью Пуаро: CR-1…CR-4](../../docs/agents/reports/code-reviewer-backend/2026-12-03_11-02_slot-contract-component-review.md)
+- [ADR-011: межмодульное взаимодействие через Application](../../docs/adr/011-cross-module-application-api.md), [ADR-007: VO ACL между модулями](../../docs/adr/007-vo-acl-boundary.md), [ADR-001](../../docs/adr/001-module-decomposition.md), [ADR-008](../../docs/adr/008-shared-kernel-contract.md)
+- [Отчёт архитектурного ревью: дубли слот-контракта](../../docs/agents/reports/system-architect-loki/2026-12-01_22-42_unified-profile-contract-re-review.md)
+- [Ретроспектива серии: реестр обещаний владельцу](../../docs/agents/team-retro/2026-12-02_19-09-profile-contract-brainstorm-prompt-series.md)
 
 ## 9. Комментарии (Comments)
 1. **Решение владельца (2026-12-03, фиксируется, не оспаривается):** кросс-модульное использование Domain VO/Enum неприемлемо — это сигнал неверного разбиения продукта на модули; вынос компонента в независимый общий дом — тоже сигнал кривой архитектуры: в названии модуля AgentRunner уже есть домен Agent — слот-контракт (подстановка промптов в команду запуска агента) — знание домена агента. Следствие: компонент живёт в `src/Module/AgentRunner/Domain/` (не в ChainDefinition, не в общем доме); кросс-модульного шаринга Domain нет вовсе; внешние потребители получают слот-резолв через Application API модуля AgentRunner (Integration → чужой Application, ADR-011).
