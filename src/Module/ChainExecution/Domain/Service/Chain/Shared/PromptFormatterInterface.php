@@ -55,19 +55,6 @@ interface PromptFormatterInterface
     ): string;
 
     /**
-     * Подставляет путь к файлу промпта в команду вместо маркера или добавляет флаг.
-     *
-     * @param array<string> $command
-     * @return list<string>
-     */
-    public function resolveSlot(
-        array $command,
-        string $marker,
-        string $sessionFilePath,
-        string $fallbackKey,
-    ): array;
-
-    /**
      * Формирует строку команды pi для записи в session.json.
      */
     public function buildAgentInvocation(

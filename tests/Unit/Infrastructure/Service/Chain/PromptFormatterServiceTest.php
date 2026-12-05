@@ -148,34 +148,6 @@ final class PromptFormatterServiceTest extends TestCase
         self::assertStringContainsString('Test', $result);
     }
 
-    // --- resolveSlot ---
-
-    #[Test]
-    public function resolveSlotReplacesMarker(): void
-    {
-        $result = $this->service->resolveSlot(
-            command: ['pi', '--mode', 'json', '{{SESSION_FILE}}'],
-            marker: '{{SESSION_FILE}}',
-            sessionFilePath: '/tmp/session.json',
-            fallbackKey: '--session',
-        );
-
-        self::assertSame(['pi', '--mode', 'json', '/tmp/session.json'], $result);
-    }
-
-    #[Test]
-    public function resolveSlotAppendsFallbackWhenMarkerNotFound(): void
-    {
-        $result = $this->service->resolveSlot(
-            command: ['pi', '--mode', 'json'],
-            marker: '{{SESSION_FILE}}',
-            sessionFilePath: '/tmp/session.json',
-            fallbackKey: '--session',
-        );
-
-        self::assertSame(['pi', '--mode', 'json', '--session', '/tmp/session.json'], $result);
-    }
-
     // --- buildAgentInvocation ---
 
     #[Test]

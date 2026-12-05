@@ -6,20 +6,32 @@ namespace TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Service\
 
 use Override;
 use RuntimeException;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\CommandSlotResolutionFailedException;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Service\Connectivity\CommandSlotResolverInterface;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Service\Connectivity\ConnectivityCommandResolverInterface;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\CommandSlotResolutionVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ConnectivityResolvedCommandVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ConnectivityRoleTargetVo;
 
 /**
  * Собирает production-like argv (массив аргументов) для проверки запуска роли из chains.yaml.
  *
- * Подставляет минимальные prompt-файлы/инструкции вместо `@system-prompt` и
- * `@append-system-prompt`, слот `@user-prompt` — тестовый промпт; затем добавляет
- * user prompt последним позиционным аргументом (позиционным аргументом), если слот
- * `@user-prompt` в команде отсутствует. Повтор слота `@user-prompt` — ошибка (fail-fast):
- * реальные потребители (PiAgentRunnerService, watch-subagent.sh) отклоняют дубль до
- * запуска, валидация не должна одобрять профиль, который молча не запустится.
- * Слот-контракт — docs/guide/roles.md.
+ * Слот-контракт (имена слотов, substring-скан, подстановка, guard-инварианты) —
+ * дом модуля AgentRunner; резолв — через порт своего Domain + Integration ACL
+ * ({@see CommandSlotResolverInterface} → Application API ResolveSlotsQuery,
+ * ADR-011). Здесь — runner-специфика проверки: минимальные prompt-файлы/
+ * инструкции вместо слотов (системный промпт → temp-файл с тестовым промптом;
+ * append-слот → ветки по runner-семантике — СЫРОЙ тестовый текст для codex
+ * (TOML-экранирование внутри модуля AgentRunner) или путь к temp-файлу);
+ * финальный промпт → тестовый текст; затем он же добавляется последним
+ * позиционным аргументом, если слот финального промпта в команде отсутствует.
+ *
+ * Повтор слота финального промпта — ошибка (CR-3: guard выполняет компонент
+ * модуля AgentRunner; здесь — только оборачивание в RuntimeException с
+ * контекстом роли): реальные потребители (раннеры, watch-subagent.sh) отклоняют
+ * дубль до запуска, валидация не должна одобрять профиль, который молча не
+ * запустится. Fail-fast — до создания temp-файлов (probe-фаза: карта слотов и
+ * guard по команде без значений).
  */
 final readonly class ProductionLikeConnectivityCommandResolverService implements ConnectivityCommandResolverInterface
 {
@@ -33,76 +45,119 @@ PROMPT;
 Connectivity check only. Answer exactly: ok
 PROMPT;
 
-    private const string SYSTEM_MARKER = '@system-prompt';
-    private const string APPEND_MARKER = '@append-system-prompt';
-    private const string USER_PROMPT_MARKER = '@user-prompt';
+    public function __construct(
+        private CommandSlotResolverInterface $slotResolver,
+    ) {
+    }
 
     #[Override]
     public function resolve(ConnectivityRoleTargetVo $target): ConnectivityResolvedCommandVo
     {
         $command = $target->getCommand();
+        $runnerName = $this->usesCodexSemantics($command) ? 'codex' : 'pi';
+
+        // Probe-фаза: guard слот-контракта (CR-3) и карта присутствия слотов —
+        // fail-fast ДО создания temp-файлов (cleanup не требуется); те же
+        // семантики, что у реальных потребителей (повтор по вхождениям).
+        $probe = $this->resolveWithRoleContext($target, $command, $runnerName, null, null, null);
+
         $cleanupPaths = [];
-
-        // Повтор слота @user-prompt — fail-fast до создания temp-файлов: те же
-        // семантики, что у реальных потребителей — подсчёт вхождений
-        // (substring-семантика: два слота в одном элементе — тоже дубль).
-        $userPromptOccurrences = $this->countMarkerOccurrences($command, self::USER_PROMPT_MARKER);
-        if ($userPromptOccurrences > 1) {
-            throw new RuntimeException(sprintf(
-                'Command of role "%s" contains the %s slot %d times: duplicate user prompt slot '
-                . 'is rejected by real consumers (fail-fast before launch). Keep the slot at most once.',
-                $target->getRoleName(),
-                self::USER_PROMPT_MARKER,
-                $userPromptOccurrences,
-            ));
-        }
-
         $systemPromptPath = null;
-        if ($this->containsMarker($command, self::SYSTEM_MARKER)) {
+        if ($probe->hasSystemPromptSlot()) {
             $systemPromptPath = $this->createTempPromptFile('system', self::SYSTEM_PROMPT);
             $cleanupPaths[] = $systemPromptPath;
         }
 
-        $usesCodexSemantics = $this->usesCodexSemantics($command);
-        $appendPromptPath = null;
-        if ($this->containsMarker($command, self::APPEND_MARKER) && !$usesCodexSemantics) {
-            $appendPromptPath = $this->createTempPromptFile('append', self::APPEND_PROMPT);
-            $cleanupPaths[] = $appendPromptPath;
-        }
+        // Значение append-слота по runner-семантике команды: codex — СЫРОЙ
+        // тестовый текст (TOML-экранирование — внутри модуля AgentRunner,
+        // единственная реализация); остальные — путь к temp-файлу.
+        $appendValue = $probe->hasAppendSystemPromptSlot()
+            ? ($runnerName === 'codex'
+                ? self::APPEND_PROMPT
+                : $this->createAppendPromptTempFile($cleanupPaths))
+            : null;
 
-        // Слот @user-prompt: тестовый промпт подставляется в слот; без слота —
+        // Слот финального промпта: тестовый текст подставляется в слот; без слота —
         // добавляется последним позиционным аргументом (обратная совместимость).
-        $userPromptValue = $userPromptOccurrences === 1
+        $userPromptValue = $probe->hasUserPromptSlot()
             ? self::USER_PROMPT
             : null;
 
         try {
-            $resolvedCommand = $this->replaceMarkers(
-                command: $command,
-                systemPromptPath: $systemPromptPath,
-                appendPromptValue: $usesCodexSemantics ? $this->escapeTomlString(self::APPEND_PROMPT) : $appendPromptPath,
-                userPromptValue: $userPromptValue,
-            );
-            if ($userPromptValue === null) {
-                $resolvedCommand[] = self::USER_PROMPT;
-            }
-
-            return new ConnectivityResolvedCommandVo(
-                roleName: $target->getRoleName(),
-                command: $resolvedCommand,
-                cleanupPaths: $cleanupPaths,
+            $resolution = $this->resolveWithRoleContext(
+                $target,
+                $command,
+                $runnerName,
+                $systemPromptPath,
+                $appendValue,
+                $userPromptValue,
             );
         } catch (\Throwable $e) {
             $this->cleanupPaths($cleanupPaths);
 
             throw $e;
         }
+
+        $resolvedCommand = $resolution->getCommand();
+        if (!$probe->hasUserPromptSlot()) {
+            $resolvedCommand[] = self::USER_PROMPT;
+        }
+
+        return new ConnectivityResolvedCommandVo(
+            roleName: $target->getRoleName(),
+            command: $resolvedCommand,
+            cleanupPaths: $cleanupPaths,
+        );
     }
 
     #[Override]
     public function cleanup(ConnectivityResolvedCommandVo $resolvedCommand): void
     {
         $this->cleanupPaths($resolvedCommand->getCleanupPaths());
+    }
+
+    /**
+     * Резолв слотов с оборачиванием нарушения слот-контракта в RuntimeException
+     * с контекстом роли (CR-3: guard выполняет компонент модуля AgentRunner;
+     * текст, тип и previous сохранены — детали из структурированного исключения).
+     *
+     * @param list<string> $command
+     *
+     * @throws RuntimeException нарушен guard-инвариант слот-контракта
+     */
+    private function resolveWithRoleContext(
+        ConnectivityRoleTargetVo $target,
+        array $command,
+        string $runnerName,
+        ?string $systemPrompt,
+        ?string $appendSystemPrompt,
+        ?string $userPrompt,
+    ): CommandSlotResolutionVo {
+        try {
+            return $this->slotResolver->resolveSlots(
+                $command,
+                $runnerName,
+                $systemPrompt,
+                $appendSystemPrompt,
+                $userPrompt,
+            );
+        } catch (CommandSlotResolutionFailedException $e) {
+            if ($e->occurrenceCount !== null) {
+                throw new RuntimeException(sprintf(
+                    'Command of role "%s" contains the %s slot %d times: duplicate user prompt slot '
+                    . 'is rejected by real consumers (fail-fast before launch). Keep the slot at most once.',
+                    $target->getRoleName(),
+                    $e->slotName ?? 'unknown',
+                    $e->occurrenceCount,
+                ), previous: $e);
+            }
+
+            throw new RuntimeException(sprintf(
+                'Command of role "%s": %s',
+                $target->getRoleName(),
+                $e->getMessage(),
+            ), previous: $e);
+        }
     }
 
     /**
@@ -113,70 +168,6 @@ PROMPT;
         $executable = basename($command[0] ?? '');
 
         return $executable === 'codex' || str_contains($executable, 'codex');
-    }
-
-    /**
-     * @param list<string> $command
-     */
-    private function containsMarker(array $command, string $marker): bool
-    {
-        foreach ($command as $argument) {
-            if (str_contains($argument, $marker)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Считает полные вхождения маркера по всем элементам команды (substring-семантика:
-     * два слота в одном элементе — тоже два вхождения).
-     *
-     * @param list<string> $command
-     */
-    private function countMarkerOccurrences(array $command, string $marker): int
-    {
-        $occurrences = 0;
-        foreach ($command as $argument) {
-            $occurrences += substr_count($argument, $marker);
-        }
-
-        return $occurrences;
-    }
-
-    /**
-     * @param list<string> $command
-     * @param string|null $userPromptValue значение слота @user-prompt или null, если слота нет
-     * @return list<string>
-     */
-    private function replaceMarkers(
-        array $command,
-        ?string $systemPromptPath,
-        ?string $appendPromptValue,
-        ?string $userPromptValue = null,
-    ): array {
-        $resolved = [];
-
-        foreach ($command as $argument) {
-            $value = $argument;
-
-            if ($systemPromptPath !== null) {
-                $value = str_replace(self::SYSTEM_MARKER, $systemPromptPath, $value);
-            }
-
-            if ($appendPromptValue !== null) {
-                $value = str_replace(self::APPEND_MARKER, $appendPromptValue, $value);
-            }
-
-            if ($userPromptValue !== null) {
-                $value = str_replace(self::USER_PROMPT_MARKER, $userPromptValue, $value);
-            }
-
-            $resolved[] = $value;
-        }
-
-        return $resolved;
     }
 
     private function createTempPromptFile(string $kind, string $content): string
@@ -197,15 +188,19 @@ PROMPT;
         return $path;
     }
 
-    private function escapeTomlString(string $value): string
+    /**
+     * Создаёт temp-файл ролевого промпта и регистрирует путь для очистки.
+     *
+     * @param list<string> $cleanupPaths (по ссылке) — накапливаемые пути очистки
+     *
+     * @return string путь к созданному temp-файлу
+     */
+    private function createAppendPromptTempFile(array &$cleanupPaths): string
     {
-        $escaped = str_replace('\\', '\\\\', trim($value));
-        $escaped = str_replace('"', '\\"', $escaped);
-        $escaped = str_replace("\n", '\\n', $escaped);
-        $escaped = str_replace("\t", '\\t', $escaped);
-        $escaped = str_replace("\r", '\\r', $escaped);
+        $appendPromptPath = $this->createTempPromptFile('append', self::APPEND_PROMPT);
+        $cleanupPaths[] = $appendPromptPath;
 
-        return $escaped;
+        return $appendPromptPath;
     }
 
     /**

@@ -22,15 +22,27 @@ interface FormatPromptServiceInterface
     ): string;
 
     /**
-     * Подставляет путь к файлу промпта в команду вместо маркера или добавляет флаг.
+     * Доставляет значение системного промпта в команду (fallback-команда роли),
+     * формула ENSURE_DELIVERY (exact-or-append): маркер слота системного промпта
+     * найден в команде → подстановка значения; маркера нет → дописывание пары
+     * «флаг + значение». Маркер и флаг — знание слот-контракта, их дом — модуль
+     * AgentRunner (таблица «тип → маркер → флаг → семантика» в PHPDoc
+     * CommandProfileSlotEnum): строковые литералы маркера и флага здесь не
+     * возникают, флаг выбирается по имени runner'а внутри модуля.
      *
-     * @param list<string> $command
+     * @param list<string> $command fallback-команда роли
+     * @param string $runnerName имя runner'а fallback-команды (выбирает флаг доставки)
+     * @param string $systemPromptPath путь к файлу системного промпта
+     *
      * @return list<string>
+     *
+     * @throws \RuntimeException нарушение слот-контракта (повтор слота финального
+     *         промпта; доменное исключение AgentRunner транслировано в
+     *         Application-исключение с деталями: имя слота, число вхождений)
      */
-    public function resolveSlot(
+    public function deliverSystemPrompt(
         array $command,
-        string $marker,
-        string $sessionFilePath,
-        string $fallbackKey,
+        string $runnerName,
+        string $systemPromptPath,
     ): array;
 }

@@ -264,7 +264,7 @@ Circuit breaker is open for runner "pi". CircuitBreaker(state=open, failures=5/5
            - --full-auto
    ```
 
-3. Слот `@system-prompt` в fallback-команде автоматически резолвится в путь к `prompt_file` роли через `PromptFormatterInterface::resolveSlot()`.
+3. Доставка значения системного промпта в fallback-команду выполняется семантически: `FormatPromptServiceInterface::deliverSystemPrompt()` → Application API модуля AgentRunner (`ResolveSlotsQuery`, политика ENSURE_DELIVERY). Слот `@system-prompt` в команде подставляется путём к `prompt_file` роли; если маркера в команде нет, пара «флаг + значение» дописывается по runner-контракту (pi — `--system-prompt <путь>`, codex — `-c model_instructions_file="<путь>"`; см. [Контракт командных профилей](roles.md)).
 
 4. При ошибке резервного запуска — `ResolveChainRunnerService` возвращает `null`, шаг считается упавшим.
 

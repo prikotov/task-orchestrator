@@ -34,17 +34,6 @@ interface DynamicLoopPromptFormatterInterface
         ?string $challenge,
     ): string;
 
-    /**
-     * @param array<string> $command
-     * @return list<string>
-     */
-    public function resolveSlot(
-        array $command,
-        string $marker,
-        string $sessionFilePath,
-        string $fallbackKey,
-    ): array;
-
     public function buildAgentInvocation(
         DynamicLoopRunRequestVo $request,
         string $userPromptFile,

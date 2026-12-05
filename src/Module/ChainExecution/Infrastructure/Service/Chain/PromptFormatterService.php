@@ -76,34 +76,6 @@ final readonly class PromptFormatterService implements PromptFormatterInterface
         return $userPrompt;
     }
 
-    /**
-     * @param array<string> $command
-     * @return list<string>
-     */
-    #[Override]
-    public function resolveSlot(
-        array $command,
-        string $marker,
-        string $sessionFilePath,
-        string $fallbackKey,
-    ): array {
-        $found = false;
-        foreach ($command as $i => $value) {
-            if ($value === $marker) {
-                $command[$i] = $sessionFilePath;
-                $found = true;
-                break;
-            }
-        }
-
-        if (!$found) {
-            $command[] = $fallbackKey;
-            $command[] = $sessionFilePath;
-        }
-
-        return array_values($command);
-    }
-
     #[Override]
     public function buildAgentInvocation(
         ChainRunRequestVo $request,
