@@ -3,7 +3,7 @@ type: docs
 created: 2026-12-05 11:40:37 (1796470837)
 due: 
 started: 2026-12-05 11:41:35 (1796470895)
-completed: 
+completed: 2026-12-05 11:53:56 (1796471636)
 cancelled: 
 value: V2
 complexity: C1
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/md-links-ci-drop-phpunit-report
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/552
+status: done
 ---
 
 # TASK-fix-md-links-ci-drop-phpunit-report: Ссылки на файл задачи в отчёте ревью ci-drop-phpunit — по ID, без относительного пути
@@ -97,10 +97,10 @@ php vendor/bin/todo-md validate
 - Правки и файл задачи остаются незакоммиченными; коммит, push, PR, перевод в `done` — за тимлидом.
 
 ## 8. Источники (Sources)
-- [agent-report/SKILL.md](../docs/agents/skills/agent-report/SKILL.md) — правило «задача по ID, без относительного пути» (PR #538).
-- [RETRO-ROADMAP.md](../docs/agents/team-retro/RETRO-ROADMAP.md) — серия «ссылки на задачи и md-links».
+- [agent-report/SKILL.md](../../docs/agents/skills/agent-report/SKILL.md) — правило «задача по ID, без относительного пути» (PR #538).
+- [RETRO-ROADMAP.md](../../docs/agents/team-retro/RETRO-ROADMAP.md) — серия «ссылки на задачи и md-links».
 - Прецедент формата замены: PR #539 (сквош-коммит `de0edad1` в `main`; исходный коммит ветки `b104f2e9` недоступен после сквоша).
-- [AGENTS.md](AGENTS.md) (правила `todo/`), [AGENTS_TASK_WRITING_GUIDE.md](../docs/todo-md/AGENTS_TASK_WRITING_GUIDE.md) — Definition of Ready и структура задачи.
+- [AGENTS.md](../AGENTS.md) (правила `todo/`), [AGENTS_TASK_WRITING_GUIDE.md](../../docs/todo-md/AGENTS_TASK_WRITING_GUIDE.md) — Definition of Ready и структура задачи.
 
 ## 9. Комментарии (Comments)
 
@@ -113,3 +113,4 @@ php vendor/bin/todo-md validate
 | 2026-12-05 11:40:37 (1796470837) | Технический писатель Остап (pi@glm-5.3-flash~high) | Создание задачи |
 | 2026-12-05 11:42:52 (1796470972) | Технический писатель Остап (pi@glm-5.3-flash~high) | Реализация: 25 ссылок на файл задачи в отчёте ревью заменены на plain-упоминания (формат b104f2e9); make md-links/validate-todo/validate-language — exit 0 |
 | 2026-12-05 11:52:27 (1796471547) | Тимлид Алекс (pi@glm-5.4~high) | Правка тимлида по ревью (Пуаро, 2026-12-05): счётчики ссылок исправлены (31 ссылка, 13 из них с именем без -duplicate); прецедент указан как PR #539 (сквош-коммит de0edad1); ожидаемый вывод make md-links приведён к фактическому; этап RV пройден |
+| 2026-12-05 11:53:56 (1796471636) | Тимлид Алекс (pi@glm-5.4~high) | Задача переведена в done: правка, постановка и отчёт ревью закоммичены (50a99d6c), PR #552 открыт от имени бота; merge — только после явного подтверждения владельца |
