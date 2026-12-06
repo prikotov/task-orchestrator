@@ -90,7 +90,7 @@ chains:
 ```bash
 php vendor/bin/task-orchestrator agent:orchestrate \
   "哪些模組應從 AgentRunner 中分離？" \
-  --chain=brainstorm
+  --chain=brainstorm --complexity C3
 ```
 
 詳細資訊：[鏈條文件](docs/guide/chains.md)、[可靠性](docs/guide/reliability.md)。配置範例：[`config/chains.yaml`](config/chains.yaml)。
@@ -199,10 +199,10 @@ chains:
       - { type: quality_gate, command: "vendor/bin/phpunit", label: "Tests", timeout_seconds: 120 }
 ```
 
-從專案根目錄執行：
+從專案根目錄執行（必須指定複雜度等級：`--complexity C0–C5` 或 `--task-id TASK-*`）：
 
 ```bash
-php vendor/bin/task-orchestrator agent:orchestrate "Add user registration endpoint"
+php vendor/bin/task-orchestrator agent:orchestrate "Add user registration endpoint" --complexity C2
 ```
 
 不啟動鏈條也能檢查已配置角色的連通性：

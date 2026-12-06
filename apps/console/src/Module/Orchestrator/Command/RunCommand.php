@@ -54,8 +54,8 @@ final class RunCommand extends Command
             ->addOption(self::OPT_NO_CONTEXT_FILES, null, InputOption::VALUE_NONE, 'Отключить автоматическую загрузку контекстных файлов (AGENTS.md, CLAUDE.md)')
             ->addOption(self::OPT_TIMEOUT, null, InputOption::VALUE_OPTIONAL, 'Таймаут выполнения агента в секундах (0 = без лимита)', '300')
             ->addOption(self::OPT_CONTEXT, null, InputOption::VALUE_OPTIONAL, 'Дополнительный контекст для агента (JSON-строка)')
-            ->addOption(self::OPT_COMPLEXITY, null, InputOption::VALUE_REQUIRED, 'Явная сложность задачи C0-C5: выбирает команду роли из commands_by_complexity (по умолчанию C3)')
-            ->addOption(self::OPT_TASK_ID, null, InputOption::VALUE_OPTIONAL, 'Идентификатор задачи TASK-*: сложность читается из поля complexity файла todo/<id>.todo.md (todo/, done/, backlog/, cancelled/)');
+            ->addOption(self::OPT_COMPLEXITY, null, InputOption::VALUE_REQUIRED, 'Явная сложность задачи C0-C5: выбирает команду роли из commands_by_complexity; без источника уровня (--complexity или --task-id) запуск завершается ошибкой')
+            ->addOption(self::OPT_TASK_ID, null, InputOption::VALUE_OPTIONAL, 'Идентификатор задачи TASK-*: сложность читается из обязательного поля complexity файла todo/<id>.todo.md (todo/, done/, backlog/, cancelled/)');
     }
 
     #[Override]

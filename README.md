@@ -90,7 +90,7 @@ chains:
 ```bash
 php vendor/bin/task-orchestrator agent:orchestrate \
   "Какие модули выделить из AgentRunner?" \
-  --chain=brainstorm
+  --chain=brainstorm --complexity C3
 ```
 
 Подробности: [документация цепочек](docs/guide/chains.md), [надёжность](docs/guide/reliability.md). Пример конфига: [`config/chains.yaml`](config/chains.yaml).
@@ -199,10 +199,10 @@ chains:
       - { type: quality_gate, command: "vendor/bin/phpunit", label: "Tests", timeout_seconds: 120 }
 ```
 
-Запуск из корня проекта:
+Запуск из корня проекта (уровень сложности обязателен: `--complexity C0–C5` или `--task-id TASK-*`):
 
 ```bash
-php vendor/bin/task-orchestrator agent:orchestrate "Add user registration endpoint"
+php vendor/bin/task-orchestrator agent:orchestrate "Add user registration endpoint" --complexity C2
 ```
 
 Проверка запуска настроенных ролей из chains.yaml без запуска цепочки:

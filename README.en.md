@@ -90,7 +90,7 @@ chains:
 ```bash
 php vendor/bin/task-orchestrator agent:orchestrate \
   "Which modules should be extracted from AgentRunner?" \
-  --chain=brainstorm
+  --chain=brainstorm --complexity C3
 ```
 
 Details: [chains documentation](docs/guide/chains.md), [reliability](docs/guide/reliability.md). Example config: [`config/chains.yaml`](config/chains.yaml).
@@ -199,10 +199,10 @@ chains:
       - { type: quality_gate, command: "vendor/bin/phpunit", label: "Tests", timeout_seconds: 120 }
 ```
 
-Run from the project root:
+Run from the project root (complexity level is required: `--complexity C0–C5` or `--task-id TASK-*`):
 
 ```bash
-php vendor/bin/task-orchestrator agent:orchestrate "Add user registration endpoint"
+php vendor/bin/task-orchestrator agent:orchestrate "Add user registration endpoint" --complexity C2
 ```
 
 Check configured role connectivity without running a chain:

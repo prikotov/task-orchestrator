@@ -351,10 +351,10 @@ bin/console agent:runners
 ### Показать план без запуска
 
 ```bash
-vendor/bin/task-orchestrator agent:orchestrate "Test task" --chain=implement --dry-run
+vendor/bin/task-orchestrator agent:orchestrate "Test task" --chain=implement --dry-run --complexity C2
 ```
 
-Выводит список шагов цепочки с ролями и запускателями без фактического запуска.
+Выводит список шагов цепочки с ролями и запускателями без фактического запуска и строку выбранного уровня `Complexity: C2`. Уровень для `--dry-run` обязателен, как и для реального запуска.
 
 ### Проверка запуска ролей из chains.yaml (`validate:connectivity`)
 
@@ -368,17 +368,43 @@ vendor/bin/task-orchestrator validate:connectivity --role=system_analyst_sherloc
 ### Ручной запуск одного агента
 
 ```bash
-bin/console agent:run --role=system_analyst_sherlock --task="Analyze codebase"
+bin/console agent:run --role=system_analyst_sherlock --task="Analyze codebase" --complexity C3
 ```
 
 Команда агента резолвится из командного профиля роли в `config/chains.yaml`
-(`command_profile`/`commands_by_complexity`); уровень сложности — `--complexity C0-C5`
-(по умолчанию C3) или `--task-id TASK-*` (из файла задачи). Роль без командного
+(`command_profile`/`commands_by_complexity`); уровень сложности обязателен: `--complexity C0-C5`
+или `--task-id TASK-*` (из обязательного поля `complexity` файла задачи). Роль без командного
 профиля — ошибка запуска; флаги `--runner`/`--model` — только проверки согласованности
 с профилем (расхождение — ошибка; профиль — единственный источник истины).
 
 Полезно для проверки, что CLI командного профиля роли корректно запускается и
 возвращает валидный JSONL.
+
+### Ошибки уровня сложности: `Complexity is required…` и `Missing complexity in task…`
+
+**Симптом 1:** `agent:orchestrate` или `agent:run` завершается без запуска цепочки/агента:
+
+```
+[ERROR] Complexity is required: pass --complexity C0-C5 or --task-id TASK-* with a complexity field.
+```
+
+Коды выхода: `5` (`invalidConfig`) у `agent:orchestrate`, `1` у `agent:run`.
+
+**Причина:** запуск без источника уровня сложности — не переданы ни `--complexity`, ни `--task-id` (молчаливая подстановка `C3` удалена). Валидация уровня срабатывает раньше поиска цепочки: `agent:orchestrate "test" --dry-run --chain=no_such_chain` без уровня даёт код `5` с этим текстом, с уровнем — код `3` (`chainNotFound`).
+
+**Решение:** передайте `--complexity C0–C5` явно или `--task-id TASK-*` (уровень читается из поля `complexity` файла задачи). Исключения: `--validate-config` (уровень не используется) и `--resume` (уровень — из `session.json`).
+
+**Симптом 2:** файл задачи найден, но уровня в нём нет:
+
+```
+[ERROR] Missing complexity in task "<TASK-ID>": expected "complexity: C0-C5" or explicit --complexity.
+```
+
+Коды выхода те же: `5` у `agent:orchestrate`, `1` у `agent:run`.
+
+**Причина:** у файла `todo/<TASK-ID>.todo.md` отсутствует поле `complexity` (или оно пустое). Уровень в таких случаях не подставляется.
+
+**Решение:** добавьте поле `complexity: C0-C5` в файл задачи (согласуйте с автором постановки) либо передайте уровень явно через `--complexity`. Явная опция принимает только строгие `C0`–`C5` (`c2` — ошибка `Invalid complexity "c2": expected C0-C5.`), поле файла читается без учёта регистра.
 
 ### Проверить журнал аудита
 

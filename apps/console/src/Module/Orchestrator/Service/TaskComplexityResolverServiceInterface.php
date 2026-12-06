@@ -11,10 +11,12 @@ use InvalidArgumentException;
  * общий для команд agent:run и agent:orchestrate (единый контракт с навыком
  * run-subagent).
  *
- * Приоритет: явная --complexity > поле complexity файла задачи --task-id > C3.
- * Сложность выбирает команду роли из отклонений commands_by_complexity
- * (см. RoleConfigVo::resolveCommandByComplexity()); отклонения применяются
- * при маппинге цепочки/профиля, до запуска любого агента.
+ * Приоритет: явная --complexity > поле complexity файла задачи --task-id >
+ * InvalidArgumentException — источника уровня по умолчанию нет, команды
+ * переводят исключение в свои коды выхода (5 у agent:orchestrate,
+ * 1 у agent:run). Сложность выбирает команду роли из отклонений
+ * commands_by_complexity (см. RoleConfigVo::resolveCommandByComplexity());
+ * отклонения применяются при маппинге цепочки/профиля, до запуска любого агента.
  *
  * База поиска файла задачи — рабочая директория (--working-dir), иначе текущая
  * директория процесса.
@@ -24,12 +26,8 @@ use InvalidArgumentException;
 interface TaskComplexityResolverServiceInterface
 {
     /**
-     * Сложность задачи по умолчанию: уровень C3 (единый контракт с навыком run-subagent).
-     */
-    public const int DEFAULT_COMPLEXITY = 3;
-
-    /**
-     * Резолвит сложность по приоритету: явная --complexity > --task-id > C3.
+     * Резолвит сложность по приоритету: явная --complexity > --task-id >
+     * InvalidArgumentException.
      *
      * @param string|null $complexityOption значение опции --complexity (null/'' — не передана)
      * @param string|null $taskId значение опции --task-id (null/'' — не передана)
@@ -37,8 +35,10 @@ interface TaskComplexityResolverServiceInterface
      *
      * @return int уровень 0–5
      *
-     * @throws InvalidArgumentException при невалидной --complexity, отсутствующем,
-     *         неоднозначном или нечитаемом файле задачи, невалидном значении complexity в нём
+     * @throws InvalidArgumentException если оба источника уровня отсутствуют
+     *         (нет --complexity и нет --task-id), при невалидной --complexity,
+     *         отсутствующем, неоднозначном или нечитаемом файле задачи,
+     *         отсутствии или невалидном значении поля complexity в нём
      */
     public function resolve(null|string $complexityOption, null|string $taskId, null|string $workingDir): int;
 
@@ -50,13 +50,14 @@ interface TaskComplexityResolverServiceInterface
     public function fromOption(string $complexityOption): int;
 
     /**
-     * Читает сложность задачи из поля complexity файла todo/<taskId>.todo.md.
+     * Читает сложность из поля complexity файла todo/<taskId>.todo.md.
      *
      * Файл ищется ровно один в todo/, todo/done/, todo/backlog/, todo/cancelled/;
-     * отсутствие поля complexity означает уровень по умолчанию (C3).
+     * поле complexity обязательно — его отсутствие означает ошибку, уровень
+     * не подставляется.
      *
-     * @throws InvalidArgumentException если файл не найден ровно один, нечитаем
-     *         или содержит невалидное значение complexity
+     * @throws InvalidArgumentException если файл не найден ровно один, нечитаем,
+     *         не содержит поля complexity или содержит невалидное значение
      */
     public function fromTaskFile(string $taskId, null|string $workingDir): int;
 }

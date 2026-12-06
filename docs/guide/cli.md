@@ -40,35 +40,39 @@ php vendor/bin/task-orchestrator agent:orchestrate <task> [options]
 | `--no-context-files` | — | Не загружать AGENTS.md/CLAUDE.md | — |
 | `--validate-config` | — | Проверить конфигурацию без запуска | — |
 | `--config` | — | Путь к файлу `chains.yaml` (переопределяет путь по умолчанию) | — |
-| `--task-id` | — | Идентификатор задачи `TASK-*`: сложность читается из поля `complexity` файла `todo/<id>.todo.md` (ищется ровно один в `todo/`, `todo/done/`, `todo/backlog/`, `todo/cancelled/`) | — |
-| `--complexity` | — | Явная сложность задачи `C0–C5` (приоритет над `--task-id`). Выбирает команду роли из отклонений `commands_by_complexity` | `C3` |
+| `--task-id` | — | Идентификатор задачи `TASK-*`: сложность читается из обязательного поля `complexity` файла `todo/<id>.todo.md` (ищется ровно один в `todo/`, `todo/done/`, `todo/backlog/`, `todo/cancelled/`); при `--resume` игнорируется | — |
+| `--complexity` | — | Явная сложность задачи `C0–C5` (приоритет над `--task-id` и уровнем `session.json` при `--resume`). Выбирает команду роли из отклонений `commands_by_complexity` | — (обязателен `--complexity` или `--task-id`)
+
+**Уровень сложности обязателен.** Запуск без `--complexity` и без `--task-id` (включая `--dry-run`) — ошибка валидации `Complexity is required: pass --complexity C0-C5 or --task-id TASK-* with a complexity field.` с кодом `5` (`invalidConfig`); план и запуск не выполняются. Файл задачи без поля `complexity` (или с пустым полем) — ошибка `Missing complexity in task "<TASK-ID>": expected "complexity: C0-C5" or explicit --complexity.` (тот же код `5`). Исключения: `--validate-config` (уровень не используется) и `--resume` (уровень — из `session.json`, `--task-id` игнорируется, явный `--complexity` — переопределение). Валидация уровня срабатывает раньше поиска цепочки: без уровня `--chain=<несуществующая>` даёт код `5` «Complexity is required…», с уровнем — код `3` (`chainNotFound`). Вывод `--dry-run` содержит строку выбранного уровня `Complexity: C<n>`. Явная опция `--complexity` принимает только строгие `C0`–`C5` (`c2` — ошибка `Invalid complexity "c2": expected C0-C5.`); поле `complexity` файла задачи читается без учёта регистра.
 
 **Примеры:**
 
 ```bash
-# Запуск цепочки "implement" с задачей
-php vendor/bin/task-orchestrator agent:orchestrate "Add user registration endpoint"
+# Запуск цепочки "implement" с задачей (уровень сложности обязателен)
+php vendor/bin/task-orchestrator agent:orchestrate "Add user registration endpoint" --complexity C2
 
-# Предварительный запуск — показать план без выполнения
-php vendor/bin/task-orchestrator agent:orchestrate "Refactor billing" --dry-run
+# Предварительный запуск — показать план без выполнения (выводит строку Complexity: C<n>)
+php vendor/bin/task-orchestrator agent:orchestrate "Refactor billing" --dry-run --complexity C2
 
 # Цепочка Dynamic с пользовательскими участниками
-php vendor/bin/task-orchestrator agent:orchestrate "Design API" -c dynamic --participants "architect,analyst" --max-rounds 5
+php vendor/bin/task-orchestrator agent:orchestrate "Design API" -c dynamic --participants "architect,analyst" --max-rounds 5 --complexity C3
 
-# Возобновление прерванной сессии
+# Возобновление прерванной сессии (уровень берётся из session.json — --complexity/--task-id не нужны)
 php vendor/bin/task-orchestrator agent:orchestrate "Fix bug" --resume var/sessions/2026-04-16_abc123
 
 # Запуск с пользовательской моделью и журналом аудита
-php vendor/bin/task-orchestrator agent:orchestrate "Add tests" -m claude-4-sonnet --audit-log var/log/audit.jsonl
+php vendor/bin/task-orchestrator agent:orchestrate "Add tests" -m claude-4-sonnet --audit-log var/log/audit.jsonl --complexity C3
 
 # Кастомный конфиг цепочек
-php vendor/bin/task-orchestrator agent:orchestrate --config=path/to/chains.yaml "Задача"
+php vendor/bin/task-orchestrator agent:orchestrate --config=path/to/chains.yaml "Задача" --complexity C2
 
-# Валидация кастомного конфига
+# Валидация кастомного конфига (уровень не требуется)
 php vendor/bin/task-orchestrator agent:orchestrate --config=path/to/chains.yaml --validate-config "check"
 
-# Сложность из файла задачи (поле complexity: C1) и явная сложность (приоритетнее)
-php vendor/bin/task-orchestrator agent:orchestrate "Implement feature" --task-id TASK-feat-payment-gateway
+# Сложность из файла задачи (поле complexity: C2) — ID должен указывать на существующий файл задачи
+php vendor/bin/task-orchestrator agent:orchestrate "Implement feature" --task-id TASK-fix-orchestrate-complexity-required
+
+# Явная сложность (приоритетнее --task-id) — C4 без связанной задачи
 php vendor/bin/task-orchestrator agent:orchestrate "Implement feature" --complexity C4
 ```
 
@@ -151,8 +155,8 @@ php vendor/bin/task-orchestrator agent:run --role=<role> --task=<task> [options]
 |---|---|---|---|
 | `--role` | `-r` | Роль агента (например, `system_analyst_sherlock`) | — (обязательный) |
 | `--task` | `-t` | Задача для агента | — (обязательный) |
-| `--complexity` | — | Явная сложность задачи C0–C5: выбирает команду роли из `commands_by_complexity` | `C3` |
-| `--task-id` | — | Идентификатор задачи `TASK-*`: сложность читается из поля `complexity` файла `todo/<id>.todo.md` (приоритет ниже `--complexity`) | — |
+| `--complexity` | — | Явная сложность задачи C0–C5 (приоритет над `--task-id`): выбирает команду роли из `commands_by_complexity` | — (обязателен `--complexity` или `--task-id`) |
+| `--task-id` | — | Идентификатор задачи `TASK-*`: сложность читается из обязательного поля `complexity` файла `todo/<id>.todo.md` (приоритет ниже `--complexity`) | — |
 | `--runner` | — | Проверка согласованности: движок командного профиля роли; совпал — no-op, отличается — ошибка запуска | — |
 | `--model` | `-m` | Проверка согласованности: модель командного профиля роли; совпала — no-op, отличается или в профиле не задана — ошибка запуска | — |
 | `--tools` | — | Список инструментов | — |
@@ -171,28 +175,32 @@ php vendor/bin/task-orchestrator agent:run --role=<role> --task=<task> [options]
 
 **Примеры:**
 
-```bash
-# Запуск аналитика (команда — из командного профиля роли, сложность C3)
-php vendor/bin/task-orchestrator agent:run -r system_analyst_sherlock -t "Analyze requirements for payment module"
+Запуск без источника уровня невозможен: без `--complexity` и без `--task-id` команда завершается ошибкой `Complexity is required: pass --complexity C0-C5 or --task-id TASK-* with a complexity field.` (код `1`) до старта профиля и раннера.
 
-# Уровень сложности C1 — включит тир commands_by_complexity (младшая модель)
+```bash
+# Запуск аналитика (команда — из командного профиля роли)
+php vendor/bin/task-orchestrator agent:run -r system_analyst_sherlock -t "Analyze requirements for payment module" --complexity C3
+
+# Уровень сложности C1 — у backend_developer_levsha есть отклонения commands_by_complexity,
+# но по лестнице C1 уходит к базовой команде уровня C3 (см. docs/guide/roles.md)
 php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Implement DTO" --complexity C1
 
-# Сложность из файла задачи (todo/TASK-123.todo.md, поле complexity)
-php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Implement DTO" --task-id TASK-123
+# Сложность из файла задачи — поле complexity файла todo/<ID>.todo.md;
+# ID должен указывать на существующий файл задачи
+php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Implement DTO" --task-id TASK-fix-orchestrate-complexity-required
 
 # Проверка согласованности: модель должна совпадать с профилем роли
-php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Implement DTO" -m glm-5.3-flash
+php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Implement DTO" -m glm-5.3-flash --complexity C3
 
 # С таймаутом 600 секунд (если роль не задаёт таймаут в chains.yaml —
 # таймаут роли приоритетнее CLI)
-php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Implement DTO" --timeout 600
+php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Implement DTO" --timeout 600 --complexity C3
 
 # С дополнительным контекстом
-php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Implement DTO" --context '{"project":"task-orchestrator","language":"PHP"}'
+php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Implement DTO" --context '{"project":"task-orchestrator","language":"PHP"}' --complexity C3
 
 # Без лимита времени
-php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Refactor module" --timeout 0
+php vendor/bin/task-orchestrator agent:run -r backend_developer_levsha -t "Refactor module" --timeout 0 --complexity C3
 ```
 
 Метрики (tokens, cost, turns) отображаются при запуске с `-v`.

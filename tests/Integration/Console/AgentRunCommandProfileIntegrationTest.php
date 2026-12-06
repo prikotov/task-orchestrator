@@ -92,6 +92,7 @@ final class AgentRunCommandProfileIntegrationTest extends TestCase
         $exitCode = $tester->execute([
             '--role' => self::ROLE,
             '--task' => 'Интеграционная проверка командного профиля',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(0, $exitCode, $tester->getDisplay());
@@ -156,6 +157,7 @@ final class AgentRunCommandProfileIntegrationTest extends TestCase
             '--role' => self::ROLE,
             '--task' => 'task',
             '--runner' => 'codex',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(1, $exitCode);
@@ -172,6 +174,7 @@ final class AgentRunCommandProfileIntegrationTest extends TestCase
             '--role' => self::ROLE,
             '--task' => 'task',
             '--model' => 'claude-4',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(1, $exitCode);
@@ -187,6 +190,7 @@ final class AgentRunCommandProfileIntegrationTest extends TestCase
         $exitCode = $tester->execute([
             '--role' => 'no_such_role',
             '--task' => 'task',
+            '--complexity' => 'C3',
         ]);
 
         self::assertSame(1, $exitCode);
