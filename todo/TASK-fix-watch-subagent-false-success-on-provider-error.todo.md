@@ -65,11 +65,11 @@ status: in_progress
 
 ## 3. Требования, MoSCoW (Requirements)
 ### 🔴 Обязательно (Must Have)
-- [ ] pi-раннер: если последнее сообщение ассистента в потоке имеет `stopReason == "error"` или непустой `errorMessage`, запуск считается неуспешным: код выхода ≠ 0, `_EXIT_REASON` — явная причина (не `success_*`), например `agent_error_event`; текст ошибки провайдера попадает в `run.log` и в вывод ошибки (с сохранением существующего маскирования секретов).
-- [ ] В RUN SUMMARY пишется `error_class=provider|agent|unknown`: `429`, `5xx`, `quota`, `overloaded`, `rate limit`, `timeout`, `Connection` → `provider`; иная ошибка ассистента → `agent`; не распознано → `unknown`. Классификация — по тексту `errorMessage`, без обращения к провайдеру.
-- [ ] Тесты в `WatchSubagentScriptTest`: фикстурный pi-раннер воспроизводит поток инцидента (message_end ассистента с `stopReason: "error"`, пустым `content`, затем `agent_end`) → `exit ≠ 0`, ожидаемый reason, `error_class=provider`, текст 429 присутствует в выводе; контрольный успешный поток — `exit 0` без изменений.
-- [ ] Codex-ветка (`turn.failed`) и существующие сценарии отказов (`missing_agent_end`, `runner_failed_event`) не меняют поведение; тесты на них зелёные.
-- [ ] README навыка: раздел «HTTP-ошибки провайдера» описывает, что отказ провайдера теперь виден как неуспех запуска с причиной.
+- [x] pi-раннер: если последнее сообщение ассистента в потоке имеет `stopReason == "error"` или непустой `errorMessage`, запуск считается неуспешным: код выхода ≠ 0, `_EXIT_REASON` — явная причина (не `success_*`), например `agent_error_event`; текст ошибки провайдера попадает в `run.log` и в вывод ошибки (с сохранением существующего маскирования секретов).
+- [x] В RUN SUMMARY пишется `error_class=provider|agent|unknown`: `429`, `5xx`, `quota`, `overloaded`, `rate limit`, `timeout`, `Connection` → `provider`; иная ошибка ассистента → `agent`; не распознано → `unknown`. Классификация — по тексту `errorMessage`, без обращения к провайдеру.
+- [x] Тесты в `WatchSubagentScriptTest`: фикстурный pi-раннер воспроизводит поток инцидента (message_end ассистента с `stopReason: "error"`, пустым `content`, затем `agent_end`) → `exit ≠ 0`, ожидаемый reason, `error_class=provider`, текст 429 присутствует в выводе; контрольный успешный поток — `exit 0` без изменений.
+- [x] Codex-ветка (`turn.failed`) и существующие сценарии отказов (`missing_agent_end`, `runner_failed_event`) не меняют поведение; тесты на них зелёные.
+- [x] README навыка: раздел «HTTP-ошибки провайдера» описывает, что отказ провайдера теперь виден как неуспех запуска с причиной.
 
 ### ⚫ Won't Have (Не будем делать)
 - Не вводить автоматический retry/fallback — отдельная задача TASK-feat-runner-provider-fallback.
@@ -77,18 +77,18 @@ status: in_progress
 - Не менять тексты существующих ошибок скрипта и фрагмента.
 
 ## 4. План реализации (Implementation Plan)
-1. [ ] Воспроизвести инцидент фикстурным pi-раннером (тест красный на текущем коде).
-2. [ ] Детект в watch-цикле/итоговой сверке: jq-фильтр по последнему `message_end` ассистента (`stopReason`, `errorMessage`, `content`).
-3. [ ] Код выхода, `_EXIT_REASON`, вывод ошибки, `error_class` в RUN SUMMARY.
-4. [ ] Тесты: инцидент, успешный поток, codex `turn.failed` — без изменений.
-5. [ ] README навыка; CHANGELOG (Fixed).
-6. [ ] `make check`.
+1. [x] Воспроизвести инцидент фикстурным pi-раннером (тест красный на текущем коде).
+2. [x] Детект в watch-цикле/итоговой сверке: jq-фильтр по последнему `message_end` ассистента (`stopReason`, `errorMessage`, `content`).
+3. [x] Код выхода, `_EXIT_REASON`, вывод ошибки, `error_class` в RUN SUMMARY.
+4. [x] Тесты: инцидент, успешный поток, codex `turn.failed` — без изменений.
+5. [x] README навыка; CHANGELOG (Fixed).
+6. [x] `make check`.
 
 ## 5. Критерии приёмки (Definition of Done)
-- [ ] Тест с потоком инцидента: `exit ≠ 0`, reason `agent_error_event` (или иной явный, зафиксированный в тесте), `error_class=provider`, текст `429` присутствует в выводе ошибки и `run.log`.
-- [ ] Существующие тесты `WatchSubagentScriptTest` зелёные без изменений ожиданий.
-- [ ] `vendor/bin/phpunit` и `vendor/bin/psalm` зелёные; `make check` зелёный.
-- [ ] README навыка обновлён; в CHANGELOG запись в `Fixed`.
+- [x] Тест с потоком инцидента: `exit ≠ 0`, reason `agent_error_event` (или иной явный, зафиксированный в тесте), `error_class=provider`, текст `429` присутствует в выводе ошибки и `run.log`.
+- [x] Существующие тесты `WatchSubagentScriptTest` зелёные без изменений ожиданий.
+- [x] `vendor/bin/phpunit` и `vendor/bin/psalm` зелёные; `make check` зелёный.
+- [x] README навыка обновлён; в CHANGELOG запись в `Fixed`.
 
 ## 6. Самопроверка (Verification)
 ```bash
