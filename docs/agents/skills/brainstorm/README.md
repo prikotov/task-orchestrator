@@ -8,7 +8,7 @@
 
 ## Шкала C0–C5
 
-Шкала с примерами — в [`SKILL.md`](SKILL.md), Шаг 3: по ней агент оценивает предмет обсуждения, а не сложность реализации. Здесь она не дублируется.
+Шкала с примерами — в [`SKILL.md`](SKILL.md), Шаг 3 (запуск): по ней агент оценивает предмет обсуждения, а не сложность реализации. Здесь она не дублируется.
 
 ## Источники уровня и их приоритет
 
@@ -132,6 +132,6 @@ php vendor/bin/task-orchestrator agent:orchestrate "Продолжение brain
 
 ## Связанные документы
 
-- [`SKILL.md`](SKILL.md) — контракт проведения brainstorm-сессии; Шаг 3 — выбор и передача уровня.
+- [`SKILL.md`](SKILL.md) — контракт проведения brainstorm-сессии; Шаг 3 (запуск) — опции `--complexity` и `--task-id`, шкала и правила выбора уровня.
 - [`docs/guide/cli.md`](../../../guide/cli.md) — справка по `agent:orchestrate`.
 - [`docs/guide/troubleshooting.md`](../../../guide/troubleshooting.md) — разбор ошибок `Complexity is required…` и `Missing complexity in task…`.
