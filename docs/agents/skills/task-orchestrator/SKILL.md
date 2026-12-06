@@ -36,8 +36,8 @@ php vendor/bin/task-orchestrator agent:orchestrate [options] [--] <task>
 | `--timeout` | `-t` | Таймаут на шаг (секунды) | `600` |
 | `--dry-run` | — | Показать план без запуска | — |
 | `--config` | — | Путь к файлу `chains.yaml` (переопределяет путь по умолчанию) | — |
-| `--task-id` | — | Идентификатор задачи `TASK-*`: сложность читается из обязательного поля `complexity` файла `todo/<id>.todo.md` (`todo/`, `done/`, `backlog/`, `cancelled/`; файл должен найтись ровно один); при `--resume` игнорируется | — |
-| `--complexity` | — | Явная сложность задачи `C0–C5` (приоритет над `--task-id` и уровнем `session.json` при `--resume`). Выбирает команду роли из отклонений `commands_by_complexity` | — (обязателен `--complexity` или `--task-id`) |
+| `--task-id` | — | Связанная задача `TASK-*` | — |
+| `--complexity` | — | Явное указание уровня сложности `C0–C5` | — |
 | `--validate-config` | — | Проверить конфигурацию без запуска | — |
 | `--resume` | — | Путь к директории сессии для возобновления | — |
 | `--report-format` | — | Формат отчёта: `text`, `json`, `none` | `text` |
@@ -45,7 +45,7 @@ php vendor/bin/task-orchestrator agent:orchestrate [options] [--] <task>
 | `--no-audit-log` | — | Отключить аудит-логирование | — |
 | `--no-context-files` | — | Не загружать AGENTS.md/CLAUDE.md | — |
 
-Уровень сложности обязателен: передавай `--complexity C0–C5` или `--task-id TASK-*`; исключения — `--validate-config` (уровень не используется) и `--resume` (уровень — из `session.json`). Без уровня команда завершается ошибкой; `--dry-run` печатает строку `Complexity: C<n>`.
+Уровень сложности обязателен: передавай `--complexity C0–C5` или `--task-id TASK-*`. Исключения — `--validate-config` и `--resume`.
 
 Дополнительно для динамических цепочек:
 
@@ -144,7 +144,7 @@ php vendor/bin/task-orchestrator agent:orchestrate --chain=brainstorm --particip
 ### Возобновление прерванной цепочки
 
 ```bash
-# Уровень не требуется: он берётся из session.json прерванной сессии
+# Resume — уровень не требуется
 php vendor/bin/task-orchestrator agent:orchestrate --resume=var/agent/chains/implement_2026-04-24_12-30 "Продолжить"
 ```
 
