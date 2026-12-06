@@ -47,10 +47,12 @@ description: >
 ### **Шаг 3:** Запуск brainstorm
 
 ```bash
-    php vendor/bin/task-orchestrator agent:orchestrate "<тема сессии>" --chain=brainstorm [опции]
+    php vendor/bin/task-orchestrator agent:orchestrate "<тема сессии>" --chain=brainstorm (--complexity=C<n> | --task-id <ID>) [опции]
 ```
 
 > ⚠️ Опция `--chain=brainstorm` **обязательна**: по умолчанию команда запускает цепочку `implement`, а не `brainstorm`.
+
+> ⚠️ Уровень сложности сессии **обязателен**: `--complexity=C<n>` или `--task-id`. Исключение — `--resume`.
 
 Аргумент:
 
@@ -75,9 +77,26 @@ description: >
 | `--no-audit-log`   |            | Отключить audit-логирование                  | —                     | выкл                                 |
 | `--no-context-files`|           | Отключить загрузку AGENTS.md/CLAUDE.md       | —                     | выкл                                 |
 | `--resume`         |            | Путь к директории сессии для resume          | путь                  | —                                    |
+| `--complexity`     |            | Явное указание уровня сложности сессии       | `C0`–`C5`             | —                                    |
+| `--task-id`        |            | Связанная задача или эпик                    | `TASK-*`              | —                                    |
 | `--working-dir`    | `-d`       | Рабочая директория                           | путь                  | корень проекта                       |
 
 ¹ Значение по умолчанию берётся из `config/chains.yaml`, если опция не передана.
+
+**Уровень сложности сессии.** Есть связанная задача или эпик — передай `--task-id <ID>`. Нет — оцени предмет обсуждения по шкале и передай `--complexity=C<n>`.
+
+Шкала — по предмету обсуждения, а не по сложности реализации:
+
+| Уровень сложности | Предмет обсуждения | Пример |
+|---|---|---|
+| `C0` | Информационный вопрос | Какая роль ведёт глоссарий документации |
+| `C1` | Локальное решение | Формулировка раздела руководства |
+| `C2` | Несколько компонентов или альтернатив | Стратегия тестирования, паттерн retry |
+| `C3` | Межмодульная архитектура, существенные компромиссы | Контракт уровня сложности между ChainExecution и DynamicLoop |
+| `C4` | Высокая неопределённость, исследование | Оценивать ли новое направление оркестрации до исследования |
+| `C5` | Открытая исследовательская проблема | Новая модель оркестрации без проверенных гипотез |
+
+Когда уровень сложности определил ты сам (оценка по шкале, несогласие с уровнем связанной задачи, переопределение при `--resume`) — запиши обоснование в отчёте о сессии (`docs/agents/reports/<роль>/…`) или в комментариях связанной задачи.
 
 **Приоритет опций:** CLI-аргумент > значение из `config/chains.yaml` > CLI-дефолт. Если опция передана явно — она всегда побеждает.
 
@@ -85,24 +104,26 @@ description: >
 
 ```bash
     # Стандартный brainstorm
-    php vendor/bin/task-orchestrator agent:orchestrate "Какие модули выделить из AgentRunner" --chain=brainstorm
+    php vendor/bin/task-orchestrator agent:orchestrate "Какие модули выделить из AgentRunner" --chain=brainstorm --task-id TASK-fix-orchestrate-complexity-required
 
     # Переопределение участников и лимита раундов
     php vendor/bin/task-orchestrator agent:orchestrate "Стратегия тестирования" \
         --chain=brainstorm \
         --participants=system_analyst_sherlock,system_architect_gandalf,system_architect_loki \
-        --max-rounds=15
+        --max-rounds=15 \
+        --complexity=C2
 
-    # Другой фасилитатор + отчёт в файл
+    # Другой фасилитатор и отчёт в файл
     php vendor/bin/task-orchestrator agent:orchestrate "Кэширование в оркестраторе" \
         --chain=brainstorm \
         --facilitator=team_lead_alex \
         --participants=backend_developer_levsha,system_architect_gandalf \
         --report-format=text \
-        --report-file=var/sessions/brainstorm/cache-strategy-$(date +%Y-%m-%d_%H-%M-%S).md
+        --report-file=var/sessions/brainstorm/cache-strategy-$(date +%Y-%m-%d_%H-%M-%S).md \
+        --complexity=C2
 
-    # Dry run — посмотреть план без запуска
-    php vendor/bin/task-orchestrator agent:orchestrate "Паттерн retry" --chain=brainstorm --dry-run
+    # План без запуска
+    php vendor/bin/task-orchestrator agent:orchestrate "Паттерн retry" --chain=brainstorm --dry-run --complexity=C2
 
     # Resume прерванной сессии
     php vendor/bin/task-orchestrator agent:orchestrate "Продолжение brainstorm" \
@@ -136,6 +157,7 @@ Brainstorm может быть прерван по таймауту шага, и
 **Тонкости:**
 
 - Опции `--facilitator`, `--participants`, `--max-rounds`, `--topic` **игнорируются** — используются значения из прерванной сессии, сменить состав участников нельзя.
+- Уровень сложности при resume не указывается и не переоценивается; явный `--complexity` при resume — переопределение уровня сложности, укажи причину там же, где записывается обоснование (Шаг 3).
 - `--timeout` **действует** — можно увеличить таймаут, если сессия прервалась по лимиту на шаг.
 - `--max-time` **действует** — можно увеличить общее время сессии, если она прервалась по `max_time_exceeded`.
 - `--chain` **должен совпадать** с исходной цепочкой (обычно `brainstorm`).
@@ -201,6 +223,7 @@ Brainstorm может быть прерван по таймауту шага, и
 Чеклист самопроверки:
 
 - [ ] Тема конкретная и содержит контекст
+- [ ] Уровень сложности в команде запуска; обоснование записано в одном из трёх случаев (Шаг 3)
 - [ ] Участники подобраны под цель brainstorm
 - [ ] Протокол содержит все обязательные поля (повестка, решения, план действий)
 - [ ] Action Items имеют ответственных и критерии готовности

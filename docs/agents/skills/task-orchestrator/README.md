@@ -85,11 +85,56 @@ php vendor/bin/task-orchestrator validate:connectivity --dry-run
 php vendor/bin/task-orchestrator validate:connectivity --timeout=30
 ```
 
-Запустить цепочку:
+Запустить цепочку (уровень сложности обязателен: `--complexity C0–C5` или `--task-id TASK-*`):
 
 ```bash
-php vendor/bin/task-orchestrator agent:orchestrate "Ваша задача"
+php vendor/bin/task-orchestrator agent:orchestrate "Ваша задача" --complexity C2
 ```
+
+## Уровень сложности сессии
+
+Уровень сложности — обязательный параметр запуска `agent:orchestrate` и `agent:run`: без источника уровня команда завершается ошибкой до плана и запуска. Молчаливой подстановки по умолчанию нет.
+
+Источники уровня — по приоритету:
+
+1. `--complexity C0–C5` — явная опция; принимает только строгие значения (`c2` — ошибка `Invalid complexity "c2": expected C0-C5.`).
+2. Поле `complexity` файла задачи из `--task-id TASK-*` — файл ищется ровно один в `todo/`, `todo/done/`, `todo/backlog/`, `todo/cancelled/`; значение читается из front matter без учёта регистра.
+3. Источников нет — ошибка.
+
+Тексты ошибок и коды выхода (контракт общего резолвера уровня):
+
+**Нет источника уровня** — нет `--complexity` и нет `--task-id`, включая `--dry-run`. План и запуск не выполняются:
+
+```text
+Complexity is required: pass --complexity C0-C5 or --task-id TASK-* with a complexity field.
+```
+
+**Файл задачи не найден, найден неоднозначно или не читается** — уровень не подставляется:
+
+```text
+Expected exactly one task file for task "<ID>" in todo/ (todo, done, backlog, cancelled).
+```
+
+**В файле нет поля `complexity` (или оно пустое)**:
+
+```text
+Missing complexity in task "<ID>": expected "complexity: C0-C5" or explicit --complexity.
+```
+
+**Поле невалидно (вне `C0–C5`)** — уровень не подставляется:
+
+```text
+Invalid complexity "<значение>" in task "<ID>".
+```
+
+Все четыре случая дают код выхода `5` («Неверная конфигурация или аргументы») у `agent:orchestrate` и код `1` у `agent:run`. Валидация уровня срабатывает раньше поиска цепочки: несуществующий `--chain` без уровня даёт код `5` «Complexity is required…», с уровнем — код `3`.
+
+Исключения:
+
+- `--validate-config` — конфигурация проверяется без уровня (ранний выход до резолва).
+- `--resume` — уровень берётся из `session.json` прерванной сессии; `--task-id` игнорируется, явный `--complexity` — осознанное переопределение.
+
+Вывод `--dry-run` содержит строку выбранного уровня, например `Complexity: C2`.
 
 ## Конфигурация (`chains.yaml`)
 
@@ -100,7 +145,7 @@ php vendor/bin/task-orchestrator agent:orchestrate "Ваша задача"
 По умолчанию используется путь к `chains.yaml` из Symfony-конфигурации. Чтобы указать произвольный конфиг — опция `--config`:
 
 ```bash
-php vendor/bin/task-orchestrator agent:orchestrate --config=path/to/chains.yaml "Задача"
+php vendor/bin/task-orchestrator agent:orchestrate --config=path/to/chains.yaml "Задача" --complexity C2
 ```
 
 ## Устранение неполадок

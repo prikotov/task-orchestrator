@@ -17,7 +17,7 @@ description: Запуск оркестрации ИИ-агентов по цеп
 
 ## Конфигурация
 
-Цепочки описываются в `chains.yaml` — две секции: `roles` (роли агентов) и `chains` (цепочки). Подробный формат и описание всех полей — в [README.md](README.md). Полный пример конфига — в [assets/chains-example.yaml](assets/chains-example.yaml).
+Цепочки описываются в `chains.yaml` — две секции: `roles` (роли агентов) и `chains` (цепочки). Полный пример конфига — в [assets/chains-example.yaml](assets/chains-example.yaml).
 
 ## Синтаксис
 
@@ -36,14 +36,16 @@ php vendor/bin/task-orchestrator agent:orchestrate [options] [--] <task>
 | `--timeout` | `-t` | Таймаут на шаг (секунды) | `600` |
 | `--dry-run` | — | Показать план без запуска | — |
 | `--config` | — | Путь к файлу `chains.yaml` (переопределяет путь по умолчанию) | — |
-| `--task-id` | — | Идентификатор задачи `TASK-*`: сложность читается из поля `complexity` файла `todo/<id>.todo.md` (`todo/`, `done/`, `backlog/`, `cancelled/`; файл должен найтись ровно один) | — |
-| `--complexity` | — | Явная сложность задачи `C0–C5` (приоритет над `--task-id`). Выбирает команду роли из отклонений `commands_by_complexity` | `C3` |
+| `--task-id` | — | Связанная задача `TASK-*` | — |
+| `--complexity` | — | Явное указание уровня сложности `C0–C5` | — |
 | `--validate-config` | — | Проверить конфигурацию без запуска | — |
 | `--resume` | — | Путь к директории сессии для возобновления | — |
 | `--report-format` | — | Формат отчёта: `text`, `json`, `none` | `text` |
 | `--report-file` | — | Путь к файлу для записи отчёта | стандартный вывод |
 | `--no-audit-log` | — | Отключить аудит-логирование | — |
 | `--no-context-files` | — | Не загружать AGENTS.md/CLAUDE.md | — |
+
+Уровень сложности обязателен: передавай `--complexity C0–C5` или `--task-id TASK-*`. Исключения — `--validate-config` и `--resume`.
 
 Дополнительно для динамических цепочек:
 
@@ -92,15 +94,17 @@ php vendor/bin/task-orchestrator validate:connectivity --role=backend_developer_
 ### План без запуска (dry-run)
 
 ```bash
-php vendor/bin/task-orchestrator agent:orchestrate --dry-run "Создать REST API"
-php vendor/bin/task-orchestrator agent:orchestrate --dry-run --chain=analyze "Анализ архитектуры"
+php vendor/bin/task-orchestrator agent:orchestrate --dry-run --complexity=C2 "Создать REST API"
+php vendor/bin/task-orchestrator agent:orchestrate --dry-run --chain=analyze --complexity=C3 "Анализ архитектуры"
 ```
+
+Вывод содержит строку выбранного уровня, например `Complexity: C2`.
 
 ### Кастомный конфиг цепочек
 
 ```bash
 # Указать произвольный chains.yaml
-php vendor/bin/task-orchestrator agent:orchestrate --config=/path/to/chains.yaml "Задача"
+php vendor/bin/task-orchestrator agent:orchestrate --config=/path/to/chains.yaml --complexity=C2 "Задача"
 
 # Валидация кастомного конфига
 php vendor/bin/task-orchestrator agent:orchestrate --config=/path/to/chains.yaml --validate-config "check"
@@ -112,34 +116,35 @@ php vendor/bin/task-orchestrator agent:orchestrate --config=/path/to/chains.yaml
 
 ```bash
 # Полный цикл реализации (`implement`)
-php vendor/bin/task-orchestrator agent:orchestrate "Создать endpoint POST /users"
+php vendor/bin/task-orchestrator agent:orchestrate --complexity=C3 "Создать endpoint POST /users"
 
 # Анализ без реализации
-php vendor/bin/task-orchestrator agent:orchestrate --chain=analyze "Проанализировать архитектуру"
+php vendor/bin/task-orchestrator agent:orchestrate --chain=analyze --complexity=C2 "Проанализировать архитектуру"
 
 # Срочный фикс
-php vendor/bin/task-orchestrator agent:orchestrate --chain=hotfix "Исправить NPE в UserService"
+php vendor/bin/task-orchestrator agent:orchestrate --chain=hotfix --complexity=C1 "Исправить NPE в UserService"
 
 # JSON-отчёт в файл
-php vendor/bin/task-orchestrator agent:orchestrate --report-format=json --report-file=report.json "Задача"
+php vendor/bin/task-orchestrator agent:orchestrate --report-format=json --report-file=report.json --complexity=C2 "Задача"
 
 # С увеличенным таймаутом
-php vendor/bin/task-orchestrator agent:orchestrate --timeout=600 "Сложная задача"
+php vendor/bin/task-orchestrator agent:orchestrate --timeout=600 --complexity=C4 "Сложная задача"
 ```
 
 ### Dynamic-цепочка (brainstorm)
 
 ```bash
 # Со значениями по умолчанию из конфига
-php vendor/bin/task-orchestrator agent:orchestrate --chain=brainstorm "Архитектура платёжного модуля"
+php vendor/bin/task-orchestrator agent:orchestrate --chain=brainstorm --complexity=C3 "Архитектура платёжного модуля"
 
 # Переопределить участников
-php vendor/bin/task-orchestrator agent:orchestrate --chain=brainstorm --participants=dev1,dev2 "Тема"
+php vendor/bin/task-orchestrator agent:orchestrate --chain=brainstorm --participants=dev1,dev2 --complexity=C3 "Тема"
 ```
 
 ### Возобновление прерванной цепочки
 
 ```bash
+# Resume — уровень не требуется
 php vendor/bin/task-orchestrator agent:orchestrate --resume=var/agent/chains/implement_2026-04-24_12-30 "Продолжить"
 ```
 
