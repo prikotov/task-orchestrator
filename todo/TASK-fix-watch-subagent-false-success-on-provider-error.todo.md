@@ -2,7 +2,7 @@
 type: fix
 created: 2026-12-06 10:32:30 (1796553150)
 due: 
-started: 
+started: 2026-12-06 12:46:11 (1796561171)
 completed: 
 cancelled: 
 value: V2
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: 
 author: Тимлид Алекс (pi@glm-5.4~high)
-assignee: 
+assignee: Бэкендер Левша (pi)
 consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
+branch: task/watch-subagent-false-success
 pr: 
-status: todo
+status: in_progress
 ---
 
 # TASK-fix-watch-subagent-false-success-on-provider-error: Ложный успех watch-subagent.sh при отказе провайдера (429) без контента ассистента
