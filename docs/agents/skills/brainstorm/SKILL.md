@@ -103,13 +103,8 @@ description: >
 Примеры:
 
 ```bash
-    # Уровень — из связанной задачи
+    # Стандартный brainstorm — уровень из связанной задачи
     php vendor/bin/task-orchestrator agent:orchestrate "Какие модули выделить из AgentRunner" --chain=brainstorm --task-id TASK-fix-orchestrate-complexity-required
-
-    # Явные уровни по шкале C1 / C3 / C4
-    php vendor/bin/task-orchestrator agent:orchestrate "Как сформулировать раздел руководства о сложности задач" --chain=brainstorm --complexity=C1
-    php vendor/bin/task-orchestrator agent:orchestrate "Контракт уровня сложности между ChainExecution и DynamicLoop" --chain=brainstorm --complexity=C3
-    php vendor/bin/task-orchestrator agent:orchestrate "Оценивать ли новое направление оркестрации до исследования" --chain=brainstorm --complexity=C4
 
     # Переопределение участников и лимита раундов
     php vendor/bin/task-orchestrator agent:orchestrate "Стратегия тестирования" \
@@ -127,7 +122,7 @@ description: >
         --report-file=var/sessions/brainstorm/cache-strategy-$(date +%Y-%m-%d_%H-%M-%S).md \
         --complexity=C2
 
-    # План без запуска — в выводе виден выбранный уровень
+    # План без запуска
     php vendor/bin/task-orchestrator agent:orchestrate "Паттерн retry" --chain=brainstorm --dry-run --complexity=C2
 
     # Resume — уровень не указывается
