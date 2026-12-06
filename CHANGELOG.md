@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `watch-subagent.sh` (скилл `run-subagent`): файл задачи без поля `complexity` (или с пустым полем) больше не уходит на молчаливый `C0` — берётся уровень по умолчанию `C3` (именованная константа фрагмента; решение владельца 2026-12-06: автономная работа сабагентов без остановки на уточнение уровня), в `run.log` источник уровня для такого пути отмечается `source=default` (раньше были только `explicit`/`task-file`). Вводящее в заблуждение `Invalid complexity "---"` для пустого поля перед разделителем `---` front matter больше не появляется (пустое поле приравнено к отсутствующему); шаблоны разбора поля не пересекают границу строки (дословно как эталонный парсер PHP-команд `TaskComplexityResolverService::fromTaskFile()`), поэтому значение на следующей строке за пустым полем не читается — оба угла симметрично дают умолчание `C3`; невалидное непустое значение в строке поля по-прежнему даёт прежний отказ `Invalid complexity "<значение>" in task "<TASK-ID>".`. Контракт PR #479 не меняется: явный `--complexity` важнее файла задачи, отсутствие обоих источников — отказ (TASK-fix-watch-subagent-task-file-complexity-required).
 - `CodexAgentRunnerService`: исправлен путь к задаче техдолга в `@techdebt`-комментарии (`todo/backlog/TASK-techdebt-codex-user-prompt-slot.todo.md`, A-CR-5 ревью 2026-12-01).
 
 ### Changed (breaking)
