@@ -3,7 +3,7 @@ type: fix
 created: 2026-12-06 10:32:30 (1796553150)
 due: 
 started: 2026-12-06 12:46:11 (1796561171)
-completed: 
+completed: 2026-12-06 15:16:59 (1796570219)
 cancelled: 
 value: V2
 complexity: C2
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/watch-subagent-false-success
-pr: 
-status: in_progress
+pr: "#557"
+status: done
 ---
 
 # TASK-fix-watch-subagent-false-success-on-provider-error: Ложный успех watch-subagent.sh при отказе провайдера (429) без контента ассистента
@@ -118,3 +118,4 @@ make check
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-06 10:32:30 (1796553150) | Тимлид Алекс (pi@glm-5.4~high) | Создание задачи |
+| 2026-12-06 15:16:59 (1796570219) | Тимлид Алекс (pi@glm-5.4~high) | Задача выполнена: PR #557 (CI зелёный). Цикл: реализация и доработка — Левша; самопроверка; RV-F Пуаро — Change Request (SF-1: тест last-wins) → верификационное ревью апрув; запуск Пуаро на C2 упёрся в 429 insufficient_quota (фикс отработал в бою: exit 1 agent_error_event error_class=provider), ревью перезапущено с --complexity C0; QA Хаус — принято (14 сценариев). NIT-1 (матчинг classify_assistant_error) перенесён в TASK-feat-runner-provider-fallback; запись истории fallback-задачи не добавлена — legacy-формат, TASK-chore-todo-md-legacy-validation. |
