@@ -45,7 +45,7 @@ php vendor/bin/task-orchestrator agent:orchestrate [options] [--] <task>
 | `--no-audit-log` | — | Отключить аудит-логирование | — |
 | `--no-context-files` | — | Не загружать AGENTS.md/CLAUDE.md | — |
 
-**Уровень сложности обязателен.** Запуск без `--complexity` и без `--task-id` (включая `--dry-run`) — ошибка `Complexity is required: pass --complexity C0-C5 or --task-id TASK-* with a complexity field.` с кодом `5`; план и запуск не выполняются. Файл задачи без поля `complexity` (или с пустым полем) — ошибка `Missing complexity in task "<TASK-ID>": expected "complexity: C0-C5" or explicit --complexity.` (код `5`). Исключения: `--validate-config` (уровень не используется) и `--resume` (уровень — из `session.json`, `--task-id` игнорируется, явный `--complexity` — переопределение). Валидация уровня срабатывает раньше поиска цепочки (несуществующий `--chain` без уровня даёт код `5` «Complexity is required…», с уровнем — код `3`). Явная опция `--complexity` принимает только строгие `C0`–`C5` (`c2` — ошибка `Invalid complexity "c2": expected C0-C5.`), поле `complexity` файла задачи читается без учёта регистра. Вывод `--dry-run` содержит строку выбранного уровня `Complexity: C<n>`.
+Уровень сложности обязателен: передавай `--complexity C0–C5` или `--task-id TASK-*`; исключения — `--validate-config` (уровень не используется) и `--resume` (уровень — из `session.json`). Источники уровня, тексты ошибок и коды выхода — в разделе [«Уровень сложности сессии»](README.md#уровень-сложности-сессии) README.
 
 Дополнительно для динамических цепочек:
 
