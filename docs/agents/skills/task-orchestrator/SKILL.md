@@ -17,7 +17,7 @@ description: Запуск оркестрации ИИ-агентов по цеп
 
 ## Конфигурация
 
-Цепочки описываются в `chains.yaml` — две секции: `roles` (роли агентов) и `chains` (цепочки). Подробный формат и описание всех полей — в [README.md](README.md). Полный пример конфига — в [assets/chains-example.yaml](assets/chains-example.yaml).
+Цепочки описываются в `chains.yaml` — две секции: `roles` (роли агентов) и `chains` (цепочки). Полный пример конфига — в [assets/chains-example.yaml](assets/chains-example.yaml).
 
 ## Синтаксис
 
@@ -45,7 +45,7 @@ php vendor/bin/task-orchestrator agent:orchestrate [options] [--] <task>
 | `--no-audit-log` | — | Отключить аудит-логирование | — |
 | `--no-context-files` | — | Не загружать AGENTS.md/CLAUDE.md | — |
 
-Уровень сложности обязателен: передавай `--complexity C0–C5` или `--task-id TASK-*`; исключения — `--validate-config` (уровень не используется) и `--resume` (уровень — из `session.json`). Источники уровня, тексты ошибок и коды выхода — в разделе [«Уровень сложности сессии»](README.md#уровень-сложности-сессии) README.
+Уровень сложности обязателен: передавай `--complexity C0–C5` или `--task-id TASK-*`; исключения — `--validate-config` (уровень не используется) и `--resume` (уровень — из `session.json`). Без уровня команда завершается ошибкой; `--dry-run` печатает строку `Complexity: C<n>`.
 
 Дополнительно для динамических цепочек:
 
