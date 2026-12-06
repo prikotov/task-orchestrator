@@ -265,6 +265,217 @@ YAML);
     }
 
     #[Test]
+    public function resolvesDefaultC3WhenTaskFileHasNoComplexityField(): void
+    {
+        // Решение владельца (2026-12-06): файл задачи без поля complexity —
+        // запуск продолжается на умолчании C3 (не молчаливый C0 и не отказ).
+        $taskId = 'TASK-no-field';
+
+        $this->runScriptWithConsumerTask($taskId, "---\ntitle: No complexity field\n---\nBody without the field.\n");
+
+        self::assertSame('codex', trim((string) file_get_contents($this->runnerCaptureFile)));
+        $args = (string) file_get_contents($this->argsCaptureFile);
+        self::assertStringContainsString('--model mid-model', $args);
+        self::assertStringContainsString('model_reasoning_effort="medium"', $args);
+
+        // Источник уровня — default: прежний дефект давал
+        // complexity=C0 source=task-file.
+        $runLog = $this->findLatestRunLog($this->consumerTaskDir($taskId) . '/var/log');
+        self::assertNotNull($runLog);
+        self::assertStringContainsString(
+            'complexity=C3 source=default task_id=' . $taskId,
+            (string) file_get_contents($runLog),
+        );
+    }
+
+    #[Test]
+    public function resolvesDefaultC3WhenComplexityFieldIsEmptyAtTaskFileEnd(): void
+    {
+        // Пустое поле в самом конце файла приравнено к отсутствующему.
+        $taskId = 'TASK-empty-at-end';
+
+        $this->runScriptWithConsumerTask($taskId, "---\ntitle: Empty complexity\ncomplexity:\n");
+
+        $args = (string) file_get_contents($this->argsCaptureFile);
+        self::assertStringContainsString('--model mid-model', $args);
+
+        $runLog = $this->findLatestRunLog($this->consumerTaskDir($taskId) . '/var/log');
+        self::assertNotNull($runLog);
+        self::assertStringContainsString(
+            'complexity=C3 source=default task_id=' . $taskId,
+            (string) file_get_contents($runLog),
+        );
+    }
+
+    #[Test]
+    public function resolvesDefaultC3WhenComplexityFieldIsEmptyBeforeFrontMatterDelimiter(): void
+    {
+        // Раньше этот случай давал вводящее в заблуждение
+        // `Invalid complexity "---"`: `\s*` в шаблоне пересекал границу строки
+        // и захватывал разделитель front matter как «значение».
+        $taskId = 'TASK-empty-before-delimiter';
+
+        $process = $this->runScriptWithConsumerTask($taskId, "---\ncomplexity:\n---\nBody.\n");
+
+        self::assertStringNotContainsString('Invalid complexity', $process->getErrorOutput());
+        $args = (string) file_get_contents($this->argsCaptureFile);
+        self::assertStringContainsString('--model mid-model', $args);
+
+        $runLog = $this->findLatestRunLog($this->consumerTaskDir($taskId) . '/var/log');
+        self::assertNotNull($runLog);
+        self::assertStringContainsString(
+            'complexity=C3 source=default task_id=' . $taskId,
+            (string) file_get_contents($runLog),
+        );
+    }
+
+    #[Test]
+    public function resolvesDefaultC3WhenLevelLikeTokenFollowsEmptyFieldOnNextLine(): void
+    {
+        // Асимметрия шаблонов (ревью Локи №1(а), Пуаро R-1): раньше первый
+        // шаблон (`\s*`) пересекал границу строки и читал `C2` со следующей
+        // строки как task-file. Теперь оба шаблона line-safe (как эталонный
+        // парсер TaskComplexityResolverService): пустое поле = отсутствующее,
+        // независимо от содержимого следующей строки — default C3.
+        $taskId = 'TASK-empty-next-line-level';
+
+        $this->runScriptWithConsumerTask($taskId, "---\ncomplexity:\nC2\n---\nBody.\n");
+
+        $args = (string) file_get_contents($this->argsCaptureFile);
+        self::assertStringContainsString('--model mid-model', $args);
+
+        $runLog = $this->findLatestRunLog($this->consumerTaskDir($taskId) . '/var/log');
+        self::assertNotNull($runLog);
+        self::assertStringContainsString(
+            'complexity=C3 source=default task_id=' . $taskId,
+            (string) file_get_contents($runLog),
+        );
+    }
+
+    #[Test]
+    public function resolvesDefaultC3WhenForeignTokenFollowsEmptyFieldOnNextLine(): void
+    {
+        // Симметричный угол (ревью Локи №1(а), Пуаро R-1): посторонний токен на
+        // следующей строке за пустым полем не делает поле «невалидным» — до
+        // сужения шаблонов этот случай давал отказ `Invalid complexity "abc"`;
+        // теперь оба угла ведут себя одинаково: поле пустое = отсутствующее.
+        $taskId = 'TASK-empty-next-line-foreign';
+
+        $process = $this->runScriptWithConsumerTask($taskId, "---\ncomplexity:\nabc\n---\nBody.\n");
+
+        self::assertStringNotContainsString('Invalid complexity', $process->getErrorOutput());
+        $args = (string) file_get_contents($this->argsCaptureFile);
+        self::assertStringContainsString('--model mid-model', $args);
+
+        $runLog = $this->findLatestRunLog($this->consumerTaskDir($taskId) . '/var/log');
+        self::assertNotNull($runLog);
+        self::assertStringContainsString(
+            'complexity=C3 source=default task_id=' . $taskId,
+            (string) file_get_contents($runLog),
+        );
+    }
+
+    #[Test]
+    public function selectsTaskFileComplexityWhenFieldIsValid(): void
+    {
+        $taskId = 'TASK-valid-field';
+
+        $this->runScriptWithConsumerTask($taskId, "---\ncomplexity: C4\n---\nBody.\n");
+
+        $args = (string) file_get_contents($this->argsCaptureFile);
+        self::assertStringContainsString('--model high-model', $args);
+        self::assertStringContainsString('model_reasoning_effort="high"', $args);
+
+        $runLog = $this->findLatestRunLog($this->consumerTaskDir($taskId) . '/var/log');
+        self::assertNotNull($runLog);
+        self::assertStringContainsString(
+            'complexity=C4 source=task-file task_id=' . $taskId,
+            (string) file_get_contents($runLog),
+        );
+    }
+
+    #[Test]
+    public function readsValidComplexityFieldWithCrlfAndTabPadding(): void
+    {
+        // Line-safe шаблоны сохраняют совместимость валидного поля с CRLF и
+        // табами (`[ \t]*\r?$` — матрица «поле есть и валидно — без изменений»;
+        // раньше эта совместимость обеспечивалась пересекающим строку `\s*`).
+        $taskId = 'TASK-valid-crlf-tabs';
+
+        $this->runScriptWithConsumerTask($taskId, "---\r\ncomplexity:\tC2\t\r\n---\r\nBody.\r\n");
+
+        $args = (string) file_get_contents($this->argsCaptureFile);
+        self::assertStringContainsString('--model low-model', $args);
+
+        $runLog = $this->findLatestRunLog($this->consumerTaskDir($taskId) . '/var/log');
+        self::assertNotNull($runLog);
+        self::assertStringContainsString(
+            'complexity=C2 source=task-file task_id=' . $taskId,
+            (string) file_get_contents($runLog),
+        );
+    }
+
+    #[Test]
+    public function failsFastWhenTaskComplexityFieldIsInvalid(): void
+    {
+        // Невалидное непустое поле — прежний отказ (текст и exit-код не менялись).
+        $taskId = 'TASK-invalid-field';
+
+        $process = $this->runScriptWithConsumerTask(
+            $taskId,
+            "---\ncomplexity: abc\n---\nBody.\n",
+            expectSuccess: false,
+        );
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString(
+            'Invalid complexity "abc" in task "' . $taskId . '".',
+            $process->getErrorOutput(),
+        );
+        self::assertFileDoesNotExist($this->runnerCaptureFile);
+    }
+
+    #[Test]
+    public function failsFastWhenTaskFileIsMissing(): void
+    {
+        $taskId = 'TASK-absent';
+
+        $process = $this->runScriptWithConsumerTask($taskId, null, expectSuccess: false);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString(
+            'Expected exactly one file for task "' . $taskId . '".',
+            $process->getErrorOutput(),
+        );
+        self::assertFileDoesNotExist($this->runnerCaptureFile);
+    }
+
+    #[Test]
+    public function prefersExplicitComplexityOverTaskFileWithoutField(): void
+    {
+        // Явный --complexity важнее файла задачи (контракт PR #479): файл без
+        // поля не влияет, источник — explicit.
+        $taskId = 'TASK-explicit-over-file';
+
+        $this->runScriptWithConsumerTask(
+            $taskId,
+            "---\ntitle: No complexity field\n---\nBody without the field.\n",
+            arguments: ['--complexity', 'C2'],
+        );
+
+        $args = (string) file_get_contents($this->argsCaptureFile);
+        self::assertStringContainsString('--model low-model', $args);
+        self::assertStringContainsString('model_reasoning_effort="low"', $args);
+
+        $runLog = $this->findLatestRunLog($this->consumerTaskDir($taskId) . '/var/log');
+        self::assertNotNull($runLog);
+        self::assertStringContainsString(
+            'complexity=C2 source=explicit task_id=' . $taskId,
+            (string) file_get_contents($runLog),
+        );
+    }
+
+    #[Test]
     public function roleSystemPromptFileOverrideReplacesPackagedPromptForPiRunner(): void
     {
         // Контракт v2: слоты профиля подставляются дословно; без слота @system-prompt
@@ -1389,6 +1600,112 @@ YAML);
         }
 
         return $process;
+    }
+
+    /**
+     * Запуск скрипта в «проекте-потребителе» (симуляция Composer-установки,
+     * ориентир — usesConsumerProjectRoleProfileWhenInstalledThroughComposer):
+     * PROJECT_ROOT скрипта — временный каталог потребителя, поэтому файл задачи
+     * для --task-id ищется в его todo/, а не в репозитории пакета.
+     *
+     * Конфигурация роли различает тиры: умолчание C3 → mid-model, поле файла
+     * C4 → high-model, явный --complexity C2 → low-model.
+     *
+     * --task-id передаётся всегда: без него helper runScript() подставил бы
+     * --complexity C3 и замаскировал путь по умолчанию.
+     *
+     * @param list<string> $arguments дополнительные аргументы (например,
+     *        ['--complexity', 'C2']) перед обязательным позиционным промптом
+     */
+    private function runScriptWithConsumerTask(
+        string $taskId,
+        ?string $taskContent,
+        array $arguments = [],
+        bool $expectSuccess = true,
+    ): Process {
+        $projectRoot = dirname(__DIR__, 6);
+        $consumerRoot = $this->consumerTaskDir($taskId);
+        $vendorDir = $consumerRoot . '/vendor';
+        $installedSkillDir = $vendorDir . '/prikotov/task-orchestrator/docs/agents/skills/run-subagent';
+        $consumerRoleFile = $consumerRoot . '/docs/agents/roles/team/backend_developer_levsha.ru.md';
+        $consumerConfig = $consumerRoot . '/config/chains.yaml';
+
+        mkdir($installedSkillDir . '/scripts', 0777, true);
+        mkdir(dirname($consumerRoleFile), 0777, true);
+        mkdir(dirname($consumerConfig), 0777, true);
+        mkdir($consumerRoot . '/todo', 0777, true);
+        copy(
+            $projectRoot . '/docs/agents/skills/run-subagent/scripts/watch-subagent.sh',
+            $installedSkillDir . '/scripts/watch-subagent.sh',
+        );
+        copy(
+            $projectRoot . '/docs/agents/skills/run-subagent/scripts/subagent_system.txt',
+            $installedSkillDir . '/scripts/subagent_system.txt',
+        );
+        chmod($installedSkillDir . '/scripts/watch-subagent.sh', 0755);
+        symlink($projectRoot . '/vendor/autoload.php', $vendorDir . '/autoload.php');
+
+        file_put_contents($consumerRoleFile, "# Consumer role\n");
+        file_put_contents($consumerConfig, <<<'YAML'
+command_profiles:
+  role_low:
+    command: [codex, exec, --json, --model, low-model, -c, 'model_reasoning_effort="low"']
+  role_mid:
+    command: [codex, exec, --json, --model, mid-model, -c, 'model_reasoning_effort="medium"']
+  role_high:
+    command: [codex, exec, --json, --model, high-model, -c, 'model_reasoning_effort="high"']
+roles:
+  backend_developer_levsha:
+    commands_by_complexity:
+      C2: role_low
+      C3: role_mid
+      C4: role_high
+YAML);
+        if ($taskContent !== null) {
+            file_put_contents($consumerRoot . '/todo/' . $taskId . '.todo.md', $taskContent);
+        }
+
+        $process = new Process(
+            [
+                $installedSkillDir . '/scripts/watch-subagent.sh',
+                '-s',
+                '2',
+                '-t',
+                '2',
+                '-m',
+                '4',
+                '-r',
+                $consumerRoleFile,
+                '--task-id',
+                $taskId,
+                ...$arguments,
+                'Consumer task file scenario',
+            ],
+            $consumerRoot,
+            [
+                'PATH' => $this->fakeBinDir . PATH_SEPARATOR . (getenv('PATH') ?: ''),
+                'RUNNER_CAPTURE_FILE' => $this->runnerCaptureFile,
+                'ARGS_CAPTURE_FILE' => $this->argsCaptureFile,
+                'STDIN_CAPTURE_FILE' => $this->stdinCaptureFile,
+                'WATCH_LOG_DIR' => $consumerRoot . '/var/log',
+            ],
+        );
+        $process->setTimeout(10);
+        $process->run();
+
+        if ($expectSuccess) {
+            self::assertTrue(
+                $process->isSuccessful(),
+                $process->getErrorOutput() . $process->getOutput(),
+            );
+        }
+
+        return $process;
+    }
+
+    private function consumerTaskDir(string $taskId): string
+    {
+        return $this->tempDir . '/consumer-task-' . $taskId;
     }
 
     private function writeFakeRunner(string $name): void

@@ -301,13 +301,25 @@ try {
     exit(2);
 }
 
-$complexity = 0;
+// Уровень сложности по умолчанию для файла задачи без поля `complexity` (или
+// с пустым полем). Решение владельца (2026-12-06): сабагенты работают
+// автономно, без остановки на уточнение уровня, — средний C3 вместо прежнего
+// молчаливого C0. Отказ запуска для этого случая не вводится.
+// Связь с резолвом команды ниже: базовый command_profile роли регистрируется
+// под тиром 'C' . DEFAULT_TASK_COMPLEXITY — один инвариант «файл задачи без
+// поля → базовая команда роли» (README: «базовый command_profile соответствует
+// C3»). Смена значения константы переносит и тир базовой команды.
+const DEFAULT_TASK_COMPLEXITY = 3;
+
+$complexity = DEFAULT_TASK_COMPLEXITY;
+$complexitySource = 'default';
 if ($complexityOption !== '') {
     if (preg_match('/^C[0-5]$/', $complexityOption) !== 1) {
         fwrite(STDERR, sprintf('Invalid complexity "%s": expected C0-C5.\n', $complexityOption));
         exit(2);
     }
     $complexity = (int) substr($complexityOption, 1);
+    $complexitySource = 'explicit';
 } elseif ($taskId !== '') {
     $paths = glob(rtrim($projectRoot, '/') . '/todo/{,done/,backlog/,cancelled/}' . $taskId . '.todo.md', GLOB_BRACE);
     if ($paths === false || count($paths) !== 1) {
@@ -319,9 +331,20 @@ if ($complexityOption !== '') {
         fwrite(STDERR, sprintf('Unable to read task "%s".\n', $taskId));
         exit(2);
     }
-    if (preg_match('/^complexity:\s*(C[0-5])\s*$/mi', $content, $matches) === 1) {
+    // Оба шаблона line-safe и дословно совпадают с эталонным парсером
+    // PHP-команд TaskComplexityResolverService::fromTaskFile(): классы [ \t]
+    // и \r? не пересекают границу строки. Следствия (симметричны для обоих
+    // шаблонов): пустое поле приравнено к отсутствующему — прежний
+    // `Invalid complexity "---"` за разделителем front matter исчез, а
+    // значение на следующей строке за пустым полем больше не читается (раньше
+    // `\s*` первого шаблона принимало `C2` со следующей строки как task-file,
+    // а `abc` в том же углу давало отказ) — в обоих углах остаёмся на
+    // DEFAULT_TASK_COMPLEXITY, источник — default. Невалидное непустое
+    // значение в строке поля — прежний отказ.
+    if (preg_match('/^complexity:[ \t]*(C[0-5])[ \t]*\r?$/mi', $content, $matches) === 1) {
         $complexity = (int) substr($matches[1], 1);
-    } elseif (preg_match('/^complexity:\s*(\S+)\s*$/mi', $content, $matches) === 1) {
+        $complexitySource = 'task-file';
+    } elseif (preg_match('/^complexity:[ \t]*(\S+)[ \t]*\r?$/mi', $content, $matches) === 1) {
         fwrite(STDERR, sprintf('Invalid complexity "%s" in task "%s".\n', $matches[1], $taskId));
         exit(2);
     }
@@ -342,8 +365,11 @@ $resolveProfile = static function (mixed $command) use ($profiles): array {
 try {
     $command = $resolveProfile($role['command_profile'] ?? $role['command'] ?? []);
     $commands = $role['commands_by_complexity'] ?? [];
-    if ($command !== [] && !isset($commands['C3'])) {
-        $commands['C3'] = $command;
+    // Базовый профиль роли = команда уровня умолчания: ключ производный от
+    // DEFAULT_TASK_COMPLEXITY (см. выше), не самостоятельная литера «C3» —
+    // константа и маппинг не могут разойтись незаметно.
+    if ($command !== [] && !isset($commands['C' . DEFAULT_TASK_COMPLEXITY])) {
+        $commands['C' . DEFAULT_TASK_COMPLEXITY] = $command;
     }
     $selected = $command;
     $found = false;
@@ -430,6 +456,20 @@ $extractReasoning = static function (array $command) use ($extractOption, $extra
     return '';
 };
 
+// ============================================================================
+// КОНТРАКТ ВЫВОДА ФРАГМЕНТА: ровно 8 строк, позиционный протокол — bash-сторона
+// читает sed -n 'Np' (зеркальный блок-комментарий — в apply_role_profile_defaults):
+//   1: runner (basename исполняемого из команды профиля)
+//   2: provider (--provider; пусто — не задан)
+//   3: model (--model)
+//   4: reasoning (--thinking/--reasoning или model_reasoning_effort)
+//   5: system_prompt_file (пусто — использовать упакованный subagent_system.txt)
+//   6: резолв-уровень C<n>
+//   7: base64(NUL-разделённая команда профиля); пусто = профиля нет → fail-fast
+//   8: источник уровня explicit|task-file|default; пустой/посторонний → fail-fast
+// Изменение числа или порядка строк — ломающее изменение контракта: стражи
+// bash-стороны (строки 7 и 8) пресекают дрейф до старта раннера.
+// ============================================================================
 echo $extractRunner($command), "\n";
 echo trim($extractOption($command, ['--provider']), "\"'"), "\n";
 echo trim($extractOption($command, ['--model']), "\"'"), "\n";
@@ -445,6 +485,11 @@ echo 'C', $complexity, "\n";
 // @append-system-prompt, @user-prompt). Пустая строка = профиля нет
 // → fail-fast на bash-стороне.
 echo base64_encode(implode("\0", $command)), "\n";
+// Строка 8: источник резолв-уровня (explicit|task-file|default) — bash-обвязка
+// читает её в COMPLEXITY_SOURCE для строки source= в RUN START. Только фрагмент
+// различает «поле в файле задачи» и «уровень по умолчанию C3»: bash-валидация
+// знает лишь explicit/task-file.
+echo $complexitySource, "\n";
 PHP
 }
 
@@ -455,6 +500,17 @@ apply_role_profile_defaults() {
     local profile_command_b64
 
     profile_output="$(load_role_profile "$role_name")" || exit 1
+
+    # ============================================================================
+    # КОНТРАКТ ВЫВОДА ФРАГМЕНТА: ровно 8 строк, позиционный протокол sed -n 'Np'
+    # (зеркальный блок-комментарий — в конце PHP-фрагмента load_role_profile):
+    #   1 runner | 2 provider | 3 model | 4 reasoning | 5 system_prompt_file
+    #   6 резолв-уровень C<n> | 7 base64(NUL-команда профиля)
+    #   8 источник уровня explicit|task-file|default
+    # Изменение числа или порядка строк — ломающее изменение контракта: стражи
+    # ниже (строка 7 пуста / строка 8 вне словаря) пресекают дрейф до старта
+    # раннера.
+    # ============================================================================
     profile_runner="$(sed -n '1p' <<< "$profile_output")"
     profile_provider="$(sed -n '2p' <<< "$profile_output")"
     profile_model="$(sed -n '3p' <<< "$profile_output")"
@@ -463,6 +519,21 @@ apply_role_profile_defaults() {
     # Глобальная (не local): читается в RUN START. Пусто, если профиль недоступен —
     # load_role_profile завершится с ошибкой раньше.
     PROFILE_COMPLEXITY="$(sed -n '6p' <<< "$profile_output")"
+
+    # Глобальная (не local): источник резолв-уровня (explicit|task-file|default) —
+    # строка 8 вывода фрагмента; перезаписывает предварительную оценку
+    # COMPLEXITY_SOURCE из bash-валидации выше: только фрагмент различает
+    # «поле в файле задачи» и «уровень по умолчанию C3». Читается в RUN START.
+    COMPLEXITY_SOURCE="$(sed -n '8p' <<< "$profile_output")"
+    # Страж строки 8: дрейф вывода фрагмента (строку убрали/переставили) иначе
+    # молча дал бы пустой source= в run.log — а словарь source= разбирают ретро
+    # и постмортемы. Симметрично стражу строки 7 ниже — fail-fast до старта
+    # раннера. Сегодня случай недостижим: фрагмент всегда печатает строку 8
+    # одним из трёх литералов (все отказные пути выходят раньше).
+    if [[ -z "$COMPLEXITY_SOURCE" || ! "$COMPLEXITY_SOURCE" =~ ^(explicit|task-file|default)$ ]]; then
+        echo "Ошибка: источник уровня сложности (строка 8 вывода профиля) пуст или вне словаря explicit|task-file|default: '$COMPLEXITY_SOURCE' — проверьте контракт вывода фрагмента строк 1–8" >&2
+        exit 1
+    fi
 
     # Глобальные: резолвнутая команда профиля (строка 7) и её исполняемый файл.
     # PROFILE_PROVIDER/MODEL/REASONING — метаданные из профиля (run-лог, отчёты,

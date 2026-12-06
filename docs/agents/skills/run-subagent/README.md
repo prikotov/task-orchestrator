@@ -58,7 +58,8 @@ docs/agents/skills/run-subagent/
 | `--complexity` вне `C0–C5` | «Ошибка: --complexity ожидает значение C0-C5, получено: '…'» |
 | Файл задачи не найден / неоднозначен / не читается | `Expected exactly one file for task "<TASK-ID>".` / `Unable to read task "<TASK-ID>".` |
 | Поле `complexity` невалидно (вне `C0–C5`) | `Invalid complexity "<значение>" in task "<TASK-ID>".` |
-| Поля нет или оно пустое | ⚠️ известный дефект: профиль молча выбирается на уровне `C0` — чинится задачей `TASK-fix-watch-subagent-task-file-complexity-required`; не полагайся на это: заполни поле либо передай `--complexity` (см. [`SKILL.md`](SKILL.md)) |
+
+Единственный не-отказной из аномальных случаев — файл задачи **без поля** `complexity` (или с пустым полем): запуск продолжается на уровне по умолчанию `C3` (решение владельца 2026-12-06: автономная работа без остановки на уточнение уровня), в `run.log` фиксируется `source=default`. Пустым считается и поле, значение которого не читается: с хвостовым комментарием (`complexity: C2 # comment`) или записанное на следующей строке за пустым полем — шаблоны разбора не пересекают границу строки (симметрично PHP-командам `agent:orchestrate`/`agent:run`), и включается то же умолчание `C3`. Не полагайся на умолчание: заполни поле `complexity: C0-C5` в файле задачи либо передай `--complexity` явно (см. [`SKILL.md`](SKILL.md)).
 
 🔴 Нераспознанный аргумент вида `--xxx` — ошибка запуска «неизвестный флаг».
 
@@ -140,7 +141,7 @@ Stall-порог по умолчанию — 360 секунд для всех р
 ### `run.log`
 
 Содержит строки: `=== RUN START ===`, параметры запуска (включая
-`complexity=<C0–C5> source=<explicit|task-file> task_id=<ID|none>`),
+`complexity=<C0–C5> source=<explicit|task-file|default> task_id=<ID|none>`),
 `watcher_heartbeat elapsed=… stall_gap=… agent_alive=…` (каждые N сек),
 при срабатывании — `watcher_fired reason=…`,
 и финальный `=== RUN SUMMARY === … === END SUMMARY ===`.
