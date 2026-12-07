@@ -3,7 +3,7 @@ type: feat
 created: 2026-12-07 12:17:46 (1796645866)
 due: 
 started: 2026-12-07 12:41:01 (1796647261)
-completed: 
+completed: 2026-12-07 16:27:52 (1796660872)
 cancelled: 
 value: V2
 complexity: C2
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/role-fallback-chain-contract
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/558
+status: done
 ---
 
 # TASK-feat-role-fallback-chain-contract: Контракт цепочки профилей роли: fallback.profiles и конверт TO_PROFILE_CHAIN_V1
@@ -64,7 +64,7 @@ status: in_progress
     *   Тесты: `tests/Integration/Docs/Agents/Skills/RunSubagent/ProfileContractEquivalenceTest.php`, `tests/Integration/Docs/Agents/Skills/RunSubagent/WatchSubagentScriptTest.php` (стражи контракта), `tests/Unit/Infrastructure/Mapper/Chain/YamlRoleConfigMapperTest.php`, `tests/Unit/Infrastructure/Service/Chain/YamlChainLoaderTest.php`, `tests/Unit/Domain/ValueObject/` (новый тест `FallbackConfigVo`).
 *   **Текущее поведение:** роль резолвится в единственную команду профиля; строка 7 — base64 NUL-разделённой (разделитель — нулевой байт) команды; PHP-сторона умеет хранить один резерв (`fallback.command`), `watch-subagent.sh` его не использует; неизвестные ключи в секции роли молча игнорируются маппером (новое поле без правки было бы потеряно).
 *   **Прецеденты для переиспользования:** `parseFallbackConfig()` (одиночный резерв, синтаксис команды тот же, что у `command_profiles`); `FallbackConfigVo` (хранение команды `list<string>`); тесты `ProfileContractEquivalenceTest` (сверка argv bash и PHP) и `WatchSubagentScriptTest::writeFakeRunner()` (фикстурный pi-раннер).
-*   **Критичные конвенции:** [Value Object](../docs/conventions/core-patterns/value-object.md) (`FallbackConfigVo`), [Mapper](../docs/conventions/core-patterns/mapper.md) (`YamlRoleConfigMapper`), [Service](../docs/conventions/core-patterns/service.md) (при правках сервисов резолва).
+*   **Критичные конвенции:** [Value Object](../../docs/conventions/core-patterns/value-object.md) (`FallbackConfigVo`), [Mapper](../../docs/conventions/core-patterns/mapper.md) (`YamlRoleConfigMapper`), [Service](../../docs/conventions/core-patterns/service.md) (при правках сервисов резолва).
 *   **Границы (Out of Scope):**
     *   **Поведения повторов и резервного запуска отсутствуют** — классификация ошибок, повторы и переход на резерв реализуются в `TASK-feat-watch-subagent-transient-retry` и `TASK-feat-runner-provider-fallback`; в этой задаче любой отказ по-прежнему завершает запуск существующим `agent_error_event`.
     *   Обход списка резервов PHP-исполнителем (`CircuitBreakerAgentRunnerService`, `ResolveChainRunnerService`, `ExecuteAgentStepService`, `ExecutionFallbackConfigVo`, `DynamicLoopFallbackConfigVo`) — отдельная задача; `getCommand()` продолжает возвращать первую команду.
@@ -75,21 +75,21 @@ status: in_progress
 ## 3. Требования, MoSCoW (Requirements)
 
 ### 🔴 Обязательно (Must Have)
-- [ ] В `config/chains.yaml` объявлено поле `roles.<role>.fallback.profiles` — непустой упорядоченный список имён из `command_profiles`, уровень роли, общий для всех тиров сложности (`C0..C5`); цепочка = primary (существующий резолв по сложности) → `profiles[0]` → `profiles[1]` → …; при смене тира меняется только primary, хвост резервов одинаков. **Проверка:** unit-тест резолва: для тира `C0` и `C5` — разная primary и одинаковый порядок резервов; тест `YamlChainLoaderTest` загружает конфиг с новым полем.
-- [ ] Legacy `roles.<role>.fallback.command` остаётся валидным и трактуется как singleton-резерв (цепочка из двух элементов); одновременное задание `fallback.command` и `fallback.profiles` — fail-fast (ошибка конфигурации, не приоритет одного поля над другим). **Проверка:** тесты: singleton legacy проходит резолв; конфликт `command`+`profiles` отклоняется с понятным сообщением до запуска агента.
-- [ ] Fail-fast-правила конфигурации проверяются до запуска агента: неизвестное имя профиля, пустой список, не-scalar (не-строковый) элемент, дубликат в списке, совпадение резерва с выбранной primary → ошибка с указанием нарушения; молчаливое пропускание запрещено. **Проверка:** отдельный тест на каждое правило (5 тестов); в каждом — ненулевой выход, сообщение об ошибке, агент не запускался.
-- [ ] Поле `fallback.profiles`/`fallback.command` отсутствует → цепочка из одной primary, вывод `load_role_profile()` байт-в-байт как сейчас (обратная совместимость без миграции). **Проверка:** `ProfileContractEquivalenceTest` (old-config сценарий) и `WatchSubagentScriptTest` зелёные без правок существующих тестов.
-- [ ] `FallbackConfigVo` ([Value Object](../docs/conventions/core-patterns/value-object.md)) хранит упорядоченный список команд `list<list<string>>` и отдаёт его через `getCommands()`; существующие `getCommand()`/`getRunnerName()` сохранены как проекция первого элемента (обратная совместимость PHP-потребителей); старый именованный аргумент `command:` не удаляется; нарушения инвариантов (пустая команда в элементе) — проектное исключение домена, не голый `InvalidArgumentException`. **Проверка:** тест `FallbackConfigVo`: список, проекция первого элемента, legacy-конструктор, инварианты.
-- [ ] `YamlRoleConfigMapper` ([Mapper](../docs/conventions/core-patterns/mapper.md)) `parseFallbackConfig()`: резолвит имена `fallback.profiles` в полные команды из `command_profiles` (синтаксис значений тот же, что у `commands_by_complexity`), валидирует конфликт полей и некорректные значения, неизвестные имена; новый ключ `profiles` не теряется молча (строгость к формату нового поля). **Проверка:** `YamlRoleConfigMapperTest` (отсутствие резерва, `profiles`, legacy `command`, неизвестный профиль, пустой список, дубликаты, конфликт `command + profiles`); `YamlChainLoaderTest` — сквозная загрузка нового формата; `RoleConfigVoTest` без структурных изменений.
-- [ ] Строка 7 контракта: без резерва — прежний формат (base64 NUL-разделённой primary) без изменений; с резервом — base64 конверта `TO_PROFILE_CHAIN_V1:{json}` с элементами `{name, runner, provider, model, reasoning, command_b64}` (`command_b64` — base64 команды в старом NUL-формате); основная команда — элемент 0; ровно восемь строк, назначение и порядок строк 1–6 и 8 не меняются (описывают primary). **Проверка:** `ProfileContractEquivalenceTest`: old-config без резерва; цепочка primary + два резерва; argv каждого элемента конверта совпадает с PHP `buildCommand()`; выбор тира сложности меняет primary, но не переставляет резерв.
-- [ ] bash-декодирование и выбор профиля: `apply_role_profile_defaults()` проверяет ровно восемь строк, распознаёт префикс `TO_PROFILE_CHAIN_V1:` после base64-декодирования (иначе — текущий NUL-формат); `select_profile_command(index)` заполняет `PROFILE_COMMAND`, `PROFILE_RUNNER`, `PROFILE_PROVIDER`, `PROFILE_MODEL`, `PROFILE_REASONING`, `PROFILE_NAME` и проверяет непустую команду; повреждённый JSON, неизвестная версия конверта, пустой список — fail-fast; `build_runner_command()` продолжает работать с одним `PROFILE_COMMAND`, слоты и маскирование промпта не дублируются. **Проверка:** `WatchSubagentScriptTest`: повреждённый конверт → fail-fast; неизвестная версия → fail-fast; выбор профиля по индексу запускает команду элемента цепочки (по argv-фикстуре).
-- [ ] Стражи контракта не ослаблены: ни один существующий тест каталога не меняется смыслово (old-config suite); отсутствие девятой строки охраняется строгим guard-проверкой восьми строк. **Проверка:** `vendor/bin/phpunit tests/Integration/Docs/Agents/Skills/RunSubagent/` — зелёный целиком; diff тестов не содержит изменений поведения старых сценариев.
+- [x] В `config/chains.yaml` объявлено поле `roles.<role>.fallback.profiles` — непустой упорядоченный список имён из `command_profiles`, уровень роли, общий для всех тиров сложности (`C0..C5`); цепочка = primary (существующий резолв по сложности) → `profiles[0]` → `profiles[1]` → …; при смене тира меняется только primary, хвост резервов одинаков. **Проверка:** unit-тест резолва: для тира `C0` и `C5` — разная primary и одинаковый порядок резервов; тест `YamlChainLoaderTest` загружает конфиг с новым полем.
+- [x] Legacy `roles.<role>.fallback.command` остаётся валидным и трактуется как singleton-резерв (цепочка из двух элементов); одновременное задание `fallback.command` и `fallback.profiles` — fail-fast (ошибка конфигурации, не приоритет одного поля над другим). **Проверка:** тесты: singleton legacy проходит резолв; конфликт `command`+`profiles` отклоняется с понятным сообщением до запуска агента.
+- [x] Fail-fast-правила конфигурации проверяются до запуска агента: неизвестное имя профиля, пустой список, не-scalar (не-строковый) элемент, дубликат в списке, совпадение резерва с выбранной primary → ошибка с указанием нарушения; молчаливое пропускание запрещено. **Проверка:** отдельный тест на каждое правило (5 тестов); в каждом — ненулевой выход, сообщение об ошибке, агент не запускался.
+- [x] Поле `fallback.profiles`/`fallback.command` отсутствует → цепочка из одной primary, вывод `load_role_profile()` байт-в-байт как сейчас (обратная совместимость без миграции). **Проверка:** `ProfileContractEquivalenceTest` (old-config сценарий) и `WatchSubagentScriptTest` зелёные без правок существующих тестов.
+- [x] `FallbackConfigVo` ([Value Object](../../docs/conventions/core-patterns/value-object.md)) хранит упорядоченный список команд `list<list<string>>` и отдаёт его через `getCommands()`; существующие `getCommand()`/`getRunnerName()` сохранены как проекция первого элемента (обратная совместимость PHP-потребителей); старый именованный аргумент `command:` не удаляется; нарушения инвариантов (пустая команда в элементе) — проектное исключение домена, не голый `InvalidArgumentException`. **Проверка:** тест `FallbackConfigVo`: список, проекция первого элемента, legacy-конструктор, инварианты.
+- [x] `YamlRoleConfigMapper` ([Mapper](../../docs/conventions/core-patterns/mapper.md)) `parseFallbackConfig()`: резолвит имена `fallback.profiles` в полные команды из `command_profiles` (синтаксис значений тот же, что у `commands_by_complexity`), валидирует конфликт полей и некорректные значения, неизвестные имена; новый ключ `profiles` не теряется молча (строгость к формату нового поля). **Проверка:** `YamlRoleConfigMapperTest` (отсутствие резерва, `profiles`, legacy `command`, неизвестный профиль, пустой список, дубликаты, конфликт `command + profiles`); `YamlChainLoaderTest` — сквозная загрузка нового формата; `RoleConfigVoTest` без структурных изменений.
+- [x] Строка 7 контракта: без резерва — прежний формат (base64 NUL-разделённой primary) без изменений; с резервом — base64 конверта `TO_PROFILE_CHAIN_V1:{json}` с элементами `{name, runner, provider, model, reasoning, command_b64}` (`command_b64` — base64 команды в старом NUL-формате); основная команда — элемент 0; ровно восемь строк, назначение и порядок строк 1–6 и 8 не меняются (описывают primary). **Проверка:** `ProfileContractEquivalenceTest`: old-config без резерва; цепочка primary + два резерва; argv каждого элемента конверта совпадает с PHP `buildCommand()`; выбор тира сложности меняет primary, но не переставляет резерв.
+- [x] bash-декодирование и выбор профиля: `apply_role_profile_defaults()` проверяет ровно восемь строк, распознаёт префикс `TO_PROFILE_CHAIN_V1:` после base64-декодирования (иначе — текущий NUL-формат); `select_profile_command(index)` заполняет `PROFILE_COMMAND`, `PROFILE_RUNNER`, `PROFILE_PROVIDER`, `PROFILE_MODEL`, `PROFILE_REASONING`, `PROFILE_NAME` и проверяет непустую команду; повреждённый JSON, неизвестная версия конверта, пустой список — fail-fast; `build_runner_command()` продолжает работать с одним `PROFILE_COMMAND`, слоты и маскирование промпта не дублируются. **Проверка:** `WatchSubagentScriptTest`: повреждённый конверт → fail-fast; неизвестная версия → fail-fast; выбор профиля по индексу запускает команду элемента цепочки (по argv-фикстуре).
+- [x] Стражи контракта не ослаблены: ни один существующий тест каталога не меняется смыслово (old-config suite); отсутствие девятой строки охраняется строгим guard-проверкой восьми строк. **Проверка:** `vendor/bin/phpunit tests/Integration/Docs/Agents/Skills/RunSubagent/` — зелёный целиком; diff тестов не содержит изменений поведения старых сценариев.
 
 ### 🟡 Желательно (Should Have)
-- [ ] TOCTOU-семантика (гонка «время проверки — время использования»): цепочка резолвится ОДИН раз при старте и фиксируется конвертом строки 7; при переходе на резерв повторный резолв `config/chains.yaml` не выполняется — метаданные берутся из конверта; смена конфигурации между попытками подхватывается только следующим запуском (повторный вызов резолва — отклонённая альтернатива проектирования, E.2). Зафиксировано комментарием в PHP-фрагменте `load_role_profile()`. **Проверка:** комментарий «TOCTOU-семантика цепочки» присутствует рядом с резолвом; конверт содержит все элементы цепочки на момент резолва.
+- [x] TOCTOU-семантика (гонка «время проверки — время использования»): цепочка резолвится ОДИН раз при старте и фиксируется конвертом строки 7; при переходе на резерв повторный резолв `config/chains.yaml` не выполняется — метаданные берутся из конверта; смена конфигурации между попытками подхватывается только следующим запуском (повторный вызов резолва — отклонённая альтернатива проектирования, E.2). Зафиксировано комментарием в PHP-фрагменте `load_role_profile()`. **Проверка:** комментарий «TOCTOU-семантика цепочки» присутствует рядом с резолвом; конверт содержит все элементы цепочки на момент резолва.
 
 ### 🟢 Опционально (Could Have)
-- [ ] Диагностический вывод при fail-fast содержит имя роли и имя проблемного профиля (не только текст ошибки парсера). **Проверка:** тест fail-fast проверяет наличие имени профиля в сообщении.
+- [x] Диагностический вывод при fail-fast содержит имя роли и имя проблемного профиля (не только текст ошибки парсера). **Проверка:** тест fail-fast проверяет наличие имени профиля в сообщении.
 
 ### ⚫ Не будем делать (Won't Have)
 - [ ] Поведения повторов (retry) и резервного запуска (fallback) при отказах — здесь только контракт; классификация ошибок и переходы — `TASK-feat-watch-subagent-transient-retry` и `TASK-feat-runner-provider-fallback`. **Проверка:** в этой задаче нет тестов на повторы/переходы; при любом отказе — прежний `agent_error_event`.
@@ -110,12 +110,12 @@ status: in_progress
 6. [ ] PHPDoc/комментарии контракта (семантика резолва в момент перехода); прогон Verification и `make check`.
 
 ## 5. Критерии приёмки (Definition of Done)
-- [ ] Все пункты «Must Have» выполнены и проверены командами раздела «Самопроверка».
-- [ ] Конфигурации без резерва и legacy singleton работают без изменений; 8-строчный контракт не изменён — `ProfileContractEquivalenceTest` и `WatchSubagentScriptTest` зелёные.
-- [ ] Каждое fail-fast-правило конфигурации покрыто отдельным тестом; ошибки конфигурации возникают до запуска агента.
-- [ ] argv каждого профиля цепочки у bash совпадает с PHP `buildCommand()` (сверка стражем).
-- [ ] Поведения повторов и резервного запуска отсутствуют: при отказе провайдера — прежний `agent_error_event`.
-- [ ] Сценарий протестирован (Unit + Integration); нет регрессий в смежных модулях; `make check` зелёный.
+- [x] Все пункты «Must Have» выполнены и проверены командами раздела «Самопроверка».
+- [x] Конфигурации без резерва и legacy singleton работают без изменений; 8-строчный контракт не изменён — `ProfileContractEquivalenceTest` и `WatchSubagentScriptTest` зелёные.
+- [x] Каждое fail-fast-правило конфигурации покрыто отдельным тестом; ошибки конфигурации возникают до запуска агента.
+- [x] argv каждого профиля цепочки у bash совпадает с PHP `buildCommand()` (сверка стражем).
+- [x] Поведения повторов и резервного запуска отсутствуют: при отказе провайдера — прежний `agent_error_event`.
+- [x] Сценарий протестирован (Unit + Integration); нет регрессий в смежных модулях; `make check` зелёный.
 
 ## 6. Самопроверка (Verification)
 ```bash
