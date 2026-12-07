@@ -23,4 +23,13 @@
   публичный конструктор сломал бы инварианты VO. Задача: TASK-techdebt-slot-contract-component.
 -->
 <violation rule="PHPMD\Rule\CleanCode\StaticAccess" file="src/Module/AgentRunner/Domain/ValueObject/CommandProfileVo.php"/>
+<!--
+  FallbackConfigVo — именованные конструкторы доменного исключения
+  fallback-конфигурации (InvalidFallbackConfigException: emptyCommand/
+  nonStringCommandArgument/nonListCommand/conflictingInput): семантика
+  нарушения инвариантов VO инкапсулирована в фабрике исключения. PHPMD
+  StaticAccess — тот же известный false positive на named constructors,
+  что и для CommandProfileVo выше (TASK-feat-role-fallback-chain-contract).
+-->
+<violation rule="PHPMD\Rule\CleanCode\StaticAccess" file="src/Module/ChainDefinition/Domain/ValueObject/FallbackConfigVo.php"/>
 </phpmd-baseline>

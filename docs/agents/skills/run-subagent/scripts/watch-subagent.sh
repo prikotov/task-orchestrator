@@ -22,6 +22,10 @@
 #   командного профиля роли. Любой нераспознанный аргумент вида --xxx —
 #   fail-fast ошибка запуска; промпт передаётся позиционным аргументом
 #   или через stdin.
+#   Цепочка резервов роли (fallback.profiles или legacy fallback.command) передаётся
+#   в строке 7 резолва версионированным конвертом TO_PROFILE_CHAIN_V1 — восьмистрочный
+#   контракт не меняется; на старте исполняется primary (элемент 0), переходы на
+#   резерв — будущие задачи цепочки (контракт: docs/guide/roles.md).
 #
 # Использование:
 #   ./watch-subagent.sh -s <soft-timeout> [options] <<'PROMPT'
@@ -366,7 +370,13 @@ $resolveProfile = static function (mixed $command) use ($profiles): array {
 };
 
 try {
-    $command = $resolveProfile($role['command_profile'] ?? $role['command'] ?? []);
+    $primarySource = $role['command_profile'] ?? $role['command'] ?? [];
+    $command = $resolveProfile($primarySource);
+    // Имя primary-профиля для конверта цепочки (строка 7 с резервом): имя из
+    // command_profile/commands_by_complexity, '' — для inline-команды (имени
+    // нет). Выбор тира сложности меняет primary, но не переставляет резерв:
+    // fallback-список — уровень роли, общий для всех тиров C0–C5.
+    $selectedName = is_string($primarySource) ? $primarySource : '';
     $commands = $role['commands_by_complexity'] ?? [];
     // Базовый профиль роли = команда уровня умолчания: ключ производный от
     // DEFAULT_TASK_COMPLEXITY (см. выше), не самостоятельная литера «C3» —
@@ -378,7 +388,15 @@ try {
     $found = false;
     foreach (range($complexity, 5) as $level) {
         if (isset($commands['C' . $level])) {
-            $selected = $resolveProfile($commands['C' . $level]);
+            $levelCommand = $commands['C' . $level];
+            $selected = $resolveProfile($levelCommand);
+            // Имя профиля уровня: строковое значение поля — имя профиля;
+            // inline-массив — имени нет (''), кроме baseline-ключа
+            // 'C'.DEFAULT_TASK_COMPLEXITY, хранящего резолвнутую команду
+            // primary (наследует имя источника primary).
+            $selectedName = is_string($levelCommand)
+                ? $levelCommand
+                : ($levelCommand === $command ? $selectedName : '');
             $found = true;
             break;
         }
@@ -386,7 +404,11 @@ try {
     if (!$found) {
         for ($level = $complexity - 1; $level >= 0; --$level) {
             if (isset($commands['C' . $level])) {
-                $selected = $resolveProfile($commands['C' . $level]);
+                $levelCommand = $commands['C' . $level];
+                $selected = $resolveProfile($levelCommand);
+                $selectedName = is_string($levelCommand)
+                    ? $levelCommand
+                    : ($levelCommand === $command ? $selectedName : '');
                 break;
             }
         }
@@ -401,6 +423,90 @@ $command = array_map(
     static fn(mixed $value): string => is_scalar($value) ? (string) $value : '',
     array_values($command),
 );
+$primaryCommandKey = implode("\0", $command);
+
+// ============================================================================
+// Цепочка резервных профилей (TASK-feat-role-fallback-chain-contract).
+// Источник резерва — ровно один: fallback.profiles (упорядоченный список имён
+// command_profiles, уровень роли — общий для всех тиров сложности) либо legacy
+// fallback.command (singleton-резерв). Одновременное задание — конфликт
+// источников → fail-fast. Все нарушения (пустой список, не-строковый элемент,
+// дубликат, неизвестное имя, совпадение резерва с выбранной primary или другим
+// резервом) отклоняются здесь, до запуска агента. Поведение переходов (повтор/
+// резерв при отказе) — будущие задачи цепочки; в этой задаче любой отказ —
+// прежний agent_error_event.
+// ============================================================================
+$fallbackChain = [];
+$fallbackSection = $role['fallback'] ?? null;
+if (is_array($fallbackSection)) {
+    $hasLegacyFallback = array_key_exists('command', $fallbackSection);
+    $hasFallbackProfiles = array_key_exists('profiles', $fallbackSection);
+
+    if ($hasLegacyFallback && $hasFallbackProfiles) {
+        fwrite(STDERR, sprintf('Role "%s": fallback cannot define both "command" (legacy singleton) and "profiles" (chain); pass exactly one reserve source.' . "\n", $roleName));
+        exit(2);
+    }
+
+    $fallbackEntries = [];
+    if ($hasFallbackProfiles) {
+        $fallbackNames = $fallbackSection['profiles'];
+        if (!is_array($fallbackNames) || $fallbackNames === []) {
+            fwrite(STDERR, sprintf('Role "%s": fallback.profiles must be a non-empty ordered list of command profile names.' . "\n", $roleName));
+            exit(2);
+        }
+        $seenFallbackNames = [];
+        foreach (array_values($fallbackNames) as $fallbackIndex => $fallbackName) {
+            if (!is_string($fallbackName)) {
+                fwrite(STDERR, sprintf('Role "%s": fallback.profiles[%d] must be a command profile name, %s given.' . "\n", $roleName, $fallbackIndex, get_debug_type($fallbackName)));
+                exit(2);
+            }
+            if (isset($seenFallbackNames[$fallbackName])) {
+                fwrite(STDERR, sprintf('Role "%s": fallback.profiles contains duplicate command profile "%s".' . "\n", $roleName, $fallbackName));
+                exit(2);
+            }
+            $seenFallbackNames[$fallbackName] = true;
+            if (!isset($profiles[$fallbackName]['command']) || !is_array($profiles[$fallbackName]['command'])) {
+                fwrite(STDERR, sprintf('Unknown command profile "%s" for role "%s" in fallback.profiles.' . "\n", $fallbackName, $roleName));
+                exit(2);
+            }
+            $fallbackEntries[] = ['name' => $fallbackName, 'command' => $profiles[$fallbackName]['command']];
+        }
+    } elseif ($hasLegacyFallback) {
+        $legacyCommand = $fallbackSection['command'];
+        // Снисходительное поведение legacy (симметрично YamlRoleConfigMapper):
+        // пустой или немассивный fallback.command — резерв не задан.
+        if (is_array($legacyCommand) && $legacyCommand !== []) {
+            $fallbackEntries[] = ['name' => '', 'command' => array_values($legacyCommand)];
+        }
+    }
+
+    $seenFallbackCommands = [];
+    foreach ($fallbackEntries as $fallbackEntry) {
+        $normalizedFallback = array_map(
+            static fn(mixed $value): string => is_scalar($value) ? (string) $value : '',
+            array_values($fallbackEntry['command']),
+        );
+        $fallbackKey = implode("\0", $normalizedFallback);
+        if ($fallbackKey === $primaryCommandKey) {
+            fwrite(STDERR, sprintf(
+                'Role "%s": fallback "%s" resolves to the same command as the selected primary profile — remove the duplicate reserve.' . "\n",
+                $roleName,
+                $fallbackEntry['name'] === '' ? 'command (legacy singleton)' : $fallbackEntry['name'],
+            ));
+            exit(2);
+        }
+        if (isset($seenFallbackCommands[$fallbackKey])) {
+            fwrite(STDERR, sprintf(
+                'Role "%s": fallback "%s" resolves to the same command as an earlier reserve in the chain — remove the duplicate reserve.' . "\n",
+                $roleName,
+                $fallbackEntry['name'] === '' ? 'command (legacy singleton)' : $fallbackEntry['name'],
+            ));
+            exit(2);
+        }
+        $seenFallbackCommands[$fallbackKey] = true;
+        $fallbackChain[] = ['name' => $fallbackEntry['name'], 'command' => $normalizedFallback];
+    }
+}
 
 $extractOption = static function (array $command, array $options): string {
     foreach ($command as $index => $argument) {
@@ -459,6 +565,26 @@ $extractReasoning = static function (array $command) use ($extractOption, $extra
     return '';
 };
 
+// Конверт цепочки (строка 7 с резервом): метаданные элемента вычисляются теми
+// же извлечениями, что строки 1–4 primary — метаданные перехода берутся из
+// элемента конверта, строки 1–8 повторно не запрашиваются.
+// TOCTOU-семантика цепочки: резолв выполняется ОДИН РАЗ на старте запуска —
+// конверт фиксирует состояние config/chains.yaml на момент запуска; повторный
+// резолв альтернативы в момент перехода (повтор/резерв — будущие задачи
+// цепочки) не выполняется: переход потребляет зафиксированный элемент конверта.
+// Смена chains.yaml между попытками допустима: новый конфиг подхватит только
+// следующий запуск.
+$profileChainElement = static function (string $name, array $elementCommand) use ($extractRunner, $extractOption, $extractReasoning): array {
+    return [
+        'name' => $name,
+        'runner' => $extractRunner($elementCommand),
+        'provider' => trim($extractOption($elementCommand, ['--provider']), "\"'"),
+        'model' => trim($extractOption($elementCommand, ['--model']), "\"'"),
+        'reasoning' => $extractReasoning($elementCommand),
+        'command_b64' => base64_encode(implode("\0", $elementCommand)),
+    ];
+};
+
 // ============================================================================
 // КОНТРАКТ ВЫВОДА ФРАГМЕНТА: ровно 8 строк, позиционный протокол — bash-сторона
 // читает sed -n 'Np' (зеркальный блок-комментарий — в apply_role_profile_defaults):
@@ -468,10 +594,15 @@ $extractReasoning = static function (array $command) use ($extractOption, $extra
 //   4: reasoning (--thinking/--reasoning или model_reasoning_effort)
 //   5: system_prompt_file (пусто — использовать упакованный subagent_system.txt)
 //   6: резолв-уровень C<n>
-//   7: base64(NUL-разделённая команда профиля); пусто = профиля нет → fail-fast
+//   7: без резерва — base64(NUL-разделённая команда профиля), прежний формат
+//      байт-в-байт; с резервом — base64("TO_PROFILE_CHAIN_V1:" + JSON-конверт:
+//      упорядоченный массив {name, runner, provider, model, reasoning,
+//      command_b64} (command_b64 — base64 команды в прежнем NUL-формате),
+//      элемент 0 — primary); пусто = профиля нет → fail-fast
 //   8: источник уровня explicit|task-file|default; пустой/посторонний → fail-fast
-// Изменение числа или порядка строк — ломающее изменение контракта: стражи
-// bash-стороны (строки 7 и 8) пресекают дрейф до старта раннера.
+// Строки 1–6 и 8 описывают выбранную primary, как раньше. Изменение числа или
+// порядка строк — ломающее изменение контракта: стражи bash-стороны (счёт
+// строк, строки 7 и 8) пресекают дрейф до старта раннера.
 // ============================================================================
 echo $extractRunner($command), "\n";
 echo trim($extractOption($command, ['--provider']), "\"'"), "\n";
@@ -483,11 +614,24 @@ $systemPromptFile = $role['system_prompt_file'] ?? '';
 echo is_string($systemPromptFile) ? $systemPromptFile : '', "\n";
 // Строка 6: резолв-уровень сложности C<n> — для строки complexity в RUN START.
 echo 'C', $complexity, "\n";
-// Строка 7: полная резолвнутая команда профиля (NUL-разделённая, base64):
-// скрипт исполняет её дословно, подставляя слоты (@system-prompt,
-// @append-system-prompt, @user-prompt). Пустая строка = профиля нет
+// Строка 7: без резерва — прежний формат байт-в-байт (base64 NUL-разделённой
+// команды профиля); с резервом — base64 конверта TO_PROFILE_CHAIN_V1 (см.
+// блок-комментарий контракта выше). Пустая строка = профиля нет
 // → fail-fast на bash-стороне.
-echo base64_encode(implode("\0", $command)), "\n";
+if ($fallbackChain === []) {
+    echo base64_encode(implode("\0", $command)), "\n";
+} else {
+    $envelope = [$profileChainElement($selectedName, $command)];
+    foreach ($fallbackChain as $fallbackEntry) {
+        $envelope[] = $profileChainElement($fallbackEntry['name'], $fallbackEntry['command']);
+    }
+    $envelopeJson = json_encode($envelope, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($envelopeJson === false) {
+        fwrite(STDERR, 'Unable to encode TO_PROFILE_CHAIN_V1 envelope: ' . json_last_error_msg() . "\n");
+        exit(2);
+    }
+    echo base64_encode('TO_PROFILE_CHAIN_V1:' . $envelopeJson), "\n";
+}
 // Строка 8: источник резолв-уровня (explicit|task-file|default) — bash-обвязка
 // читает её в COMPLEXITY_SOURCE для строки source= в RUN START. Только фрагмент
 // различает «поле в файле задачи» и «уровень по умолчанию C3»: bash-валидация
@@ -496,23 +640,114 @@ echo $complexitySource, "\n";
 PHP
 }
 
+# ============================================================================
+# Конверт цепочки профилей (строка 7 при настроенном резерве):
+# TO_PROFILE_CHAIN_V1:{json} — упорядоченный массив элементов
+# {name, runner, provider, model, reasoning, command_b64}, элемент 0 — primary.
+# Строка 7 БЕЗ резерва — прежний NUL-формат (см. блок-комментарий в
+# load_role_profile). Поведение переходов (повтор/резерв при отказе) — будущие
+# задачи цепочки (TASK-feat-watch-subagent-transient-retry,
+# TASK-feat-runner-provider-fallback): здесь конверт только разбирается, и на
+# старте выбирается элемент 0 (primary).
+# ============================================================================
+
+# Разбор конверта: глобальные выходы PROFILE_CHAIN (JSON-массив элементов, без
+# префикса версии) и PROFILE_CHAIN_LENGTH. Повреждённый JSON, не-массив,
+# пустой список или элемент без строкового command_b64 — fail-fast:
+# молчаливый переход на пустой профиль скрыл бы неверный запуск.
+parse_profile_chain() {
+    local role_name="$1"
+    local envelope_json="$2"
+
+    if ! printf '%s' "$envelope_json" | jq -e 'type == "array" and length > 0' >/dev/null 2>&1; then
+        echo "Ошибка: повреждённый конверт цепочки профилей роли '$role_name' (TO_PROFILE_CHAIN_V1): строка 7 не разбирается как непустой JSON-массив — проверьте chains.yaml и версию watch-subagent.sh" >&2
+        exit 1
+    fi
+    if ! printf '%s' "$envelope_json" | jq -e 'all(.command_b64 != null and (.command_b64 | type == "string"))' >/dev/null 2>&1; then
+        echo "Ошибка: повреждённый конверт цепочки профилей роли '$role_name' (TO_PROFILE_CHAIN_V1): элемент без строкового command_b64 — проверьте chains.yaml и версию watch-subagent.sh" >&2
+        exit 1
+    fi
+
+    PROFILE_CHAIN="$envelope_json"
+    PROFILE_CHAIN_LENGTH="$(printf '%s' "$envelope_json" | jq -e 'length')"
+}
+
+# Выбор профиля цепочки по индексу (0 — primary): заполняет глобальные
+# PROFILE_NAME, PROFILE_RUNNER, PROFILE_PROVIDER, PROFILE_MODEL,
+# PROFILE_REASONING и PROFILE_COMMAND из элемента конверта. Повреждённый
+# элемент, индекс вне диапазона или пустая команда (нет argv[0]) — fail-fast.
+# Вход: PROFILE_CHAIN, PROFILE_CHAIN_LENGTH (см. parse_profile_chain).
+select_profile_command() {
+    local index="$1"
+    local element_b64
+    local -a element_meta_fields=()
+
+    if ! [[ "$index" =~ ^[0-9]+$ ]] || (( index >= PROFILE_CHAIN_LENGTH )); then
+        echo "Ошибка: индекс профиля цепочки вне диапазона: $index (всего $PROFILE_CHAIN_LENGTH)" >&2
+        exit 1
+    fi
+
+    element_b64="$(jq -er --argjson idx "$index" '.[$idx].command_b64' <<< "$PROFILE_CHAIN" 2>/dev/null)" || {
+        echo "Ошибка: повреждённый конверт цепочки профилей: нет элемента с индексом $index — проверьте chains.yaml и версию watch-subagent.sh" >&2
+        exit 1
+    }
+    if [[ -z "$element_b64" ]]; then
+        echo "Ошибка: повреждённый конверт цепочки профилей: пустой command_b64 у элемента с индексом $index — проверьте chains.yaml" >&2
+        exit 1
+    fi
+
+    # Метаданные элемента (по строке на значение): пустые значения сохраняются
+    # как пустые строки (mapfile -t не схлопывает пустые строки, в отличие от
+    # read с IFS-табуляцией). Значения — короткие токены профиля без переводов
+    # строк (проверено контрактом командных профилей).
+    mapfile -t element_meta_fields < <(jq -r --argjson idx "$index" '.[$idx] | [(.name // ""), (.runner // ""), (.provider // ""), (.model // ""), (.reasoning // "")] | .[]' <<< "$PROFILE_CHAIN" 2>/dev/null)
+    if (( ${#element_meta_fields[@]} < 5 )); then
+        echo "Ошибка: повреждённый конверт цепочки профилей: нет метаданных у элемента с индексом $index — проверьте chains.yaml и версию watch-subagent.sh" >&2
+        exit 1
+    fi
+    PROFILE_NAME="${element_meta_fields[0]}"
+    PROFILE_RUNNER="${element_meta_fields[1]}"
+    PROFILE_PROVIDER="${element_meta_fields[2]}"
+    PROFILE_MODEL="${element_meta_fields[3]}"
+    PROFILE_REASONING="${element_meta_fields[4]}"
+
+    # Сбой base64 -d не прерывает mapfile (process substitution) — пустой или
+    # урезанный результат ловится проверкой ниже (как в apply_role_profile_defaults).
+    PROFILE_COMMAND=()
+    mapfile -d '' PROFILE_COMMAND < <(printf '%s' "$element_b64" | base64 -d 2>/dev/null)
+    if [[ ${#PROFILE_COMMAND[@]} -eq 0 || -z "${PROFILE_COMMAND[0]:-}" ]]; then
+        echo "Ошибка: команда профиля '${PROFILE_NAME:-#'$index'}' цепочки пуста после декодирования base64 (command_b64 элемента $index) — проверьте chains.yaml" >&2
+        exit 1
+    fi
+}
+
 apply_role_profile_defaults() {
     local role_name="$1"
     local profile_output profile_runner profile_provider profile_model profile_reasoning profile_system_prompt
     local resolved_system_prompt
-    local profile_command_b64
+    local profile_command_b64 profile_line_count profile_command_decoded
 
     profile_output="$(load_role_profile "$role_name")" || exit 1
+
+    # Страж контракта: вывод фрагмента — ровно 8 строк (см. блок-комментарий
+    # ниже). Девятая строка или перестановка — дрейф контракта → fail-fast до
+    # старта раннера (TASK-feat-role-fallback-chain-contract).
+    profile_line_count="$(printf '%s\n' "$profile_output" | wc -l)"
+    if [[ "$profile_line_count" != "8" ]]; then
+        echo "Ошибка: контракт вывода профиля нарушен — ожидалось ровно 8 строк, получено $profile_line_count; проверьте PHP-фрагмент load_role_profile" >&2
+        exit 1
+    fi
 
     # ============================================================================
     # КОНТРАКТ ВЫВОДА ФРАГМЕНТА: ровно 8 строк, позиционный протокол sed -n 'Np'
     # (зеркальный блок-комментарий — в конце PHP-фрагмента load_role_profile):
     #   1 runner | 2 provider | 3 model | 4 reasoning | 5 system_prompt_file
-    #   6 резолв-уровень C<n> | 7 base64(NUL-команда профиля)
+    #   6 резолв-уровень C<n> | 7 base64(NUL-команда профиля) или
+    #     base64 конверта TO_PROFILE_CHAIN_V1 (только при настроенном резерве)
     #   8 источник уровня explicit|task-file|default
     # Изменение числа или порядка строк — ломающее изменение контракта: стражи
-    # ниже (строка 7 пуста / строка 8 вне словаря) пресекают дрейф до старта
-    # раннера.
+    # ниже (счёт строк, строка 7 пуста / строка 8 вне словаря) пресекают дрейф
+    # до старта раннера.
     # ============================================================================
     profile_runner="$(sed -n '1p' <<< "$profile_output")"
     profile_provider="$(sed -n '2p' <<< "$profile_output")"
@@ -540,11 +775,17 @@ apply_role_profile_defaults() {
 
     # Глобальные: резолвнутая команда профиля (строка 7) и её исполняемый файл.
     # PROFILE_PROVIDER/MODEL/REASONING — метаданные из профиля (run-лог, отчёты,
-    # событийные фильтры).
+    # событийные фильтры). PROFILE_NAME — имя текущего профиля цепочки ('' —
+    # legacy NUL-формат или inline-команда). PROFILE_CHAIN/PROFILE_CHAIN_LENGTH —
+    # конверт цепочки резервов (пусты — резерва нет), читаются контрактом
+    # переходов (будущие задачи цепочки).
     PROFILE_RUNNER="$profile_runner"
     PROFILE_PROVIDER="$profile_provider"
     PROFILE_MODEL="$profile_model"
     PROFILE_REASONING="$profile_reasoning"
+    PROFILE_NAME=""
+    PROFILE_CHAIN=""
+    PROFILE_CHAIN_LENGTH=0
     PROFILE_COMMAND=()
     profile_command_b64="$(sed -n '7p' <<< "$profile_output")"
     if [[ -z "$profile_command_b64" ]]; then
@@ -554,13 +795,30 @@ apply_role_profile_defaults() {
         echo "Ошибка: у роли '$role_name' нет командного профиля — задайте command_profile/commands_by_complexity в config/chains.yaml" >&2
         exit 1
     fi
-    mapfile -d '' PROFILE_COMMAND < <(printf '%s' "$profile_command_b64" | base64 -d)
-    # Сбой base64 -d не прерывает mapfile (process substitution): при ошибке
-    # декодирования профиль молча стал бы пустым и запуск ушёл бы мимо команды
-    # роли.
-    if [[ ${#PROFILE_COMMAND[@]} -eq 0 ]]; then
+    # Формат строки 7 распознаётся по декодированным БАЙТАМ (см. блок-комментарий
+    # в load_role_profile): префикс конверта или прежний NUL-формат. Командная
+    # подстановка отбрасывает NUL-байты — decoded годится только для
+    # распознавания префикса; сама команда всегда собирается mapfile по
+    # base64-строке (process substitution сохраняет NUL).
+    if ! profile_command_decoded="$(printf '%s' "$profile_command_b64" | base64 -d 2>/dev/null)"; then
         echo "Ошибка: команда профиля роли '$role_name' пуста после декодирования base64 (строка 7 непуста) — проверьте chains.yaml" >&2
         exit 1
+    fi
+    if [[ "$profile_command_decoded" == 'TO_PROFILE_CHAIN_V1:'* ]]; then
+        parse_profile_chain "$role_name" "${profile_command_decoded#TO_PROFILE_CHAIN_V1:}"
+        select_profile_command 0
+    elif [[ "$profile_command_decoded" == TO_PROFILE_CHAIN_* ]]; then
+        echo "Ошибка: неизвестная версия конверта цепочки профилей роли '$role_name' (ожидался TO_PROFILE_CHAIN_V1, получен '${profile_command_decoded%%:*}'): обновите watch-subagent.sh или откатите формат строки 7 в конфигурации" >&2
+        exit 1
+    else
+        mapfile -d '' PROFILE_COMMAND < <(printf '%s' "$profile_command_b64" | base64 -d)
+        # Сбой base64 -d не прерывает mapfile (process substitution): при ошибке
+        # декодирования профиль молча стал бы пустым и запуск ушёл бы мимо команды
+        # роли.
+        if [[ ${#PROFILE_COMMAND[@]} -eq 0 ]]; then
+            echo "Ошибка: команда профиля роли '$role_name' пуста после декодирования base64 (строка 7 непуста) — проверьте chains.yaml" >&2
+            exit 1
+        fi
     fi
 
     # Override базового системного промпта из chains.yaml: единый промпт для

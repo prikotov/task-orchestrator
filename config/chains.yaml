@@ -347,6 +347,23 @@ chains:
   #         - --system-prompt
   #         - "@system-prompt"
   #
+  # Или цепочка резервных профилей (TASK-feat-role-fallback-chain-contract):
+  # упорядоченный список имён из command_profiles, уровень роли — общий для
+  # всех тиров сложности (C0–C5): primary выбирается по сложности, затем
+  # profiles[0], profiles[1], ... Поведения переходов (повтор/резерв при
+  # отказе) пока нет — контракт готовят две следующие задачи. Fail-fast
+  # до запуска агента: конфликт fallback.command + fallback.profiles,
+  # пустой список, не-строковый элемент, дубликат, неизвестное имя,
+  # совпадение резерва с primary.
+  #
+  #   backend_developer_levsha:
+  #     prompt_file: docs/agents/roles/team/backend_developer_levsha.ru.md
+  #     command_profile: glm_flash_max
+  #     fallback:
+  #       profiles:
+  #         - mimo_pro_high
+  #         - kimi_high
+  #
   # Budget — ограничение стоимости цепочки (в USD), проверяется перед/после каждого шага:
   #
   #   implement:
