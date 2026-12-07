@@ -39,6 +39,7 @@ status: backlog
 - [ ] В профиле роли (`chains.yaml`) можно указать упорядоченный список раннеров/провайдеров: primary → fallback1 → fallback2.
 - [ ] `watch-subagent.sh` при отказе primary (exit≠0 по причине недоступности раннера) автоматически пытается запустить следующий вариант из списка.
 - [ ] Классификация ошибок: различать «раннер/провайдер недоступен» (→ fallback) и «сабагент завершился с бизнес-ошибкой» (→ НЕ fallback, эскалация). Иначе ретрируем вхолостую.
+- [ ] Уточнить матчинг `classify_assistant_error` в `watch-subagent.sh`: границы слова для 429/5xx/quota (сейчас «3500 items» и «quotas_file» дают ложный provider), словесные формы «timed out»/«connection reset»; текущая классификация — эвристика (см. отчёт ревью и README скилла).
 - [ ] Лог: в `var/log/watch-subagent/.../run.log` фиксируется, какой fallback сработал и почему primary отказал.
 - [ ] Документация в `docs/agents/skills/run-subagent/SKILL.md`: как объявлять fallback, как он выбирается.
 
