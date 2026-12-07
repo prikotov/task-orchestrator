@@ -159,10 +159,14 @@ Stall-порог по умолчанию — 360 секунд для всех р
 ```
 ended=<ts> duration=<s> exit_code=<code> reason=<reason> source=<main|watcher>
 agent_pid_at_exit=<pid|none>
+error_class=<provider|agent|unknown>
 events_total=<n> agent_end_count=<n> last_event_type=<type>
 events_by_type: <top-8>
 gaps_recorded=<n> max_gap=<s> avg_gap=<s>
 ```
+
+`error_class` пишется только при отказе последнего хода ассистента
+(`reason=agent_error_event`, см. раздел «HTTP-ошибки провайдера» ниже).
 
 ### `reason` (коды завершения)
 
@@ -174,6 +178,7 @@ gaps_recorded=<n> max_gap=<s> avg_gap=<s>
 | `hard_timeout`      | Достигнут абсолютный потолок (`EFFECTIVE_HARD`) |
 | `stall`             | Нет событий дольше `--stall-timeout` |
 | `runner_failed_after_agent_end` | Раннер упал после success-event |
+| `agent_error_event` | Последний ход ассистента — отказ (`stopReason:"error"`/непустой `errorMessage`): текст ошибки — в выводе запуска и `run.log` |
 | `runner_failed_pipe_closed` / `runner_failed` | Раннер закрыл pipe с ошибкой |
 | `runner_failure_event_instream` / `runner_failure_event_outfile` | codex `turn.failed` |
 | `missing_agent_end` | Pipe закрыт без success-event |
@@ -189,6 +194,34 @@ Fail-fast отказы до запуска раннера (нет `--task-id`/`-
 
 Строка запуска в `run.log` содержит разрешённый уровень: `complexity=<C0–C5>`;
 если профиль не разрешился — `complexity=<unresolved>`.
+
+### HTTP-ошибки провайдера (`agent_error_event`)
+
+Отказ провайдера во время хода ассистента (HTTP 429/5xx, quota, overloaded,
+rate limit, timeout, Connection) — НЕ успех запуска: pi завершает ход с
+`stopReason:"error"` и непустым `errorMessage` (часто с пустым `content` и
+нулевым usage), и скрипт завершает запуск ошибкой — «пустой успех»
+(`success_agent_end` без ответа) невозможен (инцидент 2026-12-06,
+429 `insufficient_quota`).
+
+- `reason=agent_error_event`, exit-код запуска ≠ 0;
+- текст ошибки провайдера выводится в stderr запуска и пишется в `run.log`
+  (строка `assistant_error class=… stop_reason=… text=…`);
+- в `RUN SUMMARY` добавляется `error_class=<provider|agent|unknown>` — вход
+  для будущих потребителей (автоматический резервный запуск):
+  - `provider` — в `errorMessage` есть паттерн `429`, `5xx`, `quota`,
+    `overloaded`, `rate limit`/`rate_limit`, `timeout`, `Connection`
+    (сопоставление по нижнему регистру текста, без обращения к провайдеру);
+  - `agent` — иная ошибка хода ассистента;
+  - `unknown` — отказ заявлен (`stopReason:"error"`), но текста для
+    классификации нет.
+
+Детект — строго по `stopReason == "error"` / непустому `errorMessage`
+ПОСЛЕДНЕГО `message_end` ассистента: пустой `content` при
+`stopReason:"stop"`/`"length"` — валидное завершение и НЕ считается отказом;
+если ход с отказом был не последним (pi доработал после внутреннего ретрая) —
+запуск считается успешным. Повтор/резервный запуск на другой профиль —
+отдельная задача (TASK-feat-runner-provider-fallback), скрипт ничего не перезапускает.
 
 ### Порядок диагностики (при `soft_timeout` / `stall` / пустом выводе)
 

@@ -1031,6 +1031,157 @@ YAML);
     }
 
     #[Test]
+    public function piRunnerFailsWhenAssistantMessageEndsWithProviderError(): void
+    {
+        // Поток инцидента 2026-12-06 (профиль qwen-token-plan-individual): провайдер
+        // отвечает отказом HTTP 429 (insufficient_quota) — ход ассистента завершается
+        // с stopReason:"error", пустым content, errorMessage и нулевым usage, затем
+        // pi присылает agent_end. Скрипт обязан завершить запуск ошибкой с явной
+        // причиной (не success_agent_end) и классифицировать отказ как provider
+        // (TASK-fix-watch-subagent-false-success-on-provider-error).
+        $logDir = $this->tempDir . '/logs';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_EVENTS' => implode("\n", [
+                    '{"type":"agent_start"}',
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"provider":"qwen-token-plan-individual","model":"qwen-model","stopReason":"error","errorMessage":"429: {\"code\":\"insufficient_quota\",\"error\":\"Quota exceeded for token plan\"}","usage":{"input":0,"output":0}}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+        );
+
+        self::assertFalse($process->isSuccessful());
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString('"reason":"agent_error_event"', $process->getErrorOutput());
+        // Текст ошибки провайдера доходит до вывода ошибки запуска.
+        self::assertStringContainsString('429', $process->getErrorOutput());
+        self::assertStringContainsString('insufficient_quota', $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+        self::assertStringContainsString('reason=agent_error_event', $log);
+        self::assertStringContainsString('error_class=provider', $log);
+        // Текст ошибки провайдера доходит до run.log.
+        self::assertStringContainsString('insufficient_quota', $log);
+    }
+
+    #[Test]
+    public function piRunnerSucceedsWhenAssistantStopsWithoutErrorEvenWithEmptyContent(): void
+    {
+        // Граница детекта (риск из постановки): stopReason "length"/"stop" —
+        // валидные завершения, пустой content при них — НЕ отказ. Детект строго
+        // по stopReason == "error" / непустому errorMessage.
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_EVENTS' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Length-limited answer"}],"stopReason":"length"}}',
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"stop","errorMessage":null}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+            ],
+            roleFile: $this->piRoleFile,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+    }
+
+    #[Test]
+    public function piRunnerSucceedsWhenProviderErrorIsNotLastAssistantTurn(): void
+    {
+        // Граница детекта (риск из постановки): отказ провайдера (429) был НЕ
+        // последним ходом — pi доработал после внутреннего ретрая, последнее
+        // assistant message_end успешно (stopReason:"stop", непустой текст).
+        // Детект last-wins: запуск считается успешным. message_end роли user
+        // с ошибочными полями отсекается фильтром ролей и не влияет на исход
+        // (TASK-fix-watch-subagent-false-success-on-provider-error).
+        $logDir = $this->tempDir . '/logs';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_EVENTS' => implode("\n", [
+                    '{"type":"agent_start"}',
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"429: {\"code\":\"insufficient_quota\",\"error\":\"Quota exceeded for token plan\"}"}}',
+                    '{"type":"message_end","message":{"role":"user","content":[],"stopReason":"error","errorMessage":"429: stale error echoed by runner"}}',
+                    '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Recovered after retry"}],"stopReason":"stop"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+        self::assertStringContainsString('exit_code=0 reason=success_agent_end', $log);
+        // Отказ не последнего хода не протекает в сводку: ни строки
+        // assistant_error, ни классификации error_class быть не должно.
+        self::assertStringNotContainsString('assistant_error', $log);
+        self::assertStringNotContainsString('error_class', $log);
+    }
+
+    #[Test]
+    public function piRunnerClassifiesAssistantErrorWithoutTextAsUnknown(): void
+    {
+        // stopReason:"error" без errorMessage — отказ заявлен, текста для
+        // классификации нет → error_class=unknown.
+        $logDir = $this->tempDir . '/logs';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_EVENTS' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+        );
+
+        self::assertFalse($process->isSuccessful());
+        self::assertStringContainsString('"reason":"agent_error_event"', $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        self::assertStringContainsString('error_class=unknown', (string) file_get_contents($runLog));
+    }
+
+    #[Test]
+    public function piRunnerClassifiesNonProviderAssistantErrorAsAgent(): void
+    {
+        // errorMessage без provider-паттернов (429/5xx/quota/overloaded/…)
+        // → error_class=agent.
+        $logDir = $this->tempDir . '/logs';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_EVENTS' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"Malformed tool schema in turn"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+        );
+
+        self::assertFalse($process->isSuccessful());
+        self::assertStringContainsString('"reason":"agent_error_event"', $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        self::assertStringContainsString('error_class=agent', (string) file_get_contents($runLog));
+    }
+
+    #[Test]
     public function codexRunnerCompletesOnTurnCompletedAndExtractsItemText(): void
     {
         $process = $this->runScript(

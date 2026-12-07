@@ -91,7 +91,10 @@
 # режиме элемент argv со слотом @user-prompt маскируется, вместо значения —
 # отпечаток (длина + SHA-256). При ненормальном завершении (timeout/stall/
 # missing_agent_end/внешний сигнал) TMPDIR архивируется в
-# WATCH_LOG_DIR/<run-id>/events/ для постмортема.
+# WATCH_LOG_DIR/<run-id>/events/ для постмортема. Отказ провайдера во время хода
+# ассистента (pi: последнее message_end с stopReason:"error"/errorMessage) —
+# тоже ненормальное завершение: reason=agent_error_event, error_class
+# (provider|agent|unknown) в RUN SUMMARY, текст ошибки — в выводе и run.log.
 #
 # ⚠️ ВАЖНО про внешние обёртки (bash `timeout` и т.п.): НЕ оборачивайте запуск в
 # внешний timeout МЕНЬШЕ hard-timeout скрипта — скрипт сам корректно завершится
@@ -862,6 +865,13 @@ RUN_ID="${RUN_TS}-${RUNNER}-${RUN_ROLE_SLUG}-$$"
 RUN_DIR="$LOG_DIR/${RUN_ID}"
 RUN_LOG="$RUN_DIR/run.log"
 _EXIT_REASON="unknown"
+# Состояние детекта отказа хода ассистента (pi): заполняется только на путях
+# успеха перед решением об успехе запуска; читается RUN SUMMARY (error_class)
+# и выводом ошибки. Watcher-субшелл этих глобалов не видит (fork до цикла) —
+# для watcher-путей error_class в сводку не пишется.
+_ASSISTANT_STOP_REASON=""
+_ASSISTANT_ERROR_TEXT=""
+_ASSISTANT_ERROR_CLASS=""
 mkdir -p "$RUN_DIR"
 
 log_run() {
@@ -1004,6 +1014,90 @@ is_runner_success_event() {
     esac
 }
 
+# Классификация отказа хода ассистента по паттернам README навыка (раздел
+# «HTTP-ошибки провайдера»): provider — сеть/провайдер (429, 5xx, quota,
+# overloaded, rate limit, timeout, Connection), agent — иная ошибка хода.
+# Сопоставление — по нижнему регистру текста errorMessage, без обращения к
+# провайдеру; классификация эвристическая (вход для будущих потребителей —
+# автоматический резервный запуск).
+classify_assistant_error() {
+    local text_lower="${1,,}"
+    case "$text_lower" in
+        *429* | *5[0-9][0-9]* | *quota* | *overloaded* | *"rate limit"* | *rate_limit* | *timeout* | *connection*)
+            echo provider
+            ;;
+        *)
+            echo agent
+            ;;
+    esac
+}
+
+# Детект неуспешного хода ассистента (pi): ПОСЛЕДНЕЕ message_end ассистента
+# в потоке с stopReason == "error" ИЛИ непустым errorMessage (инцидент
+# 2026-12-06: HTTP 429 insufficient_quota при пустом content и нулевом usage
+# давал ложный success_agent_end). Детект строго по этим полям: пустой
+# content/text при stopReason "stop"/"length" — валидное завершение и НЕ
+# считается отказом; отказ не последнего хода (внутренний ретрай pi) тоже.
+# При обнаружении заполняет _ASSISTANT_STOP_REASON/_ASSISTANT_ERROR_TEXT/
+# _ASSISTANT_ERROR_CLASS и возвращает 0.
+pi_last_assistant_message_failed() {
+    _ASSISTANT_STOP_REASON=""
+    _ASSISTANT_ERROR_TEXT=""
+    _ASSISTANT_ERROR_CLASS=""
+
+    [[ -n "${OUTFILE:-}" && -s "$OUTFILE" ]] || return 1
+
+    # Однострочная строка «stopReason<TAB>errorMessage» последнего assistant
+    # message_end; jq @tsv экранирует управляющие символы (\n, \t, \\) —
+    # значение безопасно для однострочных записей run.log/вывода. Режим -R +
+    # fromjson? (как в is_runner_failure_event) — невалидная строка потока
+    # пропускается, а не прерывает скан до конца файла.
+    local last_row stop_reason error_text
+    last_row=$(jq -Rr 'fromjson?
+        | select(.type? == "message_end" and .message?.role? == "assistant")
+        | [.message.stopReason? // "", .message.errorMessage? // ""]
+        | @tsv' "$OUTFILE" 2>/dev/null | tail -n 1 || true)
+    [[ -n "$last_row" ]] || return 1
+
+    stop_reason=$(printf '%s' "$last_row" | cut -f1)
+    error_text=$(printf '%s' "$last_row" | cut -f2)
+
+    if [[ "$stop_reason" != "error" && -z "$error_text" ]]; then
+        return 1
+    fi
+
+    _ASSISTANT_STOP_REASON="$stop_reason"
+    if [[ -n "$error_text" ]]; then
+        _ASSISTANT_ERROR_TEXT="$error_text"
+        _ASSISTANT_ERROR_CLASS=$(classify_assistant_error "$error_text")
+    else
+        # Отказ заявлен (stopReason == "error"), текста для классификации нет.
+        _ASSISTANT_ERROR_TEXT="<empty>"
+        _ASSISTANT_ERROR_CLASS="unknown"
+    fi
+    return 0
+}
+
+print_assistant_error_text() {
+    echo "--- ${RUNNER} assistant error (stop_reason=${_ASSISTANT_STOP_REASON:-<none>}) ---" >&2
+    printf '%s\n' "${_ASSISTANT_ERROR_TEXT:-<empty>}" >&2
+}
+
+# Проверка отказа последнего хода ассистента на путях успеха pi (agent_end в
+# потоке / success-event в outfile): «пустой успех» при отказе провайдера
+# невозможен. При отказе печатает ошибку (формат _watch_error — общий с
+# print_runner_error) и выставляет _EXIT_REASON; вызывающий делает exit 1.
+pi_assistant_failed_or_report() {
+    [[ "$RUNNER" == "pi" ]] || return 1
+    pi_last_assistant_message_failed || return 1
+
+    log_run "assistant_error class=${_ASSISTANT_ERROR_CLASS} stop_reason=${_ASSISTANT_STOP_REASON:-<none>} text=${_ASSISTANT_ERROR_TEXT:-<empty>}"
+    print_runner_error "agent_error_event" "${1:-0}"
+    print_assistant_error_text
+    _EXIT_REASON="agent_error_event"
+    return 0
+}
+
 is_runner_failure_event() {
     local line="$1"
 
@@ -1073,6 +1167,13 @@ emit_run_summary() {
     log_run "=== RUN SUMMARY ==="
     log_run "ended=$end_ts duration=${duration}s exit_code=$exit_code reason=$reason source=$source"
     log_run "agent_pid_at_exit=${AGENT_PID:-none}"
+    # Класс отказа последнего хода ассистента (provider|agent|unknown) — вход
+    # для будущих потребителей (автоматический резервный запуск). Глобал
+    # выставляет детект на путях успеха; watcher-субшелл (fork до цикла) его
+    # не видит — для watcher-путей строка не пишется.
+    if [[ -n "${_ASSISTANT_ERROR_CLASS:-}" ]]; then
+        log_run "error_class=${_ASSISTANT_ERROR_CLASS}"
+    fi
     if [[ -f "${OUTFILE:-}" ]]; then
         local total agent_end_count last_type
         total=$(wc -l < "$OUTFILE" 2>/dev/null || echo 0)
@@ -1374,6 +1475,12 @@ while IFS= read -r -t "$STALL_TIMEOUT" line; do
             exit 1
         fi
 
+        # Отказ последнего хода ассистента (провайдер: 429/quota/…) — НЕ успех
+        # запуска, даже если раннер завершился с кодом 0 (инцидент 2026-12-06).
+        if pi_assistant_failed_or_report "$runner_exit_code"; then
+            exit 1
+        fi
+
         _EXIT_REASON="success_agent_end"
         print_filtered_output
         exit 0
@@ -1464,6 +1571,11 @@ if [[ $runner_exit_code -ne 0 ]]; then
 fi
 
 if outfile_has_success_event; then
+    # Аналог пути agent_end в потоке: success-event в outfile при отказе
+    # последнего хода ассистента — не успех (детект только для pi).
+    if pi_assistant_failed_or_report "$runner_exit_code"; then
+        exit 1
+    fi
     _EXIT_REASON="success_outfile"
     print_filtered_output
     exit 0
