@@ -3,7 +3,7 @@ type: feat
 created: 2026-12-07 12:17:46 (1796645866)
 due: 
 started: 2026-12-08 01:53:27 (1796694807)
-completed: 
+completed: 2026-12-08 05:35:36 (1796708136)
 cancelled: 
 value: V2
 complexity: C3
@@ -19,8 +19,8 @@ reviewer: Ревьювер Бэка Пуаро (pi)
 approver: 
 informed: []
 branch: task/watch-subagent-transient-retry
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/559
+status: done
 ---
 
 # TASK-feat-watch-subagent-transient-retry: Повторы той же команды при временных отказах провайдера и изоляция попытки в watch-subagent.sh
@@ -61,7 +61,7 @@ status: in_progress
     *   Тесты: `tests/Integration/Docs/Agents/Skills/RunSubagent/WatchSubagentScriptTest.php` (включая минимальную attempt-aware механику фикстуры для повторов).
 *   **Текущее поведение:** один запуск = одна попытка; при отказе последнего хода ассистента — `agent_error_event` с `error_class=provider|agent|unknown` (PR #557); классификатор эвристический (подстроки `*timeout*`, `*connection*`, `*quota*`): словесное «timed out» не распознаётся, «3500 items» даёт ложный `5xx`, «quotas_file» — ложный `quota`; механизмов повторов нет; таймеры soft/hard/stall считаются на единственный запуск.
 *   **Прецеденты для переиспользования:** `TASK-fix-run-subagent-false-agent-end` (правила дренажа: `wait_agent()` ведёт drain параллельно с `wait`, не ждать EOF, завершение drain принудительное); `TASK-fix-watch-subagent-false-success-on-provider-error` (детект отказа последнего хода ассистента — вход классификации); `writeFakeRunner()` (фикстурный pi-раннер, `FAKE_RUNNER_EVENTS`); env-прецеденты `WATCH_WATCHER_INTERVAL`, `WATCH_STALL_RESPECT_LIVENESS`, `WATCH_KEEP_TMP`.
-*   **Критичные конвенции:** кодовая база этой задачи — bash-скрипт навыка (вне DDD-слоёв, [Содержание конвенций](../docs/conventions/index.md) к нему не применяется); при правках тестов — общие правила [Тестирования](../docs/conventions/testing/index.md).
+*   **Критичные конвенции:** кодовая база этой задачи — bash-скрипт навыка (вне DDD-слоёв, [Содержание конвенций](../../docs/conventions/index.md) к нему не применяется); при правках тестов — общие правила [Тестирования](../../docs/conventions/testing/index.md).
 *   **Границы (Out of Scope):**
     *   **Перехода на резервную команду нет** (нет fallback ни при каком исходе): `insufficient_quota` до `TASK-feat-runner-provider-fallback` завершается прежним `agent_error_event`; список резервов читается контрактом `TASK-feat-role-fallback-chain-contract`, но диспетчер перехода — третья задача цепочки.
     *   Документация пользовательского контура (`SKILL.md`, `README.md` навыка, `docs/guide/troubleshooting.md`, примеры в `config/chains.yaml`) — финальный сегмент `TASK-feat-runner-provider-fallback` («Согласованность документации» требует обновить все документы разом); здесь — только PHPDoc-подобные комментарии кода и пояснения в тестах.

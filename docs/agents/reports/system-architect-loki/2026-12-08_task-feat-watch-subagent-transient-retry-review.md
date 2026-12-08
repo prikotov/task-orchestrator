@@ -2,7 +2,7 @@
 
 **Роль:** Архитектор Локи
 **Дата:** 2026-12-08
-**Объект:** рабочее дерево ветки `task/watch-subagent-transient-retry` (изменения НЕ закоммичены): `docs/agents/skills/run-subagent/scripts/watch-subagent.sh`, `tests/Integration/Docs/Agents/Skills/RunSubagent/WatchSubagentScriptTest.php`, `todo/TASK-feat-watch-subagent-transient-retry.todo.md`, отчёт исполнителя `docs/agents/reports/backend-developer/2026-12-08_task-feat-watch-subagent-transient-retry-impl.md`, маркер `.make-check.json`; плюс посторонняя правка `config/chains.yaml` (см. N-1)
+**Объект:** рабочее дерево ветки `task/watch-subagent-transient-retry` (изменения НЕ закоммичены): `docs/agents/skills/run-subagent/scripts/watch-subagent.sh`, `tests/Integration/Docs/Agents/Skills/RunSubagent/WatchSubagentScriptTest.php`, `todo/done/TASK-feat-watch-subagent-transient-retry.todo.md`, отчёт исполнителя `docs/agents/reports/backend-developer/2026-12-08_task-feat-watch-subagent-transient-retry-impl.md`, маркер `.make-check.json`; плюс посторонняя правка `config/chains.yaml` (см. N-1)
 **Задача:** TASK-feat-watch-subagent-transient-retry
 
 Классификация запроса: `🧩 сложность запроса: 8 из 10` (полное архитектурное ревью жизненного цикла попыток, диспетчера повторов, таймерных инвариантов и контракта вывода), `🗂️ уровень контекста: 9 из 10` (постановка, дизайн-документ, отчёт исполнителя, границы сегментов заданы явно), `🛡️ риск ошибки: 6 из 10` (bash-конкурентность FIFO/watcher/drain — область исторических дефектов; рабочее дерево менялось во время ревью).
@@ -90,4 +90,4 @@ Must требует тест H1 на два под-случая: `agent_end` + �
 
 ## 6. Источники
 
-Внутренние: постановка `todo/TASK-feat-watch-subagent-transient-retry.todo.md`; дизайн `docs/agents/reports/system-architect/2026-12-07_task-feat-runner-provider-fallback-design.md`; отчёт исполнителя `docs/agents/reports/backend-developer/2026-12-08_task-feat-watch-subagent-transient-retry-impl.md`; `docs/guide/review-architectural.md`; код ветки. Внешние источники не использовались.
+Внутренние: постановка `todo/done/TASK-feat-watch-subagent-transient-retry.todo.md`; дизайн `docs/agents/reports/system-architect/2026-12-07_task-feat-runner-provider-fallback-design.md`; отчёт исполнителя `docs/agents/reports/backend-developer/2026-12-08_task-feat-watch-subagent-transient-retry-impl.md`; `docs/guide/review-architectural.md`; код ветки. Внешние источники не использовались.

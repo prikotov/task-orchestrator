@@ -1,6 +1,6 @@
 # Реализация TASK-feat-watch-subagent-transient-retry — отчёт бэкендера
 
-**Задача:** `todo/TASK-feat-watch-subagent-transient-retry.todo.md` (сегмент 2 из 3 цепочки fallback)
+**Задача:** `todo/done/TASK-feat-watch-subagent-transient-retry.todo.md` (сегмент 2 из 3 цепочки fallback)
 **Ветка:** `task/watch-subagent-transient-retry` (от `main` после PR #558)
 **Дата:** 2026-12-08
 **Исполнитель:** Бэкендер Левша
@@ -148,7 +148,7 @@
 
 - `docs/agents/skills/run-subagent/scripts/watch-subagent.sh` — классификатор v2, изоляция попыток, повторы, журналирование и артефакты; в раунде доработки — сброс liveness-базы, десятичная нормализация env, alnum-границы числовых кодов, overflow-safe backoff и финальный cap перед `sleep`, PID дренажа в `run.log`.
 - `tests/Integration/Docs/Agents/Skills/RunSubagent/WatchSubagentScriptTest.php` — attempt-aware фикстура, регрессы CR-1…CR-4, усиленный H1, PID-аудит и verbatim-повтор. Удалённых строк прежних ассертов нет.
-- `todo/TASK-feat-watch-subagent-transient-retry.todo.md` — рабочий файл задачи (перенесён из `todo/backlog/` предыдущим запуском).
+- `todo/done/TASK-feat-watch-subagent-transient-retry.todo.md` — рабочий файл задачи (перенесён из `todo/backlog/` предыдущим запуском).
 - `docs/agents/reports/backend-developer/2026-12-08_task-feat-watch-subagent-transient-retry-impl.md` — этот отчёт, обновлённый после ревью.
 - `.make-check.json` — маркер первичного `make check`; в раунде доработки не изменялся.
 
