@@ -26,12 +26,24 @@ use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\RoleConfig
  * сложности выполняет RoleConfigVo::resolveCommandByComplexity() на границе
  * модулей (Integration-мапперы ChainExecution/DynamicLoop).
  *
- * Формат fallback в YAML:
+ * Поле `fallback` валидируется fail-fast (см. self::parseFallbackConfig()),
+ * строгость — к формату нового поля `fallback.profiles`; legacy
+ * `fallback.command` сохраняет прежнее снисходительное поведение (пустой или
+ * немассивный → fallback не задан). Форматы:
+ *   # Упорядоченная цепочка резервов: имена профилей из command_profiles,
+ *   # уровень роли, общий для всех тиров сложности (C0–C5).
+ *   fallback:
+ *     profiles:
+ *       - codex_profile
+ *       - mimo_pro_high
+ *   # Или legacy singleton-резерв (одна команда):
  *   fallback:
  *     command:
  *       - codex
  *       - --model
  *       - gpt-4o
+ * Одновременное задание `command` и `profiles` — fail-fast (конфликт
+ * источников резерва, не приоритет одного поля над другим).
  *
  * Stateless, без I/O: только техническое преобразование внешнего формата
  * (raw YAML) в доменные VO.
@@ -46,7 +58,8 @@ final readonly class YamlRoleConfigMapper
      *
      * @return array<string, RoleConfigVo>
      *
-     * @throws InvalidArgumentException при неизвестном командном профиле или некорректном commands_by_complexity
+     * @throws InvalidArgumentException при неизвестном командном профиле, некорректном
+     *         commands_by_complexity или некорректной fallback-конфигурации
      */
     public function mapToRoles(array $raw, array $profiles): array
     {
@@ -72,7 +85,7 @@ final readonly class YamlRoleConfigMapper
                 promptFile: $config['prompt_file'] ?? null,
                 commandsByComplexity: $this->resolveCommandsByComplexity($roleName, $profiles, $config),
                 systemPromptFile: $config['system_prompt_file'] ?? null,
-                fallback: $this->parseFallbackConfig($config),
+                fallback: $this->parseFallbackConfig($config, $profiles, $roleName),
             );
         }
 
@@ -164,14 +177,43 @@ final readonly class YamlRoleConfigMapper
     /**
      * Парсит fallback-конфигурацию из секции роли.
      *
+     * Правила (fail-fast — до запуска агента):
+     * - `fallback` не массив (например, пустая строка) → fallback не задан
+     *   (снисходительное поведение legacy, не новый формат);
+     * - заданы оба поля `command` и `profiles` → ошибка конфликта источников
+     *   резерва (не приоритет одного поля над другим);
+     * - `profiles` — строгое поле: непустой список уникальных имён существующих
+     *   профилей; пустой список, не-строковый элемент, неизвестное имя — ошибка;
+     *   имена резолвятся в полные команды (синтаксис значений тот же, что у
+     *   commands_by_complexity);
+     * - legacy `command` — singleton-резерв: пустой или немассивный → fallback
+     *   не задан (прежде молчаливое поведение сохранено для совместимости).
+     *
      * @param array<string, mixed> $roleConfig
+     * @param array<string, array{command: list<string>}> $profiles
+     *
+     * @throws InvalidArgumentException при конфликте полей или некорректном формате fallback.profiles
      */
-    private function parseFallbackConfig(array $roleConfig): ?FallbackConfigVo
+    private function parseFallbackConfig(array $roleConfig, array $profiles, string $roleName): ?FallbackConfigVo
     {
         $fallback = $roleConfig['fallback'] ?? null;
 
         if (!is_array($fallback)) {
             return null;
+        }
+
+        $hasLegacyCommand = array_key_exists('command', $fallback);
+        $hasProfiles = array_key_exists('profiles', $fallback);
+
+        if ($hasLegacyCommand && $hasProfiles) {
+            throw new InvalidArgumentException(sprintf(
+                'Role "%s": fallback cannot define both "command" (legacy singleton) and "profiles" (chain); pass exactly one reserve source.',
+                $roleName,
+            ));
+        }
+
+        if ($hasProfiles) {
+            return $this->resolveFallbackProfiles($roleName, $profiles, $fallback['profiles']);
         }
 
         $command = $fallback['command'] ?? [];
@@ -184,5 +226,62 @@ final readonly class YamlRoleConfigMapper
         $commandList = array_values(array_map('strval', $command));
 
         return new FallbackConfigVo(command: $commandList);
+    }
+
+    /**
+     * Резолвит имена `fallback.profiles` в полные команды из command_profiles.
+     *
+     * @param array<string, array{command: list<string>}> $profiles
+     * @param mixed $profilesList raw-значение fallback.profiles
+     *
+     * @throws InvalidArgumentException при пустом списке, не-строковом элементе,
+     *         дубликате или неизвестном имени профиля
+     */
+    private function resolveFallbackProfiles(string $roleName, array $profiles, mixed $profilesList): FallbackConfigVo
+    {
+        if (!is_array($profilesList) || $profilesList === []) {
+            throw new InvalidArgumentException(sprintf(
+                'Role "%s": fallback.profiles must be a non-empty ordered list of command profile names.',
+                $roleName,
+            ));
+        }
+
+        $seen = [];
+        $resolved = [];
+
+        foreach ($profilesList as $index => $profileName) {
+            if (!is_string($profileName)) {
+                throw new InvalidArgumentException(sprintf(
+                    'Role "%s": fallback.profiles[%d] must be a command profile name, %s given.',
+                    $roleName,
+                    $index,
+                    get_debug_type($profileName),
+                ));
+            }
+
+            if (isset($seen[$profileName])) {
+                throw new InvalidArgumentException(sprintf(
+                    'Role "%s": fallback.profiles contains duplicate command profile "%s".',
+                    $roleName,
+                    $profileName,
+                ));
+            }
+            $seen[$profileName] = true;
+
+            if (!isset($profiles[$profileName]['command'])) {
+                throw new InvalidArgumentException(sprintf(
+                    'Unknown command profile "%s" for role "%s" in fallback.profiles.',
+                    $profileName,
+                    $roleName,
+                ));
+            }
+
+            // Синтаксис значений тот же, что у commands_by_complexity: strval
+            // приводит скаляры YAML к строкам argv; нормализацию ключей в list
+            // и инварианты (строки, непустая команда) гарантирует FallbackConfigVo.
+            $resolved[] = array_map('strval', $profiles[$profileName]['command']);
+        }
+
+        return new FallbackConfigVo(commands: $resolved);
     }
 }

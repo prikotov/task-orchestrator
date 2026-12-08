@@ -9,8 +9,9 @@ use InvalidArgumentException;
 /**
  * Value Object конфигурации роли для оркестрации.
  *
- * Описывает per-role настройки: полная CLI-команда, таймаут, пути к базовому и ролевому промптам,
- * а также опциональный fallback — альтернативную CLI-команду для запуска при ошибке основного runner'а.
+ * Описывает per-role настройки: полная CLI-команда, таймаут, пути к базовому и ролевым промптам,
+ * а также опциональный fallback — упорядоченную цепочку резервных CLI-команд
+ * (fallback.profiles / legacy fallback.command) для запуска при ошибке основного runner'а.
  * Определяется в YAML (секция roles) и применяется handler при запуске агента.
  */
 final readonly class RoleConfigVo
@@ -34,8 +35,12 @@ final readonly class RoleConfigVo
      * @param string|null $systemPromptFile путь к базовому системному промпту. Если задан,
      *        promptFile передаётся через append-system-prompt, а не заменяет базовый промпт.
      * @param FallbackConfigVo|null $fallback конфигурация fallback runner'а.
-     *        Определяет альтернативную CLI-команду для запуска при ошибке основного runner'а.
-     *        Первый элемент fallback.command — имя runner'а в registry.
+     *        Хранит упорядоченную цепочку резервных команд: поле fallback.profiles
+     *        (список имён профилей из command_profiles, уровень роли) либо legacy
+     *        fallback.command (singleton-резерв) — см. FallbackConfigVo и
+     *        docs/guide/roles.md. Первый элемент первой команды — имя runner'а в registry;
+     *        полный обход цепочки — отдельная задача (TASK-feat-runner-provider-fallback),
+     *        потребители пока читают первую команду через FallbackConfigVo::getCommand().
      *        Если null — fallback не сконфигурирован, при ошибке шаг завершается с ошибкой.
      */
     public function __construct(

@@ -1667,6 +1667,397 @@ YAML);
         }
     }
 
+    // =========================================================================
+    // Стражи цепочки резервных профилей (TASK-feat-role-fallback-chain-contract):
+    // fallback.profiles / legacy fallback.command в конфиге роли. Поведения
+    // переходов (повтор/резерв при отказе) в этих задачах нет — любой отказ —
+    // прежний agent_error_event; стражи фиксируют только контракт конфигурации
+    // и конверта строки 7.
+    // =========================================================================
+
+    #[Test]
+    public function runsPrimaryProfileWhenFallbackChainConfigured(): void
+    {
+        // Роль с цепочкой резервов: исполняется primary (элемент 0 конверта),
+        // запуск успешен — резерв не меняет поведение старта.
+        file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  primary_profile:
+    command: [codex, exec, --json, --model, chain-primary-model, -c, 'model_reasoning_effort="high"']
+  reserve_model:
+    command: [codex, exec, --json, --model, chain-reserve-model, -c, 'model_reasoning_effort="low"']
+roles:
+  backend_developer_levsha:
+    command_profile: primary_profile
+    fallback:
+      profiles:
+        - reserve_model
+YAML);
+
+        $this->runScript();
+
+        self::assertSame('codex', trim((string) file_get_contents($this->runnerCaptureFile)));
+        $args = (string) file_get_contents($this->argsCaptureFile);
+        self::assertStringContainsString('--model chain-primary-model', $args, 'primary (chain element 0) must be executed');
+        self::assertStringNotContainsString('chain-reserve-model', $args, 'reserve must not run at startup');
+    }
+
+    #[Test]
+    public function runsPrimaryProfileForLegacyFallbackSingletonCommand(): void
+    {
+        // Legacy fallback.command (singleton-резерв): конфиг валиден, исполняется
+        // primary; singleton-резерв — цепочка из одного элемента (переходы —
+        // будущие задачи).
+        file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  primary_profile:
+    command: [codex, exec, --json, --model, legacy-primary-model, -c, 'model_reasoning_effort="high"']
+roles:
+  backend_developer_levsha:
+    command_profile: primary_profile
+    fallback:
+      command:
+        - codex
+        - exec
+        - --json
+        - --model
+        - legacy-reserve-model
+YAML);
+
+        $this->runScript();
+
+        $args = (string) file_get_contents($this->argsCaptureFile);
+        self::assertStringContainsString('--model legacy-primary-model', $args, 'legacy singleton keeps primary at startup');
+        self::assertStringNotContainsString('legacy-reserve-model', $args);
+    }
+
+    #[Test]
+    public function failsFastWhenFallbackCommandAndProfilesConflict(): void
+    {
+        // Одновременное задание fallback.command и fallback.profiles — ошибка
+        // конфигурации до запуска агента (не приоритет одного поля над другим).
+        file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  primary_profile:
+    command: [codex, exec, --json, --model, chain-primary-model]
+  reserve_model:
+    command: [codex, exec, --json, --model, chain-reserve-model]
+roles:
+  backend_developer_levsha:
+    command_profile: primary_profile
+    fallback:
+      command:
+        - codex
+        - exec
+        - --json
+        - --model
+        - legacy-reserve-model
+      profiles:
+        - reserve_model
+YAML);
+
+        $process = $this->runScript(expectSuccess: false);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString(
+            'fallback cannot define both "command" (legacy singleton) and "profiles" (chain)',
+            $process->getErrorOutput(),
+        );
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'агент не должен запускаться при ошибке конфигурации');
+    }
+
+    #[Test]
+    public function failsFastWhenFallbackProfileResolvesToPrimaryCommand(): void
+    {
+        // Резерв, совпадающий с выбранной primary (разные имена профилей, одна
+        // команда) — fail-fast: такой резерв не даёт устойчивости и маскирует
+        // опечатку конфигурации. Проверка выполняется в PHP-фрагменте резолва
+        // до старта раннера (primary зависит от выбранного тира сложности).
+        file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  primary_profile:
+    command: [codex, exec, --json, --model, chain-primary-model]
+  same_as_primary:
+    command: [codex, exec, --json, --model, chain-primary-model]
+roles:
+  backend_developer_levsha:
+    command_profile: primary_profile
+    fallback:
+      profiles:
+        - same_as_primary
+YAML);
+
+        $process = $this->runScript(expectSuccess: false);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString(
+            'resolves to the same command as the selected primary profile',
+            $process->getErrorOutput(),
+        );
+        self::assertStringContainsString('same_as_primary', $process->getErrorOutput(), 'имя проблемного профиля в диагностике');
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'агент не должен запускаться при ошибке конфигурации');
+    }
+
+    #[Test]
+    public function failsFastWhenTwoFallbackProfilesResolveToSameCommand(): void
+    {
+        // Два резерва с одинаковой командой (разные имена профилей) — fail-fast:
+        // дубликат в цепочке не добавляет резервирования и скрывает ошибку
+        // конфигурации. Проверка выполняется в PHP-фрагменте резолва.
+        file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  primary_profile:
+    command: [codex, exec, --json, --model, chain-primary-model]
+  reserve_model:
+    command: [codex, exec, --json, --model, chain-reserve-model]
+  reserve_copy:
+    command: [codex, exec, --json, --model, chain-reserve-model]
+roles:
+  backend_developer_levsha:
+    command_profile: primary_profile
+    fallback:
+      profiles:
+        - reserve_model
+        - reserve_copy
+YAML);
+
+        $process = $this->runScript(expectSuccess: false);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString(
+            'resolves to the same command as an earlier reserve in the chain',
+            $process->getErrorOutput(),
+        );
+        self::assertStringContainsString('reserve_copy', $process->getErrorOutput(), 'имя проблемного профиля в диагностике');
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'агент не должен запускаться при ошибке конфигурации');
+    }
+
+    #[Test]
+    public function failsFastWhenFallbackProfileNameIsUnknown(): void
+    {
+        // Неизвестное имя профиля в fallback.profiles — fail-fast: резерв,
+        // который нельзя резолвить в command_profiles, не должен дойти до
+        // старта агента. Проверка выполняется в PHP-фрагменте резолва.
+        file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  primary_profile:
+    command: [codex, exec, --json, --model, chain-primary-model]
+roles:
+  backend_developer_levsha:
+    command_profile: primary_profile
+    fallback:
+      profiles:
+        - missing_profile
+YAML);
+
+        $process = $this->runScript(expectSuccess: false);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString(
+            'Unknown command profile "missing_profile" for role "backend_developer_levsha" in fallback.profiles',
+            $process->getErrorOutput(),
+        );
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'агент не должен запускаться при ошибке конфигурации');
+    }
+
+    #[Test]
+    public function failsFastWhenFallbackProfilesListIsEmpty(): void
+    {
+        // Пустой fallback.profiles — fail-fast: заданный ключ с пустым списком
+        // — признак опечатки или оборванной правки конфигурации; молчаливое
+        // отсутствие резерва его скрыло бы. Проверка выполняется в
+        // PHP-фрагменте резолва.
+        file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  primary_profile:
+    command: [codex, exec, --json, --model, chain-primary-model]
+roles:
+  backend_developer_levsha:
+    command_profile: primary_profile
+    fallback:
+      profiles: []
+YAML);
+
+        $process = $this->runScript(expectSuccess: false);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString(
+            'fallback.profiles must be a non-empty ordered list of command profile names',
+            $process->getErrorOutput(),
+        );
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'агент не должен запускаться при ошибке конфигурации');
+    }
+
+    #[Test]
+    public function failsFastWhenFallbackProfilesContainsDuplicateName(): void
+    {
+        // Дубликат имени в fallback.profiles ([reserve_model, reserve_model]) —
+        // fail-fast: один и тот же профиль дважды не добавляет резервирования
+        // и указывает на ошибку конфигурации. Проверка имени выполняется до
+        // резолва команд (см. PHP-фрагмент резолва).
+        file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  primary_profile:
+    command: [codex, exec, --json, --model, chain-primary-model]
+  reserve_model:
+    command: [codex, exec, --json, --model, chain-reserve-model]
+roles:
+  backend_developer_levsha:
+    command_profile: primary_profile
+    fallback:
+      profiles:
+        - reserve_model
+        - reserve_model
+YAML);
+
+        $process = $this->runScript(expectSuccess: false);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString(
+            'fallback.profiles contains duplicate command profile "reserve_model"',
+            $process->getErrorOutput(),
+        );
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'агент не должен запускаться при ошибке конфигурации');
+    }
+
+    #[Test]
+    public function failsFastWhenFallbackProfilesElementIsNotAString(): void
+    {
+        // Не-строковый элемент списка (число вместо имени профиля) — fail-fast:
+        // имя профиля — всегда строка; число в YAML выдаёт испорченный
+        // формат (потерянные кавычки, неверный тип элемента). Проверка
+        // выполняется в PHP-фрагменте резолва.
+        file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  primary_profile:
+    command: [codex, exec, --json, --model, chain-primary-model]
+roles:
+  backend_developer_levsha:
+    command_profile: primary_profile
+    fallback:
+      profiles:
+        - 42
+YAML);
+
+        $process = $this->runScript(expectSuccess: false);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString(
+            'fallback.profiles[0] must be a command profile name, int given',
+            $process->getErrorOutput(),
+        );
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'агент не должен запускаться при ошибке конфигурации');
+    }
+
+    #[Test]
+    public function failsFastOnDamagedProfileChainEnvelope(): void
+    {
+        // Повреждённый конверт в строке 7 (не разбирается как JSON-массив) —
+        // fail-fast до старта раннера. Конверт инжектируется фикстурным php
+        // (вытесняет реальный в PATH тестовой среды).
+        $this->writeFakePhp();
+        $lineSeven = base64_encode('TO_PROFILE_CHAIN_V1:{broken json');
+
+        $process = $this->runScript(expectSuccess: false, env: ['FAKE_PHP_LINE7' => $lineSeven]);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString('повреждённый конверт цепочки профилей', $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile);
+    }
+
+    #[Test]
+    public function failsFastOnEmptyProfileChainEnvelope(): void
+    {
+        // Пустой список в конверте — fail-fast: молчаливый переход на пустой
+        // профиль скрыл бы неверный запуск.
+        $this->writeFakePhp();
+
+        $process = $this->runScript(expectSuccess: false, env: ['FAKE_PHP_LINE7' => base64_encode('TO_PROFILE_CHAIN_V1:[]')]);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString('повреждённый конверт цепочки профилей', $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile);
+    }
+
+    #[Test]
+    public function failsFastOnUnknownProfileChainEnvelopeVersion(): void
+    {
+        // Неизвестная версия конверта (TO_PROFILE_CHAIN_V2) — fail-fast:
+        // bash не угадывает формат, а требует поддержанную версию.
+        $this->writeFakePhp();
+        $lineSeven = base64_encode('TO_PROFILE_CHAIN_V2:[{"name":"x","command_b64":"eA=="}]');
+
+        $process = $this->runScript(expectSuccess: false, env: ['FAKE_PHP_LINE7' => $lineSeven]);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString('неизвестная версия конверта цепочки профилей', $process->getErrorOutput());
+        self::assertStringContainsString('TO_PROFILE_CHAIN_V2', $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile);
+    }
+
+    #[Test]
+    public function failsFastOnChainElementWithEmptyCommand(): void
+    {
+        // Элемент конверта с пустой командой (command_b64 декодируется в один
+        // NUL-байт — argv[0] пуст) — fail-fast при выборе профиля.
+        $envelope = json_encode([
+            ['name' => 'broken_element', 'runner' => 'codex', 'provider' => '', 'model' => '', 'reasoning' => '', 'command_b64' => 'AA=='],
+        ], JSON_THROW_ON_ERROR);
+        $this->writeFakePhp();
+
+        $process = $this->runScript(expectSuccess: false, env: ['FAKE_PHP_LINE7' => base64_encode('TO_PROFILE_CHAIN_V1:' . $envelope)]);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString('цепочки пуста после декодирования base64', $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile);
+    }
+
+    #[Test]
+    public function failsFastWhenProfileFragmentEmitsExtraNinthLine(): void
+    {
+        // Дрейф контракта вывода: фрагмент печатает девять строк вместо восьми.
+        // Вложенный перевод строки в инжектируемой строке 7 фикстуры даёт
+        // дополнительную строку в выводе (ожидаемые 8 строк + лишняя). Страж
+        // счёта строк в apply_role_profile_defaults обязан пресечь запуск до
+        // позиционного разбора sed -n 'Np', иначе строки молча сместятся.
+        $this->writeFakePhp();
+        $driftedLineSeven = base64_encode('TO_PROFILE_CHAIN_V1:[{"name":"x","command_b64":"eA=="}]')
+            . "\nunexpected-ninth-line";
+
+        $process = $this->runScript(expectSuccess: false, env: ['FAKE_PHP_LINE7' => $driftedLineSeven]);
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString('контракт вывода профиля нарушен', $process->getErrorOutput());
+        self::assertStringContainsString('получено 9', $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile);
+    }
+
+    /**
+     * Фикстурный php для стражей bash-стороны конверта: вытесняет реальный php
+     * в PATH (fakeBinDir стоит первым) и печатает готовые 8 строк резолва —
+     * позволяет подать в строке 7 произвольное содержимое (повреждённый
+     * конверт, неизвестная версия). Контент строки 7 передаётся в runScript()
+     * через env FAKE_PHP_LINE7 (set -u фикстуры требует явной переменной).
+     */
+    private function writeFakePhp(): void
+    {
+        $path = $this->fakeBinDir . '/php';
+        file_put_contents($path, <<<'BASH'
+#!/usr/bin/env bash
+set -euo pipefail
+cat > /dev/null
+printf 'codex\n'
+printf '\n'
+printf 'fake-model\n'
+printf 'high\n'
+printf '\n'
+printf 'C3\n'
+printf '%s\n' "$FAKE_PHP_LINE7"
+printf 'explicit\n'
+BASH);
+        chmod($path, 0755);
+    }
+
     /**
      * @param list<string> $arguments
      * @param array<string, string> $env

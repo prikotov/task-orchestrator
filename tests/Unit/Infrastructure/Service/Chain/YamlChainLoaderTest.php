@@ -2260,6 +2260,128 @@ YAML);
     }
 
     #[Test]
+    public function loadParsesFallbackProfilesChainFromRole(): void
+    {
+        $fixtureDir = sys_get_temp_dir() . '/agent_chains_fb_profiles_' . uniqid();
+        mkdir($fixtureDir);
+        $fixturePath = $fixtureDir . '/chains.yaml';
+        file_put_contents($fixturePath, <<<'YAML'
+command_profiles:
+  primary_profile:
+    command:
+      - pi
+      - --model
+      - primary-model
+  reserve_codex:
+    command:
+      - codex
+      - --model
+      - gpt-4o
+  reserve_kimi:
+    command:
+      - kimi
+      - --model
+      - k3.1-pro
+roles:
+  analyst:
+    command_profile: primary_profile
+    fallback:
+      profiles:
+        - reserve_codex
+        - reserve_kimi
+chains:
+  s:
+    steps:
+      - { type: agent, role: analyst }
+YAML);
+
+        try {
+            $loader = self::createLoader($fixturePath);
+            $chain = $loader->load('s');
+
+            $analystConfig = $chain->getRoleConfig('analyst');
+            self::assertNotNull($analystConfig);
+            $fallback = $analystConfig->getFallback();
+            self::assertNotNull($fallback);
+            // Имена профилей резолвятся в полные команды, порядок списка сохраняется.
+            self::assertSame([
+                ['codex', '--model', 'gpt-4o'],
+                ['kimi', '--model', 'k3.1-pro'],
+            ], $fallback->getCommands());
+            // Проекция первого элемента — обратная совместимость потребителей.
+            self::assertSame(['codex', '--model', 'gpt-4o'], $fallback->getCommand());
+            self::assertSame('codex', $fallback->getRunnerName());
+        } finally {
+            unlink($fixturePath);
+            rmdir($fixtureDir);
+        }
+    }
+
+    #[Test]
+    public function loadThrowsWhenFallbackCommandAndProfilesConflict(): void
+    {
+        $fixtureDir = sys_get_temp_dir() . '/agent_chains_fb_conflict_' . uniqid();
+        mkdir($fixtureDir);
+        $fixturePath = $fixtureDir . '/chains.yaml';
+        file_put_contents($fixturePath, <<<'YAML'
+roles:
+  analyst:
+    command:
+      - pi
+    fallback:
+      command:
+        - codex
+      profiles:
+        - kimi
+chains:
+  s:
+    steps:
+      - { type: agent, role: analyst }
+YAML);
+
+        try {
+            $loader = self::createLoader($fixturePath);
+            $this->expectException(\InvalidArgumentException::class);
+            $this->expectExceptionMessage('fallback cannot define both "command" (legacy singleton) and "profiles" (chain)');
+            $loader->load('s');
+        } finally {
+            unlink($fixturePath);
+            rmdir($fixtureDir);
+        }
+    }
+
+    #[Test]
+    public function loadThrowsOnUnknownProfileInFallbackProfiles(): void
+    {
+        $fixtureDir = sys_get_temp_dir() . '/agent_chains_fb_unknown_' . uniqid();
+        mkdir($fixtureDir);
+        $fixturePath = $fixtureDir . '/chains.yaml';
+        file_put_contents($fixturePath, <<<'YAML'
+roles:
+  analyst:
+    command:
+      - pi
+    fallback:
+      profiles:
+        - missing_profile
+chains:
+  s:
+    steps:
+      - { type: agent, role: analyst }
+YAML);
+
+        try {
+            $loader = self::createLoader($fixturePath);
+            $this->expectException(\InvalidArgumentException::class);
+            $this->expectExceptionMessage('Unknown command profile "missing_profile" for role "analyst" in fallback.profiles.');
+            $loader->load('s');
+        } finally {
+            unlink($fixturePath);
+            rmdir($fixtureDir);
+        }
+    }
+
+    #[Test]
     public function loadWhenWithMultipleConditionsOnDifferentSteps(): void
     {
         $fixtureDir = sys_get_temp_dir() . '/agent_chains_when_multi_' . uniqid();
