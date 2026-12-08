@@ -17,6 +17,12 @@
 - Роль без командного профиля → **fail-fast ошибка запуска**: «у роли X нет командного
   профиля — задайте command_profile/commands_by_complexity в config/chains.yaml».
 - Значения runner/provider/model/reasoning и вся команда берутся из профиля роли.
+- Если у роли настроена цепочка резервных профилей (`fallback.profiles` или legacy
+  `fallback.command`), строка 7 резолва содержит конверт `TO_PROFILE_CHAIN_V1` со всеми
+  командами цепочки; на старте скрипт исполняет primary (элемент 0). Поведения переходов
+  (повтор/резерв при отказе провайдера) пока нет — детали контракта в
+  [`docs/guide/roles.md`](../../../guide/roles.md), задачи цепочки:
+  `TASK-feat-watch-subagent-transient-retry`, `TASK-feat-runner-provider-fallback`.
 
 ## Расположение файлов
 

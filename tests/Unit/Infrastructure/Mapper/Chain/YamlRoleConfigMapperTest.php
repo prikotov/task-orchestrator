@@ -145,6 +145,146 @@ final class YamlRoleConfigMapperTest extends TestCase
         $fallback = $roles['coder']->getFallback();
         self::assertNotNull($fallback);
         self::assertSame(['codex', '--model', 'gpt-4o'], $fallback->getCommand());
+        // Legacy singleton — цепочка из одного элемента (см. getCommands()).
+        self::assertSame([['codex', '--model', 'gpt-4o']], $fallback->getCommands());
+    }
+
+    #[Test]
+    public function mapsFallbackProfilesChainInDeclaredOrder(): void
+    {
+        $roles = $this->mapper->mapToRoles([
+            'coder' => [
+                'command' => ['pi'],
+                'fallback' => ['profiles' => ['fast', 'review']],
+            ],
+        ], $this->profiles);
+
+        $fallback = $roles['coder']->getFallback();
+        self::assertNotNull($fallback);
+        // Имена резолвятся в полные команды, порядок списка сохраняется.
+        self::assertSame([
+            ['pi', '--model', 'flash'],
+            ['pi', '--mode', 'json'],
+        ], $fallback->getCommands());
+        // Проекция первого элемента — обратная совместимость потребителей.
+        self::assertSame(['pi', '--model', 'flash'], $fallback->getCommand());
+    }
+
+    #[Test]
+    public function returnsNullFallbackWhenNeitherCommandNorProfilesPresent(): void
+    {
+        $roles = $this->mapper->mapToRoles([
+            'empty_section' => ['command' => ['pi'], 'fallback' => []],
+            'no_section' => ['command' => ['pi']],
+        ], $this->profiles);
+
+        self::assertNull($roles['empty_section']->getFallback());
+        self::assertNull($roles['no_section']->getFallback());
+    }
+
+    #[Test]
+    public function throwsWhenFallbackCommandAndProfilesConflict(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Role "coder": fallback cannot define both "command" (legacy singleton) and "profiles" (chain)');
+
+        $this->mapper->mapToRoles([
+            'coder' => [
+                'command' => ['pi'],
+                'fallback' => [
+                    'command' => ['codex'],
+                    'profiles' => ['fast'],
+                ],
+            ],
+        ], $this->profiles);
+    }
+
+    #[Test]
+    public function throwsOnEmptyFallbackProfilesList(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Role "coder": fallback.profiles must be a non-empty ordered list');
+
+        $this->mapper->mapToRoles([
+            'coder' => [
+                'command' => ['pi'],
+                'fallback' => ['profiles' => []],
+            ],
+        ], $this->profiles);
+    }
+
+    #[Test]
+    public function throwsOnNonStringFallbackProfilesElement(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fallback.profiles[1] must be a command profile name, int given');
+
+        $this->mapper->mapToRoles([
+            'coder' => [
+                'command' => ['pi'],
+                'fallback' => ['profiles' => ['fast', 42]],
+            ],
+        ], $this->profiles);
+    }
+
+    #[Test]
+    public function throwsOnUnknownProfileInFallbackProfiles(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unknown command profile "missing" for role "coder" in fallback.profiles.');
+
+        $this->mapper->mapToRoles([
+            'coder' => [
+                'command' => ['pi'],
+                'fallback' => ['profiles' => ['fast', 'missing']],
+            ],
+        ], $this->profiles);
+    }
+
+    #[Test]
+    public function throwsOnDuplicateProfileInFallbackProfiles(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Role "coder": fallback.profiles contains duplicate command profile "fast".');
+
+        $this->mapper->mapToRoles([
+            'coder' => [
+                'command' => ['pi'],
+                'fallback' => ['profiles' => ['fast', 'review', 'fast']],
+            ],
+        ], $this->profiles);
+    }
+
+    #[Test]
+    public function complexityChoiceSwapsPrimaryButKeepsFallbackOrder(): void
+    {
+        // Цепочка резервов — уровень роли, общий для всех тиров C0–C5: выбор
+        // тира меняет только primary, порядок резервов одинаков.
+        $roles = $this->mapper->mapToRoles([
+            'coder' => [
+                'command' => ['pi', '--model', 'mid'],
+                'commands_by_complexity' => [
+                    'C0' => 'fast',
+                    'C5' => 'review',
+                ],
+                'fallback' => ['profiles' => ['review', 'fast']],
+            ],
+        ], $this->profiles);
+
+        $role = $roles['coder'];
+        $expectedFallback = [
+            ['pi', '--mode', 'json'],
+            ['pi', '--model', 'flash'],
+        ];
+
+        self::assertSame(['pi', '--model', 'flash'], $role->resolveCommandByComplexity(0));
+        self::assertSame(['pi', '--mode', 'json'], $role->resolveCommandByComplexity(5));
+        self::assertNotSame(
+            $role->resolveCommandByComplexity(0),
+            $role->resolveCommandByComplexity(5),
+            'primary must differ between C0 and C5',
+        );
+        self::assertSame($expectedFallback, $role->getFallback()?->getCommands());
     }
 
     #[Test]
