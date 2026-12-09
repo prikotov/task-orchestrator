@@ -85,6 +85,21 @@
 #                            ретраит провайдера, ожидание длинного ответа):
 #                            watcher ждёт до hard-timeout. Убивает только реально
 #                            простаивающий (idle) процесс. Linux-only (/proc).
+#   WATCH_RETRY_MAX_RETRIES — число ПОВТОРОВ той же команды при временных
+#                            отказах провайдера (default: 2, всего попыток — 3).
+#                            Повторяются: network_timeout, connection_reset,
+#                            rate_limit, server_error, overloaded. НЕ повторяются:
+#                            insufficient_quota, access_denied, agent_error,
+#                            unknown, отказы процесса раннера и таймеры скрипта
+#                            (soft/hard/stall). Исчерпание повторов —
+#                            reason=provider_retries_exhausted, БЕЗ перехода на
+#                            резерв (диспетчер резерва — будущая задача цепочки).
+#   WATCH_RETRY_INITIAL_DELAY — стартовая пауза повтора в секундах (default: 2);
+#                            каждая следующая пауза удваивается (2с → 4с) и
+#                            ограничена оставшимся soft/hard-бюджетом запуска.
+#                            Оба параметра — канал ТАЙМИНГОВ для тестов,
+#                            НЕ env-конфигурация резерва (список резервных команд
+#                            — только config/chains.yaml).
 #
 #   Значения runner/provider/model/reasoning извлекаются из командного профиля
 #   роли; окружение их не поставляет.
@@ -109,7 +124,20 @@
 # Выход:
 #   stdout — отфильтрованный вывод (зависит от -o).
 #   exit 0 — агент завершился сам (pi: agent_end, codex: turn.completed).
-#   exit 1 — агент убит по таймауту или ошибке.
+#   exit 1 — агент убит по таймауту, ошибке или повторам провайдера
+#            (provider_retries_exhausted).
+#
+# ПОВТОРЫ ТОЙ ЖЕ КОМАНДЫ (TASK-feat-watch-subagent-transient-retry): при
+# классифицированном временном отказе провайдера (error_code из списка повторов)
+# команда запускается заново ДО 2 раз (всего 3 попытки) с паузой 2с → 4с.
+# Попытки изолированы: свои FIFO/файлы событий, свой watcher и дренаж; команда
+# идентична (индекс профиля неизменен); таймеры soft/hard — общие на весь запуск
+# от первого START_TIME, stall — новая база liveness на каждую попытку.
+# Каждая попытка — строка attempt=<k>/<N> в run.log; повтор — retry_scheduled и
+# машинночитаемое _watch_retry (stderr). Финальный _watch_error — только при
+# истинном неуспехе запуска. Артефакты предыдущих попыток сохраняются в
+# RUN_DIR/attempt-001/ и т.д.; последняя попытка держит корневые имена
+# (events/events.ndjson, runner.stderr, gaps.tsv — совместимость стражей архива).
 
 set -euo pipefail
 
@@ -928,6 +956,30 @@ has_format() {
 }
 
 # ============================================================================
+# Повторы той же команды при временных отказах провайдера
+# (TASK-feat-watch-subagent-transient-retry). Env-канал — ТОЛЬКО тайминги
+# для тестов (прецедент WATCH_WATCHER_INTERVAL), НЕ конфигурация резерва:
+# список резервных команд задаётся только config/chains.yaml (контракт цепочки,
+# сегмент 1). Невалидное значение — fail-fast до старта раннера (ноль расхода
+# токенов): подстановка значения по умолчанию скрыла бы ошибку конфигурации
+# среды. Множитель паузы фиксирован (2с → 4с) — решение владельца 2026-12-07.
+# ============================================================================
+RETRY_MAX_RETRIES="${WATCH_RETRY_MAX_RETRIES:-2}"
+RETRY_INITIAL_DELAY="${WATCH_RETRY_INITIAL_DELAY:-2}"
+if [[ ! "$RETRY_MAX_RETRIES" =~ ^[0-9]+$ ]]; then
+    echo "Ошибка: WATCH_RETRY_MAX_RETRIES должен быть неотрицательным целым, получено: '$RETRY_MAX_RETRIES'" >&2
+    exit 1
+fi
+if [[ ! "$RETRY_INITIAL_DELAY" =~ ^[0-9]+$ ]]; then
+    echo "Ошибка: WATCH_RETRY_INITIAL_DELAY должен быть неотрицательным целым, получено: '$RETRY_INITIAL_DELAY'" >&2
+    exit 1
+fi
+# Bash трактует целые с ведущим нулём как восьмеричные: 08/09 проходят regex,
+# но падают в арифметике. Нормализуем именно как десятичные ДО запуска раннера.
+RETRY_MAX_RETRIES=$((10#$RETRY_MAX_RETRIES))
+RETRY_INITIAL_DELAY=$((10#$RETRY_INITIAL_DELAY))
+
+# ============================================================================
 # Per-runner: построение команды
 # ============================================================================
 
@@ -1124,12 +1176,21 @@ RUN_DIR="$LOG_DIR/${RUN_ID}"
 RUN_LOG="$RUN_DIR/run.log"
 _EXIT_REASON="unknown"
 # Состояние детекта отказа хода ассистента (pi): заполняется только на путях
-# успеха перед решением об успехе запуска; читается RUN SUMMARY (error_class)
-# и выводом ошибки. Watcher-субшелл этих глобалов не видит (fork до цикла) —
-# для watcher-путей error_class в сводку не пишется.
+# успеха перед решением об успехе запуска; читается RUN SUMMARY (error_class),
+# диспетчером повторов (класс/код) и выводом ошибки. Сбрасывается перед каждой
+# попыткой (prepare_attempt_resources): отказ предыдущей попытки не должен
+# протекать в исход следующей. Watcher-субшелл этих глобалов не видит (fork до
+# цикла) — для watcher-путей error_class в сводку не пишется.
 _ASSISTANT_STOP_REASON=""
 _ASSISTANT_ERROR_TEXT=""
 _ASSISTANT_ERROR_CLASS=""
+_ASSISTANT_ERROR_CODE=""
+# Исход попытки (run_agent_attempt): success — запуск успешен (вывод напечатан);
+# terminal — терминальный исход скрипта (_EXIT_REASON установлен, ошибка
+# напечатана, повторы/резерв не применяются); retryable — классифицированный
+# временный отказ провайдера (_ASSISTANT_ERROR_CLASS/CODE заполнены, финальная
+# ошибка НЕ печаталась) — решение (повтор/эскалация) за диспетчером.
+_ATTEMPT_OUTCOME="terminal"
 mkdir -p "$RUN_DIR"
 
 log_run() {
@@ -1166,10 +1227,13 @@ GAPS_FILE="$TMPDIR/gaps.tsv"   # ts<TAB>gap_since_prev_event_s<TAB>event_type �
 # Состояние/маркеры для фонового watcher: watcher читает LAST_EVENT_FILE,
 # чтобы считать stall по wall-clock; маркеры гарантируют единственность
 # RUN SUMMARY и архива (race между in-loop cleanup и watcher).
+# Маркеры/PATH-файлы создаются/пересоздаются на попытку (prepare_attempt_resources):
+# LAST_EVENT_FILE — новая база liveness (stall — от последнего события текущего
+# процесса), OUTFILE/ERRFILE/GAPS_FILE — пустые файлы попытки; SUMMARY_MARKER/
+# ARCHIVE_MARKER НЕ пересоздаются — одна RUN SUMMARY и один архив на запуск.
 LAST_EVENT_FILE="$TMPDIR/last_event"
 SUMMARY_MARKER="$TMPDIR/.summary_written"
 ARCHIVE_MARKER="$TMPDIR/.archive_done"
-mkfifo "$PIPE"
 
 AGENT_PID=""
 WATCHER_PID=""
@@ -1210,6 +1274,93 @@ kill_agent_tree() {
     fi
 }
 
+# ----------------------------------------------------------------------------
+# Гарантированная зачистка ресурсов ПОПЫТКИ (TASK-feat-watch-subagent-transient-retry):
+# идемпотентная остановка watcher'а, дерева агента и дренажа FIFO. Вызывается
+# при любом выходе из run_agent_attempt (обёртка) и в cleanup() — граница
+# попыток не оставляет живых процессов (правила прецедента
+# TASK-fix-run-subagent-false-agent-end: не ждать EOF drain, завершать
+# принудительно; живой watcher предыдущей попытки выстрелил бы
+# watcher_force_exit в середине следующей).
+# ----------------------------------------------------------------------------
+finish_agent_attempt() {
+    # Watcher — первым: он следит по wall-clock и может терминировать запуск,
+    # пока мы зачищаем остальные ресурсы.
+    if [[ -n "${WATCHER_PID:-}" ]]; then
+        kill "${WATCHER_PID}" 2>/dev/null || true
+        wait "${WATCHER_PID}" 2>/dev/null || true
+        WATCHER_PID=""
+    fi
+
+    kill_agent_tree
+
+    if [[ -n "${PIPE_DRAIN_PID:-}" ]]; then
+        kill -9 "${PIPE_DRAIN_PID}" 2>/dev/null || true
+        wait "${PIPE_DRAIN_PID}" 2>/dev/null || true
+        PIPE_DRAIN_PID=""
+    fi
+    return 0
+}
+
+# ----------------------------------------------------------------------------
+# Подготовка ресурсов ОДНОЙ попытки: сброс состояния детекта отказа, пересоздание
+# FIFO и per-attempt файлов, перенос артефактов ПРЕДЫДУЩЕЙ попытки в
+# RUN_DIR/attempt-NNN/. Маркеры сводки/архива не пересоздаются — одна RUN
+# SUMMARY на запуск (идемпотентность emit_run_summary).
+# ----------------------------------------------------------------------------
+prepare_attempt_resources() {
+    local attempt_index="$1"
+    local prev_dir now_epoch
+
+    # Явный сброс детекта отказа: класс/код предыдущей попытки не должен
+    # протекать в исход следующей (смешение причин в _watch_error/сводке).
+    _ASSISTANT_STOP_REASON=""
+    _ASSISTANT_ERROR_TEXT=""
+    _ASSISTANT_ERROR_CLASS=""
+    _ASSISTANT_ERROR_CODE=""
+    _ATTEMPT_OUTCOME="terminal"
+    # CPU/IO-база принадлежит PID конкретной попытки. Новый PID обязан получить
+    # собственный первый консервативный замер, а не сравнение со счётчиками
+    # завершённого процесса (ложный idle → stall на старте следующей попытки).
+    _LIVENESS_PREV_CPU=""
+    _LIVENESS_PREV_IO=""
+
+    # Артефакты предыдущей попытки — в отдельный каталог RUN_DIR (сохраняются
+    # и после rm -rf TMPDIR на финале). Одиночная попытка корневые имена не
+    # двигает (старые стражи архива зелёные); при повторах последняя попытка
+    # остаётся в корне TMPDIR со стандартными именами.
+    if (( attempt_index > 1 )); then
+        prev_dir="$(printf '%s/attempt-%03d' "$RUN_DIR" "$((attempt_index - 1))")"
+        mkdir -p "$prev_dir" 2>/dev/null || true
+        if [[ -f "$OUTFILE" ]]; then mv -f "$OUTFILE" "$prev_dir/events.ndjson" 2>/dev/null || true; fi
+        if [[ -f "$ERRFILE" ]]; then mv -f "$ERRFILE" "$prev_dir/runner.stderr" 2>/dev/null || true; fi
+        if [[ -f "$GAPS_FILE" ]]; then mv -f "$GAPS_FILE" "$prev_dir/gaps.tsv" 2>/dev/null || true; fi
+        if [[ -f "$LAST_EVENT_FILE" ]]; then mv -f "$LAST_EVENT_FILE" "$prev_dir/last_event" 2>/dev/null || true; fi
+    fi
+
+    OUTFILE="$TMPDIR/events.ndjson"
+    ERRFILE="$TMPDIR/runner.stderr"
+    GAPS_FILE="$TMPDIR/gaps.tsv"
+    LAST_EVENT_FILE="$TMPDIR/last_event"
+    : > "$OUTFILE"
+    : > "$ERRFILE"
+    : > "$GAPS_FILE"
+
+    # FIFO пересоздаётся на каждую попытку: после EOF/убийства drain и
+    # закрытия читателя старый inode может держать полузакрытые состояния —
+    # свежий node дешевле отладки граничных состояний (решение консультации
+    # бэкендера 2.1). Порядок «раннер стартует → читатель открывает FIFO»
+    # сохраняется внутри run_agent_attempt.
+    rm -f "$PIPE" 2>/dev/null || true
+    mkfifo "$PIPE"
+
+    # Новая база liveness: stall отсчитывается от последнего события ТЕКУЩЕЙ
+    # попытки, а не от метки предыдущей.
+    now_epoch=$(date +%s)
+    echo "$now_epoch" > "$LAST_EVENT_FILE"
+    return 0
+}
+
 wait_agent() {
     local exit_code=0
 
@@ -1224,6 +1375,7 @@ wait_agent() {
             exec cat <&3
         ) >> "$OUTFILE" &
         PIPE_DRAIN_PID=$!
+        log_run "pipe_drain_started pid=$PIPE_DRAIN_PID"
 
         set +e
         wait "$AGENT_PID" 2>/dev/null
@@ -1247,8 +1399,14 @@ wait_agent() {
 print_runner_error() {
     local reason="$1"
     local exit_code="$2"
+    # Класс/код отказа последнего хода ассистента — в финальном _watch_error
+    # (заполняет record_assistant_failure; на runner/таймерных исходах пусты).
+    local error_fields=""
+    if [[ -n "${_ASSISTANT_ERROR_CLASS:-}" ]]; then
+        error_fields=",\"error_class\":\"${_ASSISTANT_ERROR_CLASS}\",\"error_code\":\"${_ASSISTANT_ERROR_CODE:-unknown}\""
+    fi
 
-    echo "{\"type\":\"_watch_error\",\"reason\":\"${reason}\",\"runner\":\"${RUNNER}\",\"exit_code\":${exit_code}}" >&2
+    echo "{\"type\":\"_watch_error\",\"reason\":\"${reason}\",\"runner\":\"${RUNNER}\",\"exit_code\":${exit_code}${error_fields}" >&2
 
     if [[ -s "$ERRFILE" ]]; then
         echo "--- ${RUNNER} stderr (last 80 lines) ---" >&2
@@ -1272,22 +1430,59 @@ is_runner_success_event() {
     esac
 }
 
-# Классификация отказа хода ассистента по паттернам README навыка (раздел
-# «HTTP-ошибки провайдера»): provider — сеть/провайдер (429, 5xx, quota,
-# overloaded, rate limit, timeout, Connection), agent — иная ошибка хода.
-# Сопоставление — по нижнему регистру текста errorMessage, без обращения к
-# провайдеру; классификация эвристическая (вход для будущих потребителей —
-# автоматический резервный запуск).
+# ============================================================================
+# Классификатор v2 отказа хода ассистента (TASK-feat-watch-subagent-transient-retry):
+# чистая функция текста ошибки → пара "error_class error_code".
+#   error_class: provider | agent | unknown (обратная совместимость, PR #557);
+#   error_code:  insufficient_quota | access_denied | rate_limit | server_error
+#                | overloaded | network_timeout | connection_reset | agent_error
+#                | unknown (словарь решения владельца 2026-12-07, раунд 2).
+# ПРИОРИТЕТ МАТЧИНГА: insufficient_quota → access_denied → rate_limit →
+# overloaded → server_error → сеть (network_timeout/connection_reset) →
+# agent_error. Пустой текст при stopReason=error обрабатывает
+# pi_last_assistant_message_failed (unknown unknown) — классификатор получает
+# только непустой текст.
+# ГРАНИЦЫ ТОКЕНОВ (анти-ложные срабатывания, обязательны тестами):
+#   — числовые коды (429, 5xx, 403) — граница (^|[^alnum])…([^alnum]|$):
+#     «14290» и «3500 items» НЕ коды, а «HTTP_429» и «error_503» — коды;
+#   — insufficient_quota — точный токен (подчёркивание — часть токена):
+#     общий матчинг «quota» ЗАПРЕЩЁН («quotas_file» → agent_error);
+#   — словесные формы «timed out» / «connection reset by peer» — пробел один
+#     или несколько между словами;
+#   — широкие подстрочные паттерны *connection*, *quota*, *timeout*,
+#     *5[0-9][0-9]* ЗАПРЕЩЕНЫ.
+# Классификация — по нижнему регистру текста errorMessage, без обращения
+# к провайдеру. Вход для диспетчера повторов той же команды.
+# ============================================================================
 classify_assistant_error() {
     local text_lower="${1,,}"
-    case "$text_lower" in
-        *429* | *5[0-9][0-9]* | *quota* | *overloaded* | *"rate limit"* | *rate_limit* | *timeout* | *connection*)
-            echo provider
-            ;;
-        *)
-            echo agent
-            ;;
-    esac
+    local re_quota='(^|[^[:alnum:]_])insufficient_quota([^[:alnum:]_]|$)'
+    local re_access_text='(^|[^[:alnum:]_])(access_denied|forbidden)([^[:alnum:]_]|$)'
+    local re_access_code='(^|[^[:alnum:]])403([^[:alnum:]]|$)'
+    local re_rate_text='(^|[^[:alnum:]_])(rate_limit|rate[[:space:]]+limit|too[[:space:]]+many[[:space:]]+requests)([^[:alnum:]_]|$)'
+    local re_rate_code='(^|[^[:alnum:]])429([^[:alnum:]]|$)'
+    local re_overloaded='(^|[^[:alnum:]_])overloaded([^[:alnum:]_]|$)'
+    local re_server='(^|[^[:alnum:]])5[0-9]{2}([^[:alnum:]]|$)'
+    local re_net_timeout='(^|[^[:alnum:]_])(timed[[:space:]]+out|timeout|etimedout)([^[:alnum:]_]|$)'
+    local re_conn_reset='(^|[^[:alnum:]_])(connection[[:space:]]+reset|econnreset)([^[:alnum:]_]|$)'
+
+    if [[ "$text_lower" =~ $re_quota ]]; then
+        echo "provider insufficient_quota"
+    elif [[ "$text_lower" =~ $re_access_text || "$text_lower" =~ $re_access_code ]]; then
+        echo "provider access_denied"
+    elif [[ "$text_lower" =~ $re_rate_text || "$text_lower" =~ $re_rate_code ]]; then
+        echo "provider rate_limit"
+    elif [[ "$text_lower" =~ $re_overloaded ]]; then
+        echo "provider overloaded"
+    elif [[ "$text_lower" =~ $re_server ]]; then
+        echo "provider server_error"
+    elif [[ "$text_lower" =~ $re_net_timeout ]]; then
+        echo "provider network_timeout"
+    elif [[ "$text_lower" =~ $re_conn_reset ]]; then
+        echo "provider connection_reset"
+    else
+        echo "agent agent_error"
+    fi
 }
 
 # Детект неуспешного хода ассистента (pi): ПОСЛЕДНЕЕ message_end ассистента
@@ -1302,6 +1497,7 @@ pi_last_assistant_message_failed() {
     _ASSISTANT_STOP_REASON=""
     _ASSISTANT_ERROR_TEXT=""
     _ASSISTANT_ERROR_CLASS=""
+    _ASSISTANT_ERROR_CODE=""
 
     [[ -n "${OUTFILE:-}" && -s "$OUTFILE" ]] || return 1
 
@@ -1310,7 +1506,7 @@ pi_last_assistant_message_failed() {
     # значение безопасно для однострочных записей run.log/вывода. Режим -R +
     # fromjson? (как в is_runner_failure_event) — невалидная строка потока
     # пропускается, а не прерывает скан до конца файла.
-    local last_row stop_reason error_text
+    local last_row stop_reason error_text class_code
     last_row=$(jq -Rr 'fromjson?
         | select(.type? == "message_end" and .message?.role? == "assistant")
         | [.message.stopReason? // "", .message.errorMessage? // ""]
@@ -1327,11 +1523,14 @@ pi_last_assistant_message_failed() {
     _ASSISTANT_STOP_REASON="$stop_reason"
     if [[ -n "$error_text" ]]; then
         _ASSISTANT_ERROR_TEXT="$error_text"
-        _ASSISTANT_ERROR_CLASS=$(classify_assistant_error "$error_text")
+        class_code=$(classify_assistant_error "$error_text")
+        _ASSISTANT_ERROR_CLASS="${class_code%% *}"
+        _ASSISTANT_ERROR_CODE="${class_code##* }"
     else
         # Отказ заявлен (stopReason == "error"), текста для классификации нет.
         _ASSISTANT_ERROR_TEXT="<empty>"
         _ASSISTANT_ERROR_CLASS="unknown"
+        _ASSISTANT_ERROR_CODE="unknown"
     fi
     return 0
 }
@@ -1341,19 +1540,29 @@ print_assistant_error_text() {
     printf '%s\n' "${_ASSISTANT_ERROR_TEXT:-<empty>}" >&2
 }
 
-# Проверка отказа последнего хода ассистента на путях успеха pi (agent_end в
-# потоке / success-event в outfile): «пустой успех» при отказе провайдера
-# невозможен. При отказе печатает ошибку (формат _watch_error — общий с
-# print_runner_error) и выставляет _EXIT_REASON; вызывающий делает exit 1.
-pi_assistant_failed_or_report() {
+# Разделение бывшей pi_assistant_failed_or_report
+# (TASK-feat-watch-subagent-transient-retry): фиксация отказа и печать финальной
+# ошибки — разные шаги. Промежуточный отказ попытки только ФИКСИРУЕТСЯ
+# (без финального _watch_error всего запуска — решение принимает диспетчер
+# повторов: повтор той же команды или эскалация).
+
+# Фиксация отказа последнего хода ассистента: заполняет _ASSISTANT_* (класс,
+# код, текст, stop_reason), пишет строку assistant_error в run.log (code=
+# — вход диспетчера повторов и постмортемов). Возвращает 0 при отказе,
+# 1 — отказа нет или раннер не pi.
+record_assistant_failure() {
     [[ "$RUNNER" == "pi" ]] || return 1
     pi_last_assistant_message_failed || return 1
+    log_run "assistant_error class=${_ASSISTANT_ERROR_CLASS} code=${_ASSISTANT_ERROR_CODE} stop_reason=${_ASSISTANT_STOP_REASON:-<none>} text=${_ASSISTANT_ERROR_TEXT:-<empty>}"
+    return 0
+}
 
-    log_run "assistant_error class=${_ASSISTANT_ERROR_CLASS} stop_reason=${_ASSISTANT_STOP_REASON:-<none>} text=${_ASSISTANT_ERROR_TEXT:-<empty>}"
+# Печать ФИНАЛЬНОЙ ошибки запуска при эскалации отказа ассистента (формат
+# _watch_error — общий с print_runner_error) и выставление reason.
+report_assistant_failure() {
     print_runner_error "agent_error_event" "${1:-0}"
     print_assistant_error_text
     _EXIT_REASON="agent_error_event"
-    return 0
 }
 
 is_runner_failure_event() {
@@ -1604,21 +1813,9 @@ cleanup() {
     # Сохраняем reason до того, как что-либо затрёт $?.
     local reason="${_EXIT_REASON:-unknown}"
 
-    # Останавливаем watcher, чтобы не сделал двойной работы после нашего exit.
-    if [[ -n "${WATCHER_PID:-}" ]]; then
-        kill "${WATCHER_PID}" 2>/dev/null || true
-        wait "${WATCHER_PID}" 2>/dev/null || true
-        WATCHER_PID=""
-    fi
-
-    # Сначала освобождаем ресурсы агента.
-    kill_agent_tree
-
-    if [[ -n "$PIPE_DRAIN_PID" ]]; then
-        kill -9 "$PIPE_DRAIN_PID" 2>/dev/null || true
-        wait "$PIPE_DRAIN_PID" 2>/dev/null || true
-        PIPE_DRAIN_PID=""
-    fi
+    # Зачистка ресурсов текущей попытки (watcher/агент/дренаж) — идемпотентна:
+    # на границе попыток finish_agent_attempt уже отработал, здесь — финал.
+    finish_agent_attempt
 
     # --- Run summary + архив (best-effort, идемпотентно через маркеры) ---
     emit_run_summary "$reason" "$exit_code" main
@@ -1633,8 +1830,276 @@ trap cleanup EXIT
 trap '_EXIT_REASON="external_signal"; exit 143' TERM
 trap '_EXIT_REASON="external_signal"; exit 130' INT
 
-# Формируем команду раннера
-build_runner_command
+# Строка runner_cmd для run-log (правила маскирования — существующие): при
+# слоте @user-prompt элемент argv со слотом маскируется (промпт не течёт в
+# run.log — страж runLogMasksPromptInVerbatimMode), иначе команда печатается
+# целиком (промпт идёт через stdin, в argv его нет —
+# runLogKeepsFullRunnerCmdWhenPromptGoesThroughStdin). Используется строкой
+# attempt= каждой попытки и существующими строками runner_cmd_redacted/runner_cmd.
+redacted_runner_cmd() {
+    local cmd_string="" cmd_index
+    if [[ "$USER_PROMPT_ARG_INDEX" -ge 0 ]]; then
+        for cmd_index in "${!RUNNER_CMD[@]}"; do
+            if [[ "$cmd_index" -eq "$USER_PROMPT_ARG_INDEX" ]]; then
+                cmd_string+="${cmd_string:+ }<user-prompt masked>"
+            else
+                cmd_string+="${cmd_string:+ }${RUNNER_CMD[$cmd_index]}"
+            fi
+        done
+    else
+        for cmd_index in "${!RUNNER_CMD[@]}"; do
+            cmd_string+="${cmd_string:+ }${RUNNER_CMD[$cmd_index]}"
+        done
+    fi
+    printf '%s' "$cmd_string"
+}
+
+# ----------------------------------------------------------------------------
+# ОДНА ПОПЫТКА запуска агента (TASK-feat-watch-subagent-transient-retry):
+# пересборка команды (слоты — детерминированно), запуск, строка attempt= в
+# run.log, watcher, read-цикл, wait_agent, определение исхода — и гарантированная
+# зачистка ресурсов попытки (finish_agent_attempt) при ЛЮБОМ выходе: обёртка
+# ниже вызывает impl и finish последовательно, поэтому ни один путь не оставит
+# живой watcher/дренаж/агент следующей попытке.
+# Результат — глобал _ATTEMPT_OUTCOME: success | terminal | retryable (см.
+# описание у объявления). Функция всегда возвращает 0: под set -e ненулевой
+# возврат из вызова оборвал бы скрипт до решения диспетчера.
+# ----------------------------------------------------------------------------
+run_agent_attempt() {
+    local attempt_index="$1"
+    local attempts_total="$2"
+    local runner_cmd_line
+
+    build_runner_command
+
+    # Старт попытки: счётчик попыток/профиль/команда (существующие правила
+    # маскирования). profile=primary — имя пусто при legacy NUL-формате или
+    # inline-команде роли (именованного профиля нет).
+    runner_cmd_line="$(redacted_runner_cmd)"
+    log_run "attempt=${attempt_index}/${attempts_total} profile=${PROFILE_NAME:-primary} runner_cmd=${runner_cmd_line}"
+
+    # Запускаем. Со слотом @user-prompt промпт уже в команде — stdin не подаётся,
+    # иначе раннер с позиционным промптом мог бы получить его дважды.
+    if [[ "$PROFILE_HAS_USER_PROMPT_SLOT" == true ]]; then
+        "${RUNNER_CMD[@]}" </dev/null > "$PIPE" 2> "$ERRFILE" &
+    else
+        "${RUNNER_CMD[@]}" <<< "$PROMPT" > "$PIPE" 2> "$ERRFILE" &
+    fi
+    AGENT_PID=$!
+    log_run "agent_started pid=$AGENT_PID prompt_bytes=$(printf '%s' "$PROMPT" | wc -c)"
+    log_run "user_prompt_slot=$([[ "$PROFILE_HAS_USER_PROMPT_SLOT" == true ]] && echo yes || echo no)"
+    # Полный промпт в run-log не пишется (секреты/объём): в дословном режиме
+    # элемент argv со слотом @user-prompt маскируется, вместо значения — отпечаток.
+    if [[ "$USER_PROMPT_ARG_INDEX" -ge 0 ]]; then
+        log_run "runner_cmd_redacted: ${runner_cmd_line}"
+        log_run "prompt_fingerprint: $(prompt_fingerprint)"
+    else
+        log_run "runner_cmd: ${runner_cmd_line}"
+    fi
+
+    # Фоновый watcher — страховка по wall-clock поверх in-loop проверок.
+    # СТАРТОВАЕТ НА КАЖДУЮ ПОПЫТКУ (старый остановлен finish_agent_attempt):
+    # живой watcher предыдущей попытки считал бы stall по чужому LAST_EVENT_FILE
+    # и выстрелил бы watcher_force_exit в середине текущей попытки.
+    start_watcher
+
+    _run_agent_attempt_loop
+    finish_agent_attempt
+    return 0
+}
+
+# ----------------------------------------------------------------------------
+# Цикл чтения событий одной попытки и её исходы. Все внутренние exit заменены
+# на результат (_ATTEMPT_OUTCOME) — финальный exit и trap cleanup — на верхнем
+# уровне. Ветки исходов и reason-коды полностью сохранены
+# (TASK-feat-watch-subagent-transient-retry): runner_failed_after_agent_end,
+# runner_failure_event_instream, soft/hard/stall, success_exit_code,
+# runner_failed_exit_code, runner_failed_pipe_closed, success_outfile,
+# runner_failure_event_outfile, missing_agent_end. Отказ последнего хода
+# ассистента — retryable: фиксация (record_assistant_failure) без печати
+# финальной ошибки — решение за диспетчером повторов.
+# ----------------------------------------------------------------------------
+_run_agent_attempt_loop() {
+    _ATTEMPT_OUTCOME="terminal"
+    local runner_exit_code=0
+    local line now elapsed event_gap event_type
+    local last_event_time
+    last_event_time=$(date +%s)
+
+    # Внешний цикл переживает stall, если процесс активен: read -t выходит при
+    # тишине, но если агент работает (CPU/IO), перезапускаем ожидание, а не убиваем.
+    while true; do
+    while IFS= read -r -t "$STALL_TIMEOUT" line; do
+        echo "$line" >> "$OUTFILE"
+
+        # ⚠️ Без fork в горячем цикле: $(date) и $(jq) на каждой строке давали
+        # pipe-backpressure — FIFO переполнялся, pi блокировался на write в stdout
+        # и выглядел зависшим (тишина/stderr пуст/0 error-events). EPOCHSECONDS
+        # (bash 5+) и builtin-парсинг type — без fork.
+        now=${EPOCHSECONDS:-$(printf '%(%s)T' -1)}
+        event_gap=$((now - last_event_time))
+        event_type="?"
+        if [[ "$line" == *'"type":"'* ]]; then
+            event_type="${line#*\"type\":\"}"
+            event_type="${event_type%%\"*}"
+        fi
+        # Записываем паузу между событиями для анализа stall'ов (best-effort).
+        if [[ -n "${GAPS_FILE:-}" ]]; then
+            printf '%s\t%s\t%s\n' "$now" "$event_gap" "$event_type" >> "$GAPS_FILE"
+        fi
+        last_event_time=$now
+        echo "$now" > "$LAST_EVENT_FILE"
+        elapsed=$((now - START_TIME))
+
+        # raw — стримим на stdout сразу (семантика многопопытного запуска:
+        # события уже ушли потребителю — отозвать их невозможно, смешение
+        # попыток в raw неизбежно и задокументировано)
+        $STREAM_RAW && echo "$line"
+
+        # Агент завершился сам
+        if is_runner_success_event "$line"; then
+            runner_exit_code=0
+            wait_agent || runner_exit_code=$?
+            if [[ $runner_exit_code -ne 0 ]]; then
+                if [[ "$RUNNER" == "pi" ]]; then
+                    print_runner_error "runner_failed_after_agent_end" "$runner_exit_code"
+                else
+                    print_runner_error "runner_failed_after_success_event" "$runner_exit_code"
+                fi
+                _EXIT_REASON="runner_failed_after_agent_end"
+                return 0
+            fi
+
+            # Отказ последнего хода ассистента (провайдер: 429/quota/…) — НЕ успех
+            # запуска, даже если раннер завершился с кодом 0 (инцидент 2026-12-06).
+            # Промежуточный отказ попытки только фиксируется: финальный _watch_error
+            # печатает диспетчер повторов (повтор той же команды или эскалация).
+            if record_assistant_failure; then
+                _ATTEMPT_OUTCOME="retryable"
+                return 0
+            fi
+
+            _EXIT_REASON="success_agent_end"
+            print_filtered_output
+            _ATTEMPT_OUTCOME="success"
+            return 0
+        fi
+
+        if is_runner_failure_event "$line"; then
+            runner_exit_code=0
+            wait_agent || runner_exit_code=$?
+            print_runner_error "runner_failed_event" "$runner_exit_code"
+            _EXIT_REASON="runner_failure_event_instream"
+            return 0
+        fi
+
+        # Проверяем soft timeout — целевое время задачи.
+        # ПО УМОЛЧАНИЮ УБИВАЕТ: превышение soft = задача застряла/модель зациклилась
+        # (pi крутит turn'ы без лимита, см. retro 2026-06-15). Убийство на soft-timeout
+        # экономит токены vs ожидание hard-timeout (раньше soft только предупреждал,
+        # и pi сжигал токены ещё soft→hard минут).
+        # Env WATCH_SOFT_WARN_ONLY=1 возвращает старое поведение (только warning) для
+        # экспериментов/длинных задач, где soft — мягкий ориентир.
+        # Таймеры скрипта — ТЕРМИНАЛЬНЫЕ исходы всего запуска: не «timed out»
+        # провайдера, повторами не закрываются.
+        if [[ -n "$SOFT_TIMEOUT" ]] && [[ $elapsed -ge $SOFT_TIMEOUT ]]; then
+            if [[ "${WATCH_SOFT_WARN_ONLY:-0}" == "1" ]]; then
+                if [[ -z "${_SOFT_WARNED:-}" ]]; then
+                    _SOFT_WARNED=1
+                    echo '{"type":"_watch_timeout","reason":"soft","elapsed":'${elapsed}',"limit":'${SOFT_TIMEOUT}'}' >&2
+                fi
+            else
+                echo '{"type":"_watch_timeout","reason":"soft","elapsed":'${elapsed}',"limit":'${SOFT_TIMEOUT}'}' >&2
+                _EXIT_REASON="soft_timeout"
+                return 0
+            fi
+        fi
+
+        # Проверяем жёсткий таймаут — УБИВАЕМ
+        if [[ $elapsed -ge $EFFECTIVE_HARD ]]; then
+            echo '{"type":"_watch_timeout","reason":"hard","elapsed":'${elapsed}',"limit":'${EFFECTIVE_HARD}'}' >&2
+            _EXIT_REASON="hard_timeout"
+            return 0
+        fi
+    done < "$PIPE"
+
+        # read вышел по таймауту (тишина) или EOF. При тишине, если процесс активен —
+        # не убиваем: логируем и перезапускаем ожидание (ждём до hard-timeout).
+        now=$(date +%s)
+        elapsed=$((now - last_event_time))
+        if [[ $elapsed -ge $STALL_TIMEOUT ]] \
+           && [[ "${WATCH_STALL_RESPECT_LIVENESS:-1}" == "1" ]] \
+           && kill -0 "${AGENT_PID:-}" 2>/dev/null \
+           && process_is_active "$AGENT_PID"; then
+            echo '{"type":"_watch_stall_suppressed","reason":"process_active","gap":'${elapsed}',"limit":'${STALL_TIMEOUT}'}' >&2
+            continue
+        fi
+        break
+    done
+
+    # read вернул ошибку — либо stall, либо pipe закрылся
+    now=$(date +%s)
+    elapsed=$((now - last_event_time))
+
+    if [[ $elapsed -ge $STALL_TIMEOUT ]]; then
+        echo '{"type":"_watch_timeout","reason":"stall","stalled":'${elapsed}',"limit":'${STALL_TIMEOUT}'}' >&2
+        _EXIT_REASON="stall"
+        return 0
+    fi
+
+    # Generic-раннер (не pi/codex): событийного контракта нет —
+    # успех определяется по exit-коду процесса после закрытия потока.
+    if ! is_known_event_runner; then
+        runner_exit_code=0
+        wait_agent || runner_exit_code=$?
+        if [[ $runner_exit_code -eq 0 ]]; then
+            _EXIT_REASON="success_exit_code"
+            print_filtered_output
+            _ATTEMPT_OUTCOME="success"
+            return 0
+        fi
+        print_runner_error "runner_failed" "$runner_exit_code"
+        _EXIT_REASON="runner_failed_exit_code"
+        return 0
+    fi
+
+    # Pipe закрылся без agent_end — считаем запуск некорректным
+    runner_exit_code=0
+    wait_agent || runner_exit_code=$?
+    if [[ $runner_exit_code -ne 0 ]]; then
+        print_runner_error "runner_failed" "$runner_exit_code"
+        _EXIT_REASON="runner_failed_pipe_closed"
+        return 0
+    fi
+
+    if outfile_has_success_event; then
+        # Аналог пути agent_end в потоке: success-event в outfile при отказе
+        # последнего хода ассистента — не успех (детект только для pi).
+        if record_assistant_failure; then
+            _ATTEMPT_OUTCOME="retryable"
+            return 0
+        fi
+        _EXIT_REASON="success_outfile"
+        print_filtered_output
+        _ATTEMPT_OUTCOME="success"
+        return 0
+    fi
+
+    if outfile_has_failure_event; then
+        print_runner_error "runner_failed_event" "$runner_exit_code"
+        _EXIT_REASON="runner_failure_event_outfile"
+        return 0
+    fi
+
+    if [[ "$RUNNER" == "pi" ]]; then
+        print_runner_error "missing_agent_end" "$runner_exit_code"
+    else
+        print_runner_error "missing_success_event" "$runner_exit_code"
+    fi
+    _EXIT_REASON="missing_agent_end"
+    return 0
+}
+
 apply_proxy_env_defaults
 
 # Для generic-раннера (не pi/codex) событийные фильтры text/tools/files недоступны:
@@ -1643,36 +2108,14 @@ if ! is_known_event_runner && [[ "$OUTPUT" != "raw" ]]; then
     echo "Предупреждение: для раннера '$RUNNER' нет событийных фильтров (известны только pi, codex) — формат вывода '$OUTPUT' вернёт пустой результат" >&2
 fi
 
-# Запускаем. Со слотом @user-prompt промпт уже в команде — stdin не подаётся,
-# иначе раннер с позиционным промптом мог бы получить его дважды.
-if [[ "$PROFILE_HAS_USER_PROMPT_SLOT" == true ]]; then
-    "${RUNNER_CMD[@]}" </dev/null > "$PIPE" 2> "$ERRFILE" &
-else
-    "${RUNNER_CMD[@]}" <<< "$PROMPT" > "$PIPE" 2> "$ERRFILE" &
-fi
-AGENT_PID=$!
-log_run "agent_started pid=$AGENT_PID prompt_bytes=$(printf '%s' "$PROMPT" | wc -c)"
-log_run "user_prompt_slot=$([[ "$PROFILE_HAS_USER_PROMPT_SLOT" == true ]] && echo yes || echo no)"
-# Полный промпт в run-log не пишется (секреты/объём): в дословном режиме
-# элемент argv со слотом @user-prompt маскируется, вместо значения — отпечаток.
-if [[ "$USER_PROMPT_ARG_INDEX" -ge 0 ]]; then
-    runner_cmd_redacted=()
-    for cmd_index in "${!RUNNER_CMD[@]}"; do
-        if [[ "$cmd_index" -eq "$USER_PROMPT_ARG_INDEX" ]]; then
-            runner_cmd_redacted+=("<user-prompt masked>")
-        else
-            runner_cmd_redacted+=("${RUNNER_CMD[$cmd_index]}")
-        fi
-    done
-    log_run "runner_cmd_redacted: ${runner_cmd_redacted[*]}"
-    log_run "prompt_fingerprint: $(prompt_fingerprint)"
-else
-    log_run "runner_cmd: ${RUNNER_CMD[*]}"
-fi
-
-# Вычисляем таймауты: soft — основной, hard — абсолютный потолок
-# SOFT_TIMEOUT обязателен, hard не может быть < soft
-# Если -m не задан явно, hard = max(soft*2, 1800)
+# Вычисляем таймауты: soft — основной, hard — абсолютный потолок.
+# SOFT_TIMEOUT обязателен, hard не может быть < soft.
+# Если -m не задан явно, hard = max(soft*2, 1800).
+# ОБЩИЕ НА ВЕСЬ ЗАПУСК: вычисляются ОДИН РАЗ до цикла попыток и НЕ продлеваются
+# на повторах (скрытое умножение бюджета отклонено решением владельца):
+# пауза повтора ограничена оставшимся бюджетом, пробуждения за пределами
+# потолка не происходит. stall — наоборот, новая база liveness на каждую
+# попытку (prepare_attempt_resources). Отсчёт с первого START_TIME.
 EFFECTIVE_HARD=${HARD_TIMEOUT}
 if [[ -n "$SOFT_TIMEOUT" ]]; then
     computed_hard=$((SOFT_TIMEOUT * 2))
@@ -1682,173 +2125,129 @@ if [[ -n "$SOFT_TIMEOUT" ]]; then
 fi
 
 START_TIME=$(date +%s)
-last_event_time=$START_TIME
-echo "$START_TIME" > "$LAST_EVENT_FILE"
 STREAM_RAW=false
 has_format raw && STREAM_RAW=true
 
-# Фоновый watcher — страховка по wall-clock поверх in-loop проверок.
-# Запускаем после того, как известны START_TIME/EFFECTIVE_HARD/AGENT_PID.
-start_watcher
-
-# Внешний цикл переживает stall, если процесс активен: read -t выходит при
-# тишине, но если агент работает (CPU/IO), перезапускаем ожидание, а не убиваем.
+# ============================================================================
+# ДИСПЕТЧЕР ПОВТОРОВ ТОЙ ЖЕ КОМАНДЫ (TASK-feat-watch-subagent-transient-retry).
+# Решение владельца 2026-12-07 (раунд 2):
+#   — до 2 повторов (3 попытки на команду), паузы 2с → 4с (множитель фиксирован 2);
+#   — повторяются: network_timeout, connection_reset, rate_limit, server_error,
+#     overloaded; НЕ повторяются: insufficient_quota, access_denied, agent_error,
+#     unknown и отказы процесса раннера (прежние reason, ровно одна попытка);
+#   — исчерпание повторов → reason=provider_retries_exhausted, БЕЗ перехода на
+#     резерв (диспетчер резерва — TASK-feat-runner-provider-fallback);
+#   — 403 → access_denied → эскалация без повторов и без резерва.
+# Обёртка повторов — вокруг run_agent_attempt(), НЕ рекурсивный перезапуск
+# скрипта: конфигурация, RUN START и глобальная инициализация исполняются один раз.
+# ============================================================================
+RETRY_ATTEMPTS_TOTAL=$((RETRY_MAX_RETRIES + 1))
+_retry_attempt=1
 while true; do
-while IFS= read -r -t "$STALL_TIMEOUT" line; do
-    echo "$line" >> "$OUTFILE"
+    prepare_attempt_resources "$_retry_attempt"
+    run_agent_attempt "$_retry_attempt" "$RETRY_ATTEMPTS_TOTAL"
 
-    # ⚠️ Без fork в горячем цикле: $(date) и $(jq) на каждой строке давали
-    # pipe-backpressure — FIFO переполнялся, pi блокировался на write в stdout
-    # и выглядел зависшим (тишина/stderr пуст/0 error-events). EPOCHSECONDS
-    # (bash 5+) и builtin-парсинг type — без fork.
-    now=${EPOCHSECONDS:-$(printf '%(%s)T' -1)}
-    event_gap=$((now - last_event_time))
-    event_type="?"
-    if [[ "$line" == *'"type":"'* ]]; then
-        event_type="${line#*\"type\":\"}"
-        event_type="${event_type%%\"*}"
-    fi
-    # Записываем паузу между событиями для анализа stall'ов (best-effort).
-    if [[ -n "${GAPS_FILE:-}" ]]; then
-        printf '%s\t%s\t%s\n' "$now" "$event_gap" "$event_type" >> "$GAPS_FILE"
-    fi
-    last_event_time=$now
-    echo "$now" > "$LAST_EVENT_FILE"
-    elapsed=$((now - START_TIME))
-
-    # raw — стримим на stdout сразу
-    $STREAM_RAW && echo "$line"
-
-    # Агент завершился сам
-    if is_runner_success_event "$line"; then
-        runner_exit_code=0
-        wait_agent || runner_exit_code=$?
-        if [[ $runner_exit_code -ne 0 ]]; then
-            if [[ "$RUNNER" == "pi" ]]; then
-                print_runner_error "runner_failed_after_agent_end" "$runner_exit_code"
-            else
-                print_runner_error "runner_failed_after_success_event" "$runner_exit_code"
-            fi
-            _EXIT_REASON="runner_failed_after_agent_end"
-            exit 1
-        fi
-
-        # Отказ последнего хода ассистента (провайдер: 429/quota/…) — НЕ успех
-        # запуска, даже если раннер завершился с кодом 0 (инцидент 2026-12-06).
-        if pi_assistant_failed_or_report "$runner_exit_code"; then
-            exit 1
-        fi
-
-        _EXIT_REASON="success_agent_end"
-        print_filtered_output
+    if [[ "$_ATTEMPT_OUTCOME" == "success" ]]; then
         exit 0
     fi
-
-    if is_runner_failure_event "$line"; then
-        runner_exit_code=0
-        wait_agent || runner_exit_code=$?
-        print_runner_error "runner_failed_event" "$runner_exit_code"
-        _EXIT_REASON="runner_failure_event_instream"
+    if [[ "$_ATTEMPT_OUTCOME" != "retryable" ]]; then
+        # terminal: исход всего запуска (ошибка напечатана, reason установлен).
         exit 1
     fi
 
-    # Проверяем soft timeout — целевое время задачи.
-    # ПО УМОЛЧАНИЮ УБИВАЕТ: превышение soft = задача застряла/модель зациклилась
-    # (pi крутит turn'ы без лимита, см. retro 2026-06-15). Убийство на soft-timeout
-    # экономит токены vs ожидание hard-timeout (раньше soft только предупреждал,
-    # и pi сжигал токены ещё soft→hard минут).
-    # Env WATCH_SOFT_WARN_ONLY=1 возвращает старое поведение (только warning) для
-    # экспериментов/длинных задач, где soft — мягкий ориентир.
-    if [[ -n "$SOFT_TIMEOUT" ]] && [[ $elapsed -ge $SOFT_TIMEOUT ]]; then
-        if [[ "${WATCH_SOFT_WARN_ONLY:-0}" == "1" ]]; then
-            if [[ -z "${_SOFT_WARNED:-}" ]]; then
-                _SOFT_WARNED=1
-                echo '{"type":"_watch_timeout","reason":"soft","elapsed":'${elapsed}',"limit":'${SOFT_TIMEOUT}'}' >&2
-            fi
-        else
-            echo '{"type":"_watch_timeout","reason":"soft","elapsed":'${elapsed}',"limit":'${SOFT_TIMEOUT}'}' >&2
+    # Сначала отсекаем неповторяемые отказы ассистента: insufficient_quota,
+    # access_denied, agent_error и unknown сохраняют прежний терминальный
+    # agent_error_event. Без этого фильтра любой отказ последнего хода ошибочно
+    # уходил бы в паузу повтора и мог маскироваться общим soft_timeout.
+    case "${_ASSISTANT_ERROR_CODE}" in
+        network_timeout|connection_reset|rate_limit|server_error|overloaded) ;;
+        *)
+            report_assistant_failure 0
+            exit 1
+            ;;
+    esac
+
+    # Временный отказ провайдера: повтор той же команды или исчерпание повторов.
+    if (( _retry_attempt > RETRY_MAX_RETRIES )); then
+        # Повторы исчерпаны: БЕЗ перехода на резерв (до TASK-feat-runner-provider-
+        # fallback это правильное обратно совместимое поведение цепочки).
+        print_runner_error "provider_retries_exhausted" 0
+        print_assistant_error_text
+        _EXIT_REASON="provider_retries_exhausted"
+        exit 1
+    fi
+
+    now=$(date +%s)
+    hard_remaining=$((START_TIME + EFFECTIVE_HARD - now))
+    soft_remaining=""
+    if [[ -n "${SOFT_TIMEOUT:-}" && "${WATCH_SOFT_WARN_ONLY:-0}" != "1" ]]; then
+        soft_remaining=$((START_TIME + SOFT_TIMEOUT - now))
+        if (( soft_remaining < 1 )); then
+            # Бюджет soft исчерпан (в том числе во время паузы повтора):
+            # новая попытка не стартует, запуск завершается по таймеру скрипта.
+            echo '{"type":"_watch_timeout","reason":"soft","elapsed":'$((now - START_TIME))',"limit":'${SOFT_TIMEOUT}'}' >&2
             _EXIT_REASON="soft_timeout"
             exit 1
         fi
     fi
-
-    # Проверяем жёсткий таймаут — УБИВАЕМ
-    if [[ $elapsed -ge $EFFECTIVE_HARD ]]; then
-        echo '{"type":"_watch_timeout","reason":"hard","elapsed":'${elapsed}',"limit":'${EFFECTIVE_HARD}'}' >&2
+    if (( hard_remaining < 1 )); then
+        echo '{"type":"_watch_timeout","reason":"hard","elapsed":'$((now - START_TIME))',"limit":'${EFFECTIVE_HARD}'}' >&2
         _EXIT_REASON="hard_timeout"
         exit 1
     fi
-done < "$PIPE"
 
-    # read вышел по таймауту (тишина) или EOF. При тишине, если процесс активен —
-    # не убиваем: логируем и перезапускаем ожидание (ждём до hard-timeout).
+    # Пауза повтора: 2с → 4с (множитель 2), ограничена оставшимся soft/hard-
+    # бюджетом. Не используем 2 ** N: на больших WATCH_RETRY_MAX_RETRIES степень
+    # переполняет арифметику Bash. Удвоение заранее обрезается потолком без
+    # промежуточного переполнения (budget-delay безопасен: оба значения ≥ 0).
+    retry_budget=$hard_remaining
+    if [[ -n "$soft_remaining" ]] && (( soft_remaining < retry_budget )); then
+        retry_budget=$soft_remaining
+    fi
+    retry_delay=$RETRY_INITIAL_DELAY
+    if (( retry_delay > retry_budget )); then
+        retry_delay=$retry_budget
+    else
+        for ((retry_shift = 1; retry_shift < _retry_attempt; retry_shift++)); do
+            if (( retry_delay > retry_budget - retry_delay )); then
+                retry_delay=$retry_budget
+                break
+            fi
+            retry_delay=$((retry_delay * 2))
+        done
+    fi
+
+    log_run "retry_scheduled next_attempt=$((_retry_attempt + 1)) reason=${_ASSISTANT_ERROR_CODE} pause=${retry_delay}s"
+    # Промежуточное событие повтора — _watch_retry, НЕ _watch_error: _watch_error
+    # означает неуспех всего запуска и печатается только при эскалации/исчерпании.
+    echo "{\"type\":\"_watch_retry\",\"next_attempt\":$((_retry_attempt + 1)),\"reason\":\"${_ASSISTANT_ERROR_CODE}\",\"error_class\":\"${_ASSISTANT_ERROR_CLASS}\",\"pause\":${retry_delay}}" >&2
+
+    # После журналирования время уже могло перейти на следующую секунду. Повторно
+    # ограничиваем паузу фактическим остатком НЕПОСРЕДСТВЕННО перед sleep: даже
+    # это исполнение не должно продлевать пробуждение за общий soft/hard-потолок.
     now=$(date +%s)
-    elapsed=$((now - last_event_time))
-    if [[ $elapsed -ge $STALL_TIMEOUT ]] \
-       && [[ "${WATCH_STALL_RESPECT_LIVENESS:-1}" == "1" ]] \
-       && kill -0 "${AGENT_PID:-}" 2>/dev/null \
-       && process_is_active "$AGENT_PID"; then
-        echo '{"type":"_watch_stall_suppressed","reason":"process_active","gap":'${elapsed}',"limit":'${STALL_TIMEOUT}'}' >&2
-        continue
+    retry_budget=$((START_TIME + EFFECTIVE_HARD - now))
+    if [[ -n "${SOFT_TIMEOUT:-}" && "${WATCH_SOFT_WARN_ONLY:-0}" != "1" ]]; then
+        soft_remaining=$((START_TIME + SOFT_TIMEOUT - now))
+        if (( soft_remaining < retry_budget )); then retry_budget=$soft_remaining; fi
     fi
-    break
-done
+    if (( retry_budget < 0 )); then retry_budget=0; fi
+    if (( retry_delay > retry_budget )); then retry_delay=$retry_budget; fi
+    sleep "$retry_delay"
 
-# read вернул ошибку — либо stall, либо pipe закрылся
-now=$(date +%s)
-elapsed=$((now - last_event_time))
-
-if [[ $elapsed -ge $STALL_TIMEOUT ]]; then
-    echo '{"type":"_watch_timeout","reason":"stall","stalled":'${elapsed}',"limit":'${STALL_TIMEOUT}'}' >&2
-    _EXIT_REASON="stall"
-    exit 1
-fi
-
-# Generic-раннер (не pi/codex): событийного контракта нет —
-# успех определяется по exit-коду процесса после закрытия потока.
-if ! is_known_event_runner; then
-    runner_exit_code=0
-    wait_agent || runner_exit_code=$?
-    if [[ $runner_exit_code -eq 0 ]]; then
-        _EXIT_REASON="success_exit_code"
-        print_filtered_output
-        exit 0
-    fi
-    print_runner_error "runner_failed" "$runner_exit_code"
-    _EXIT_REASON="runner_failed_exit_code"
-    exit 1
-fi
-
-# Pipe закрылся без agent_end — считаем запуск некорректным
-runner_exit_code=0
-wait_agent || runner_exit_code=$?
-if [[ $runner_exit_code -ne 0 ]]; then
-    print_runner_error "runner_failed" "$runner_exit_code"
-    _EXIT_REASON="runner_failed_pipe_closed"
-    exit 1
-fi
-
-if outfile_has_success_event; then
-    # Аналог пути agent_end в потоке: success-event в outfile при отказе
-    # последнего хода ассистента — не успех (детект только для pi).
-    if pi_assistant_failed_or_report "$runner_exit_code"; then
+    # Повторная проверка общего бюджета после паузы: soft/hard — общие на весь
+    # запуск; проснувшись за пределами целевого времени, новую попытку не стартуем.
+    now=$(date +%s)
+    if [[ -n "${SOFT_TIMEOUT:-}" && "${WATCH_SOFT_WARN_ONLY:-0}" != "1" ]] && (( now - START_TIME >= SOFT_TIMEOUT )); then
+        echo '{"type":"_watch_timeout","reason":"soft","elapsed":'$((now - START_TIME))',"limit":'${SOFT_TIMEOUT}'}' >&2
+        _EXIT_REASON="soft_timeout"
         exit 1
     fi
-    _EXIT_REASON="success_outfile"
-    print_filtered_output
-    exit 0
-fi
+    if (( now - START_TIME >= EFFECTIVE_HARD )); then
+        echo '{"type":"_watch_timeout","reason":"hard","elapsed":'$((now - START_TIME))',"limit":'${EFFECTIVE_HARD}'}' >&2
+        _EXIT_REASON="hard_timeout"
+        exit 1
+    fi
 
-if outfile_has_failure_event; then
-    print_runner_error "runner_failed_event" "$runner_exit_code"
-    _EXIT_REASON="runner_failure_event_outfile"
-    exit 1
-fi
-
-if [[ "$RUNNER" == "pi" ]]; then
-    print_runner_error "missing_agent_end" "$runner_exit_code"
-else
-    print_runner_error "missing_success_event" "$runner_exit_code"
-fi
-_EXIT_REASON="missing_agent_end"
-exit 1
+    _retry_attempt=$((_retry_attempt + 1))
+done

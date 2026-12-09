@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TaskOrchestrator\Tests\Integration\Docs\Agents\Skills\RunSubagent;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
@@ -980,9 +981,14 @@ YAML);
     #[Test]
     public function failsWhenRunnerClosesPipeWithoutAgentEnd(): void
     {
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+
         $process = $this->runScript(
             env: [
                 'FAKE_RUNNER_AGENT_END' => '0',
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'WATCH_LOG_DIR' => $logDir,
             ],
             roleFile: $this->piRoleFile,
             expectSuccess: false,
@@ -990,6 +996,17 @@ YAML);
 
         self::assertFalse($process->isSuccessful());
         self::assertStringContainsString('"reason":"missing_agent_end"', $process->getErrorOutput());
+
+        // H1, второй под-случай: EOF без agent_end — процессный отказ, не повод
+        // для повтора. Прежний reason сохранён, ровно одна попытка.
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        self::assertSame(1, substr_count($log, 'attempt=1/3'));
+        self::assertSame(0, substr_count($log, 'attempt=2/3'));
+        self::assertSame(0, substr_count($log, 'retry_scheduled'));
+        self::assertStringContainsString('reason=missing_agent_end', $log);
+        self::assertSame('1', trim((string) file_get_contents($stateFile)));
     }
 
     #[Test]
@@ -1179,6 +1196,912 @@ YAML);
         $runLog = $this->findLatestRunLog($logDir);
         self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
         self::assertStringContainsString('error_class=agent', (string) file_get_contents($runLog));
+    }
+
+    // ========================================================================
+    // TASK-feat-watch-subagent-transient-retry: классификатор v2 (пара
+    // error_class error_code с границами токенов), изоляция попытки и повторы
+    // той же команды при временных отказах провайдера.
+    // ========================================================================
+
+    /**
+     * Таблица классификатора v2 (Must): вход errorMessage → ожидаемые
+     * error_class/error_code в run.log. Интеграционно, через поток событий pi.
+     * Словесная форма «Request timed out after 30s» (E1) — регрессивный фикс:
+     * прежняя эвристика по подстроке *timeout* её не распознавала и давала agent.
+     *
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function assistantErrorTextClassificationProvider(): iterable
+    {
+        // Приоритет: точный токен insufficient_quota раньше generic 429 (rate_limit).
+        yield 'insufficient_quota beats generic 429' => [
+            '429: {"code":"insufficient_quota","error":"Quota exceeded for token plan"}',
+            'provider',
+            'insufficient_quota',
+        ];
+        yield 'verbal timed out (E1)' => ['Request timed out after 30s', 'provider', 'network_timeout'];
+        yield 'connection reset by peer' => ['Connection reset by peer', 'provider', 'connection_reset'];
+        yield 'generic 429 rate limit' => ['429 Too Many Requests', 'provider', 'rate_limit'];
+        yield 'real zai weekly limit incident uses generic 429' => [
+            '429: {"code":"1310","message":"Weekly/Monthly Limit Exhausted. Your limit will reset at 2026-12-13 11:32:26"}',
+            'provider',
+            'rate_limit',
+        ];
+        yield '5xx server error' => ['503 Service Unavailable', 'provider', 'server_error'];
+        yield 'numeric rate limit after underscore uses alnum boundary' => [
+            'HTTP_429 from upstream',
+            'provider',
+            'rate_limit',
+        ];
+        yield 'numeric server error after underscore uses alnum boundary' => [
+            'error_503',
+            'provider',
+            'server_error',
+        ];
+        yield 'overloaded' => ['upstream overloaded, try again later', 'provider', 'overloaded'];
+        yield '403 forbidden' => ['403 Forbidden', 'provider', 'access_denied'];
+        yield 'numeric access denied after underscore uses alnum boundary' => [
+            'http_403',
+            'provider',
+            'access_denied',
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('assistantErrorTextClassificationProvider')]
+    public function piRunnerClassifierMapsErrorTextToClassAndCode(
+        string $errorMessage,
+        string $expectedClass,
+        string $expectedCode,
+    ): void {
+        $logDir = $this->tempDir . '/logs';
+
+        $eventLine = (string) json_encode([
+            'type' => 'message_end',
+            'message' => [
+                'role' => 'assistant',
+                'content' => [],
+                'stopReason' => 'error',
+                'errorMessage' => $errorMessage,
+            ],
+        ], JSON_UNESCAPED_SLASHES);
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_EVENTS' => $eventLine . "\n" . '{"type":"agent_end","messages":[]}' . "\n",
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+        );
+
+        self::assertFalse($process->isSuccessful());
+        $expectedReason = in_array(
+            $expectedCode,
+            ['network_timeout', 'connection_reset', 'rate_limit', 'server_error', 'overloaded'],
+            true,
+        ) ? 'provider_retries_exhausted' : 'agent_error_event';
+        self::assertStringContainsString(
+            sprintf('"reason":"%s"', $expectedReason),
+            $process->getErrorOutput(),
+        );
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+        self::assertStringContainsString(
+            sprintf('assistant_error class=%s code=%s', $expectedClass, $expectedCode),
+            $log,
+            sprintf('error text "%s" must classify as %s/%s', $errorMessage, $expectedClass, $expectedCode),
+        );
+    }
+
+    /**
+     * Анти-примеры границы токенов (Must): случайные числа и подстроки — НЕ коды.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function assistantErrorFalsePositiveProvider(): iterable
+    {
+        yield '3500 items is not a 5xx code' => ['Indexed 3500 items'];
+        yield 'quotas_file is not quota code' => ['Loaded quotas_file for project'];
+        yield '14290 does not contain 429 token' => ['Retrying in 14290ms'];
+    }
+
+    #[Test]
+    #[DataProvider('assistantErrorFalsePositiveProvider')]
+    public function piRunnerClassifierRejectsFalsePositiveQuotaAndNumericTokens(string $errorMessage): void
+    {
+        $logDir = $this->tempDir . '/logs';
+
+        $eventLine = (string) json_encode([
+            'type' => 'message_end',
+            'message' => [
+                'role' => 'assistant',
+                'content' => [],
+                'stopReason' => 'error',
+                'errorMessage' => $errorMessage,
+            ],
+        ], JSON_UNESCAPED_SLASHES);
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_EVENTS' => $eventLine . "\n" . '{"type":"agent_end","messages":[]}' . "\n",
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+        );
+
+        self::assertFalse($process->isSuccessful());
+        self::assertStringContainsString('"reason":"agent_error_event"', $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        self::assertStringContainsString(
+            'assistant_error class=agent code=agent_error',
+            (string) file_get_contents($runLog),
+            sprintf('false-positive text "%s" must NOT be classified as provider error', $errorMessage),
+        );
+    }
+
+    #[Test]
+    public function piRunnerRetriesSameCommandAfterTransientTimedOutFailure(): void
+    {
+        // B1 (Must): временный отказ «Request timed out after 30s»
+        // (provider/network_timeout) → ровно один повтор ТОЙ ЖЕ команды → успех.
+        // Exit 0; финальный _watch_error не печатается (промежуточный отказ —
+        // только машинночитаемый _watch_retry); raw-режим: события обеих попыток
+        // остаются в stdout; пауза повтора — env-инъекцией 0 (суммарно < 2 c).
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_EVENTS_ATTEMPT_1' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"Request timed out after 30s"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'FAKE_RUNNER_EVENTS_ATTEMPT_2' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Recovered after retry"}],"stopReason":"stop"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        // Успех после повтора: финальной ошибки нет ни в stdout, ни в stderr.
+        self::assertStringNotContainsString('_watch_error', $process->getOutput());
+        self::assertStringNotContainsString('_watch_error', $process->getErrorOutput());
+        self::assertStringNotContainsString('assistant error', $process->getErrorOutput());
+        // Промежуточное событие повтора — _watch_retry с причиной классификации.
+        self::assertStringContainsString(
+            '"type":"_watch_retry","next_attempt":2,"reason":"network_timeout"',
+            $process->getErrorOutput(),
+        );
+        // raw: события обеих попыток в stdout (смешение неизбежно — события уже ушли).
+        self::assertStringContainsString('Request timed out after 30s', $process->getOutput());
+        self::assertStringContainsString('Recovered after retry', $process->getOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+
+        // Счёт попыток — по строкам attempt= в run.log: ровно 2 попытки.
+        self::assertSame(1, substr_count($log, 'attempt=1/3'));
+        self::assertSame(1, substr_count($log, 'attempt=2/3'));
+        self::assertSame(0, substr_count($log, 'attempt=3/3'));
+        self::assertStringContainsString('retry_scheduled next_attempt=2 reason=network_timeout pause=0s', $log);
+        self::assertSame(
+            ['1', '2'],
+            explode("\n", trim((string) file_get_contents($stateFile))),
+            'fake runner must be invoked exactly twice',
+        );
+
+        // Попытки идентичны: runner_cmd в строках attempt= совпадает (повтор —
+        // той же команды, индекс профиля неизменен).
+        preg_match_all('/attempt=\\d+\\/3 profile=\\S+ runner_cmd=(.+)$/m', $log, $matches);
+        self::assertCount(2, $matches[1], 'two attempt lines must carry runner_cmd');
+        self::assertSame($matches[1][0], $matches[1][1], 'retry must rerun the same command');
+
+        // Перехода на резерв нет ни в каком виде (диспетчер резерва — третья задача).
+        self::assertStringNotContainsString('fallback', $log);
+        self::assertStringNotContainsString('_watch_fallback', $process->getErrorOutput());
+
+        // Ровно одна RUN SUMMARY на запуск; финальный исход — успех.
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+        self::assertStringContainsString('exit_code=0 reason=success_agent_end', $log);
+        // Промежуточный отказ не протекает в финальную сводку (success перезаписывает).
+        self::assertStringNotContainsString('error_class=', $log);
+    }
+
+    #[Test]
+    public function piRunnerRetriesSameCommandAfterConnectionResetFailure(): void
+    {
+        // B2 (Must): «Connection reset by peer» → connection_reset → повтор той же
+        // команды → успех. Пауза повтора — env-инъекцией 0.
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_EVENTS_ATTEMPT_1' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"Connection reset by peer"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'FAKE_RUNNER_EVENTS_ATTEMPT_2' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Recovered after reset"}],"stopReason":"stop"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertStringNotContainsString('_watch_error', $process->getErrorOutput());
+        self::assertStringContainsString('"reason":"connection_reset"', $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+        self::assertSame(1, substr_count($log, 'attempt=1/3'));
+        self::assertSame(1, substr_count($log, 'attempt=2/3'));
+        self::assertStringContainsString('retry_scheduled next_attempt=2 reason=connection_reset pause=0s', $log);
+        self::assertSame(['1', '2'], explode("\n", trim((string) file_get_contents($stateFile))));
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+    }
+
+    #[Test]
+    public function piRunnerRetriesExhaustedAfterRepeatedProviderTimeouts(): void
+    {
+        // B3 (Must): все 3 попытки дают «Request timed out after 30s» → исчерпание
+        // повторов: exit 1, reason=provider_retries_exhausted, БЕЗ перехода на
+        // резерв (в этой задаче его не существует), попытки идентичны.
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_EVENTS' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"Request timed out after 30s"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertFalse($process->isSuccessful());
+        // Финальный _watch_error: reason + класс/код последней попытки.
+        self::assertStringContainsString('"reason":"provider_retries_exhausted"', $process->getErrorOutput());
+        self::assertStringContainsString('"error_class":"provider"', $process->getErrorOutput());
+        self::assertStringContainsString('"error_code":"network_timeout"', $process->getErrorOutput());
+        // Ровно два повтора запланированы (после попыток 1 и 2), после третьей — эскалация.
+        self::assertSame(2, substr_count($process->getErrorOutput(), '"type":"_watch_retry"'));
+        // Резерв не вызывался и не упоминался.
+        self::assertStringNotContainsString('fallback', $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+        self::assertSame(1, substr_count($log, 'attempt=1/3'));
+        self::assertSame(1, substr_count($log, 'attempt=2/3'));
+        self::assertSame(1, substr_count($log, 'attempt=3/3'));
+        self::assertSame(['1', '2', '3'], explode("\n", trim((string) file_get_contents($stateFile))));
+
+        // Все три попытки — одна и та же команда (резерва нет).
+        preg_match_all('/attempt=\\d+\\/3 profile=\\S+ runner_cmd=(.+)$/m', $log, $matches);
+        self::assertCount(3, $matches[1]);
+        self::assertSame($matches[1][0], $matches[1][1]);
+        self::assertSame($matches[1][1], $matches[1][2]);
+
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+        self::assertStringContainsString('reason=provider_retries_exhausted', $log);
+        self::assertStringContainsString('error_class=provider', $log);
+
+        // Артефакты: предыдущие попытки — в attempt-NNN/, последняя — в корне архива.
+        $runDir = (string) dirname($runLog);
+        self::assertFileExists($runDir . '/attempt-001/events.ndjson');
+        self::assertFileExists($runDir . '/attempt-002/events.ndjson');
+        self::assertFileExists($runDir . '/events/events.ndjson');
+    }
+
+    #[Test]
+    public function piRunnerAccessDeniedEscalatesWithoutRetry(): void
+    {
+        // F4 (решение владельца 2026-12-07): 403 Forbidden → access_denied →
+        // эскалация БЕЗ повторов и БЕЗ резерва: ровно одна попытка.
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_EVENTS' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"403 Forbidden"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+        );
+
+        self::assertFalse($process->isSuccessful());
+        self::assertStringContainsString('"reason":"agent_error_event"', $process->getErrorOutput());
+        self::assertStringContainsString('"error_class":"provider"', $process->getErrorOutput());
+        self::assertStringContainsString('"error_code":"access_denied"', $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+        self::assertSame(1, substr_count($log, 'attempt=1/3'));
+        self::assertSame(0, substr_count($log, 'attempt=2/3'));
+        self::assertSame(0, substr_count($log, 'retry_scheduled'));
+        self::assertStringContainsString('assistant_error class=provider code=access_denied', $log);
+        self::assertSame('1', trim((string) file_get_contents($stateFile)), 'access denied must NOT be retried');
+    }
+
+    #[Test]
+    public function piRunnerRunnerProcessFailureEscalatesWithSingleAttempt(): void
+    {
+        // H1 (решение владельца 2026-12-07): отказ процесса раннера вне потока
+        // событий (agent_end + ненулевой exit → runner_failed_after_agent_end) —
+        // эскалация без retry/fallback: ровно одна попытка, прежний reason,
+        // класс отказа ассистента не заполнялся (нет provider-ошибки).
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_EVENTS' => implode("\n", [
+                    '{"type":"agent_start"}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'FAKE_RUNNER_EXIT_CODE' => '42',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+        );
+
+        self::assertFalse($process->isSuccessful());
+        self::assertStringContainsString('"reason":"runner_failed_after_agent_end"', $process->getErrorOutput());
+        // Класс отказа ассистента в _watch_error нет: попытка не дошла до детекта.
+        self::assertStringNotContainsString('"error_class"', $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+        self::assertSame(1, substr_count($log, 'attempt=1/3'));
+        self::assertSame(0, substr_count($log, 'attempt=2/3'));
+        self::assertSame(0, substr_count($log, 'retry_scheduled'));
+        self::assertSame('1', trim((string) file_get_contents($stateFile)), 'runner process failure must NOT be retried');
+    }
+
+    /**
+     * Ошибки агента/unknown (Must C1/C2): эскалация без повторов, ровно одна попытка.
+     *
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function agentErrorEscalationProvider(): iterable
+    {
+        yield 'agent error without provider patterns' => [
+            '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"Malformed tool schema in turn"}}',
+            'agent',
+            'agent_error',
+        ];
+        yield 'stopReason error without error text' => [
+            '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error"}}',
+            'unknown',
+            'unknown',
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('agentErrorEscalationProvider')]
+    public function piRunnerAgentAndUnknownErrorsEscalateWithSingleAttempt(
+        string $failureEvent,
+        string $expectedClass,
+        string $expectedCode,
+    ): void {
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_EVENTS' => $failureEvent . "\n" . '{"type":"agent_end","messages":[]}' . "\n",
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+        );
+
+        self::assertFalse($process->isSuccessful());
+        self::assertStringContainsString('"reason":"agent_error_event"', $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+        self::assertSame(1, substr_count($log, 'attempt=1/3'));
+        self::assertSame(0, substr_count($log, 'attempt=2/3'));
+        self::assertSame(0, substr_count($log, 'retry_scheduled'), 'agent/unknown errors must NOT be retried');
+        self::assertStringContainsString(
+            sprintf('assistant_error class=%s code=%s', $expectedClass, $expectedCode),
+            $log,
+        );
+        self::assertSame('1', trim((string) file_get_contents($stateFile)));
+    }
+
+    #[Test]
+    public function piRunnerLastAssistantTurnWinPreventsRetryOnSuccess(): void
+    {
+        // Граница last-wins (Should): отказ не последнего хода ассистента внутри
+        // попытки — pi внутренне доработал, попытка успешна: повтор не запускается
+        // (прежнее поведение сохранено явно).
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_EVENTS' => implode("\n", [
+                    '{"type":"agent_start"}',
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"429: {\\\"code\\\":\\\"insufficient_quota\\\"}"}}',
+                    '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Recovered after retry"}],"stopReason":"stop"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertStringNotContainsString('_watch_retry', $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+        self::assertSame(1, substr_count($log, 'attempt=1/3'));
+        self::assertSame(0, substr_count($log, 'attempt=2/3'), 'last-wins success must NOT trigger retry');
+        self::assertStringNotContainsString('retry_scheduled', $log);
+        self::assertStringContainsString('exit_code=0 reason=success_agent_end', $log);
+        self::assertSame('1', trim((string) file_get_contents($stateFile)));
+    }
+
+    #[Test]
+    public function retryEnvInvalidValueFailsFastBeforeRunnerLaunch(): void
+    {
+        // env-инъекция таймингов повторов: невалидное значение — fail-fast до
+        // старта раннера (ноль расхода токенов; подстановка дефолта скрыла бы
+        // ошибку конфигурации среды).
+        foreach ([
+            ['WATCH_RETRY_MAX_RETRIES', '-1'],
+            ['WATCH_RETRY_INITIAL_DELAY', '-1'],
+            ['WATCH_RETRY_INITIAL_DELAY', 'abc'],
+        ] as [$envName, $envValue]) {
+            $process = $this->runScript(
+                env: [$envName => $envValue],
+                expectSuccess: false,
+            );
+            self::assertFalse($process->isSuccessful(), sprintf('%s=%s must fail fast', $envName, $envValue));
+            self::assertStringContainsString($envName, $process->getErrorOutput());
+            // Раннер не запускался (fail-fast до цикла попыток).
+            self::assertFileDoesNotExist($this->runnerCaptureFile);
+        }
+    }
+
+    #[Test]
+    public function retryMaxRetriesWithLeadingZeroIsNormalizedAsDecimalBeforeRunnerLaunch(): void
+    {
+        $logDir = $this->tempDir . '/logs';
+
+        $process = $this->runScript(
+            env: [
+                'WATCH_RETRY_MAX_RETRIES' => '08',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertStringNotContainsString('reason=unknown', $process->getErrorOutput());
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        self::assertStringContainsString('attempt=1/9', $log, '08 must mean eight retries, not octal arithmetic');
+        self::assertStringNotContainsString('reason=unknown', $log);
+    }
+
+    #[Test]
+    public function retryInitialDelayWithLeadingZeroIsNormalizedAndRetrySucceeds(): void
+    {
+        // Перехватываем только восьмисекундную паузу повтора: тест проверяет
+        // десятичную нормализацию и диспетчер, а не расходует восемь секунд
+        // wall-time. Остальные sleep (раннер/watcher) идут системной командой.
+        $sleepCapture = $this->tempDir . '/retry-sleep.txt';
+        file_put_contents($this->fakeBinDir . '/sleep', <<<'BASH'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == "8" ]]; then
+    printf '%s\n' "$1" > "$RETRY_SLEEP_CAPTURE_FILE"
+    exit 0
+fi
+exec /bin/sleep "$@"
+BASH);
+        chmod($this->fakeBinDir . '/sleep', 0755);
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_EVENTS_ATTEMPT_1' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"Request timed out after 30s"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'FAKE_RUNNER_EVENTS_ATTEMPT_2' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Recovered after decimal delay"}],"stopReason":"stop"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_RETRY_INITIAL_DELAY' => '08',
+                'WATCH_LOG_DIR' => $logDir,
+                'RETRY_SLEEP_CAPTURE_FILE' => $sleepCapture,
+            ],
+            roleFile: $this->piRoleFile,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertStringNotContainsString('reason=unknown', $process->getErrorOutput());
+        self::assertSame('8', trim((string) file_get_contents($sleepCapture)));
+        self::assertSame(['1', '2'], explode("\n", trim((string) file_get_contents($stateFile))));
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        self::assertStringContainsString('retry_scheduled next_attempt=2 reason=network_timeout pause=8s', $log);
+        self::assertStringContainsString('attempt=2/3', $log);
+        self::assertStringNotContainsString('reason=unknown', $log);
+    }
+
+    #[Test]
+    public function retryStartsWithFreshLivenessBaselineAfterActiveFailedAttempt(): void
+    {
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_LIVENESS_RETRY' => '1',
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_WATCHER_INTERVAL' => '10',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            softTimeout: 10,
+            hardTimeout: 20,
+            stallTimeout: 1,
+            processTimeout: 15.0,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertSame(
+            2,
+            substr_count($process->getErrorOutput(), '"type":"_watch_stall_suppressed"'),
+            'each attempt must receive its own first conservative process_is_active measurement',
+        );
+        self::assertStringNotContainsString('"reason":"stall"', $process->getErrorOutput());
+        self::assertSame(['1', '2'], explode("\n", trim((string) file_get_contents($stateFile))));
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        self::assertSame(1, substr_count($log, 'attempt=2/3'));
+        self::assertStringContainsString('reason=success_agent_end', $log);
+        self::assertStringNotContainsString('reason=stall', $log);
+    }
+
+    #[Test]
+    public function retryPauseCappedBySoftBudgetPreventsNewAttemptAfterDeadline(): void
+    {
+        // Общие таймеры не продлеваются повторами: пауза повтора ограничена
+        // оставшимся soft-бюджетом (INITIAL_DELAY=3 при soft=2 → cap ~1.7 c);
+        // после пробуждения за пределами soft новая попытка не стартует — запуск
+        // завершается по soft_timeout: таймеры скрипта — терминальные исходы,
+        // НЕ «timed out» провайдера (не повторяются).
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+
+        $startedAt = microtime(true);
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_EVENTS_ATTEMPT_1' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"Request timed out after 30s"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'FAKE_RUNNER_EVENTS_ATTEMPT_2' => implode("\n", [
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_RETRY_INITIAL_DELAY' => '3',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+            softTimeout: 2,
+            hardTimeout: 30,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+        $elapsed = microtime(true) - $startedAt;
+
+        self::assertFalse($process->isSuccessful());
+        // Это НЕ провайдер-отказ запуска: финального _watch_error быть не должно.
+        self::assertStringNotContainsString('_watch_error', $process->getErrorOutput());
+        self::assertStringContainsString('"type":"_watch_timeout","reason":"soft"', $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+        // Повтор был запланирован перед сном, но новая попытка не стартовала.
+        self::assertStringContainsString('retry_scheduled next_attempt=2 reason=network_timeout', $log);
+        self::assertMatchesRegularExpression(
+            '/retry_scheduled next_attempt=2 reason=network_timeout pause=[12]s/',
+            $log,
+            'logged pause must be capped by the remaining two-second soft budget, not the requested three seconds',
+        );
+        self::assertStringNotContainsString('reason=network_timeout pause=3s', $log);
+        self::assertLessThan(
+            2.9,
+            $elapsed,
+            'an uncapped three-second sleep would exceed this wall-time boundary after the first attempt',
+        );
+        self::assertSame(0, substr_count($log, 'attempt=2/3'), 'new attempt must not start past soft deadline');
+        self::assertStringContainsString('reason=soft_timeout', $log);
+        self::assertSame('1', trim((string) file_get_contents($stateFile)));
+    }
+
+    #[Test]
+    public function twoAttemptsWithLargeEventStreamsKeepIsolationAndSingleSummary(): void
+    {
+        // Стресс границы попыток (Must): две попытки, каждая с большим потоком
+        // событий — нет дедлока/SIGPIPE; ровно одна RUN SUMMARY; watcher стартует
+        // по одному разу на попытку и НЕ выстреливает. PID watcher/drain/агента
+        // проверяются на старте второй попытки (граница первой) и после финала.
+        // events_total финальной сводки считает ТОЛЬКО последнюю попытку
+        // (per-attempt OUTFILE): 20000 шумовых + 2 события, без 20002 событий первой.
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+        $pidAuditFile = $this->tempDir . '/attempt-pid-audit.txt';
+        $streamCount = 20000;
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_PID_AUDIT_FILE' => $pidAuditFile,
+                'FAKE_RUNNER_STREAM_COUNT' => (string) $streamCount,
+                'FAKE_RUNNER_EVENTS_ATTEMPT_1' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"Request timed out after 30s"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'FAKE_RUNNER_EVENTS_ATTEMPT_2' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Recovered after retry"}],"stopReason":"stop"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            softTimeout: 60,
+            hardTimeout: 120,
+            stallTimeout: 45,
+            processTimeout: 120.0,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+
+        self::assertSame(2, substr_count($log, 'watcher_started'), 'watcher must start exactly once per attempt');
+        self::assertStringNotContainsString('watcher_fired', $log, 'stale watcher must not fire on the next attempt');
+        self::assertSame(1, substr_count($log, 'attempt=1/3'));
+        self::assertSame(1, substr_count($log, 'attempt=2/3'));
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+        self::assertStringContainsString('exit_code=0 reason=success_agent_end', $log);
+        self::assertStringContainsString(
+            sprintf('events_total=%d', $streamCount + 2),
+            $log,
+            'summary must count only the successful attempt events (per-attempt OUTFILE isolation)',
+        );
+        self::assertSame(['1', '2'], explode("\n", trim((string) file_get_contents($stateFile))));
+
+        // На границе первой попытки фикстура второго запуска проверила все три
+        // прежних PID до старта собственной работы.
+        $pidAudit = (string) file_get_contents($pidAuditFile);
+        self::assertSame(3, substr_count($pidAudit, '=dead'), $pidAudit);
+        self::assertStringNotContainsString('=alive', $pidAudit);
+
+        // После второй (и повторно после первой) попытки ни один зафиксированный
+        // watcher/drain/агент не остаётся живым процессом.
+        preg_match_all('/(?:agent_started|watcher_started|pipe_drain_started) pid=([0-9]+)/', $log, $pidMatches);
+        self::assertCount(6, $pidMatches[1], 'both attempts must expose watcher, drain and agent PIDs');
+        foreach ($pidMatches[1] as $pid) {
+            self::assertFileDoesNotExist('/proc/' . $pid, 'attempt process must be reaped, PID=' . $pid);
+        }
+
+        // Поток первой попытки сохранён в per-attempt артефакте.
+        $runDir = (string) dirname($runLog);
+        $attemptOneEvents = (string) file_get_contents($runDir . '/attempt-001/events.ndjson');
+        self::assertStringContainsString('Request timed out after 30s', $attemptOneEvents);
+    }
+
+    #[Test]
+    public function successfulRetryInVerbatimProfileDoesNotLeakPromptMarkerToRunLog(): void
+    {
+        file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  pi_verbatim_profile:
+    command: [pi, --mode, json, -p, --task, "@user-prompt"]
+roles:
+  team_lead_alex:
+    command_profile: pi_verbatim_profile
+YAML);
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+        $marker = 'retry-verbatim-nonsecret-marker-7f3c9a';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_EVENTS_ATTEMPT_1' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"Request timed out after 30s"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'FAKE_RUNNER_EVENTS_ATTEMPT_2' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Recovered without prompt leak"}],"stopReason":"stop"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            prompt: $marker,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertSame(['1', '2'], explode("\n", trim((string) file_get_contents($stateFile))));
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        preg_match_all('/^.*attempt=[12]\\/3.*$/m', $log, $attemptLines);
+        self::assertCount(2, $attemptLines[0]);
+        foreach ($attemptLines[0] as $attemptLine) {
+            self::assertStringNotContainsString($marker, $attemptLine);
+            self::assertStringContainsString('<user-prompt masked>', $attemptLine);
+        }
+        self::assertStringNotContainsString($marker, $log, 'no run.log line may contain the verbatim prompt marker');
+    }
+
+    #[Test]
+    public function retriedAttemptArtifactsArchivedPerAttemptDirectory(): void
+    {
+        // Артефакты попыток (Must): предыдущая попытка сохраняется в
+        // RUN_DIR/attempt-001/ (events.ndjson, runner.stderr, gaps.tsv);
+        // одиночная попытка сохраняет корневые имена (старые стражи архива —
+        // watcherTerminatesStuckRunLoopWithSummaryAndArchive — зелёные без правок).
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_STDERR' => 'attempt stderr marker',
+                'FAKE_RUNNER_EVENTS_ATTEMPT_1' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"Request timed out after 30s"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'FAKE_RUNNER_EVENTS_ATTEMPT_2' => implode("\n", [
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+
+        $runDir = (string) dirname((string) $this->findLatestRunLog($logDir));
+        $attemptOneEvents = (string) file_get_contents($runDir . '/attempt-001/events.ndjson');
+        self::assertStringContainsString('Request timed out after 30s', $attemptOneEvents);
+        self::assertStringContainsString('attempt stderr marker', (string) file_get_contents($runDir . '/attempt-001/runner.stderr'));
+        self::assertFileExists($runDir . '/attempt-001/gaps.tsv');
+    }
+
+    #[Test]
+    public function textModeBuildsFilteredOutputFromSuccessfulAttemptOnly(): void
+    {
+        // Семантика text-режима при повторе (Must, Т3): отфильтрованный вывод
+        // строится только по успешной попытке (per-attempt OUTFILE) — текст
+        // неудавшейся попытки не попадает в text/tools/files.
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+
+        $process = $this->runScript(
+            arguments: ['-o', 'text'],
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_EVENTS_ATTEMPT_1' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Attempt one partial answer"}],"stopReason":"error","errorMessage":"Request timed out after 30s"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'FAKE_RUNNER_EVENTS_ATTEMPT_2' => implode("\n", [
+                    '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Recovered after retry"}],"stopReason":"stop"}}',
+                    '{"type":"agent_end","messages":[]}',
+                ]) . "\n",
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+            ],
+            roleFile: $this->piRoleFile,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertSame(
+            1,
+            substr_count($process->getOutput(), 'Recovered after retry'),
+            'text output must come from the successful attempt only',
+        );
+        self::assertStringNotContainsString(
+            'Attempt one partial answer',
+            $process->getOutput(),
+            'failed attempt text must not leak into filtered output',
+        );
+        self::assertStringContainsString('"reason":"network_timeout"', $process->getErrorOutput());
+        self::assertSame(['1', '2'], explode("\n", trim((string) file_get_contents($stateFile))));
     }
 
     #[Test]
@@ -2259,6 +3182,56 @@ set -euo pipefail
 printf '%s\n' "$(basename "$0")" > "$RUNNER_CAPTURE_FILE"
 printf '%s\n' "$*" > "$ARGS_CAPTURE_FILE"
 cat > "$STDIN_CAPTURE_FILE"
+# Attempt-aware механика (TASK-feat-watch-subagent-transient-retry): счётчик
+# вызовов (append-only в файле состояния) и выбор событий по номеру вызова
+# (FAKE_RUNNER_EVENTS_ATTEMPT_<N>). Без FAKE_RUNNER_STATE_FILE поведение
+# прежнее (FAKE_RUNNER_EVENTS для каждого вызова) — существующие сценарии
+# не зависят от счётчика и не должны его задавать.
+fake_attempt=0
+if [[ -n "${FAKE_RUNNER_STATE_FILE:-}" ]]; then
+    if [[ -f "$FAKE_RUNNER_STATE_FILE" ]]; then
+        fake_attempt=$(($(tail -n 1 "$FAKE_RUNNER_STATE_FILE") + 1))
+    else
+        fake_attempt=1
+    fi
+    printf '%s\n' "$fake_attempt" >> "$FAKE_RUNNER_STATE_FILE"
+fi
+if [[ "$fake_attempt" -gt 1 && -n "${FAKE_RUNNER_PID_AUDIT_FILE:-}" ]]; then
+    # Проверка границы предыдущей попытки ДО работы текущей: run.log уже
+    # содержит PID её watcher/drain/агента. Живой процесс здесь означает утечку
+    # через finish_agent_attempt, а не просто задержку финального cleanup.
+    previous_run_log=$(find "$WATCH_LOG_DIR" -mindepth 2 -maxdepth 2 -name run.log -type f -print -quit)
+    while read -r resource pid; do
+        if kill -0 "$pid" 2>/dev/null; then
+            printf 'before_attempt=%d %s=alive pid=%s\n' "$fake_attempt" "$resource" "$pid" >> "$FAKE_RUNNER_PID_AUDIT_FILE"
+        else
+            printf 'before_attempt=%d %s=dead pid=%s\n' "$fake_attempt" "$resource" "$pid" >> "$FAKE_RUNNER_PID_AUDIT_FILE"
+        fi
+    done < <(
+        awk -v marker="attempt=${fake_attempt}/" 'index($0, marker) { exit } { print }' "$previous_run_log" \
+            | sed -nE 's/.*(agent_started|watcher_started|pipe_drain_started) pid=([0-9]+).*/\1 \2/p'
+    )
+fi
+if [[ "${FAKE_RUNNER_LIVENESS_RETRY:-0}" == "1" ]]; then
+    # Регресс CR-1: первая попытка переживает read -t за счёт IO-активности,
+    # затем даёт временный отказ. Вторая молчит 1.4с при stall=1: её первый
+    # замер обязан быть консервативно active, иначе старая CPU/IO-база первого
+    # PID даст ложный stall за 0.4с до успешного события.
+    if [[ "$fake_attempt" -eq 1 ]]; then
+        for ((i = 0; i < 14; i++)); do
+            printf 'attempt one telemetry tick\n' >&2
+            sleep 0.1
+        done
+        printf '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"Request timed out after 30s"}}\n'
+        printf '{"type":"agent_end","messages":[]}\n'
+    else
+        sleep 1.4
+        printf '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Recovered with fresh liveness baseline"}],"stopReason":"stop"}}\n'
+        printf '{"type":"agent_end","messages":[]}\n'
+    fi
+    sleep 0.2
+    exit "${FAKE_RUNNER_EXIT_CODE:-0}"
+fi
 if [[ "${FAKE_RUNNER_HANG:-0}" == "1" ]]; then
     # Симуляция зависания: одно событие, затем тишина. При большом stall-timeout
     # read блокируется, in-loop проверки soft/hard не исполняются.
@@ -2317,7 +3290,10 @@ if [[ -n "${FAKE_RUNNER_UNIQUE_TYPES:-}" ]]; then
         printf '{"type":"noise_%06d","seq":%d}\n' "$i" "$i"
     done
 fi
-if [[ -n "${FAKE_RUNNER_EVENTS:-}" ]]; then
+attempt_events_var="FAKE_RUNNER_EVENTS_ATTEMPT_${fake_attempt}"
+if [[ "$fake_attempt" -ge 1 && -n "${!attempt_events_var:-}" ]]; then
+    printf '%s' "${!attempt_events_var}"
+elif [[ -n "${FAKE_RUNNER_EVENTS:-}" ]]; then
     printf '%s' "$FAKE_RUNNER_EVENTS"
 elif [[ "$(basename "$0")" == "codex" ]]; then
     if [[ "${FAKE_RUNNER_AGENT_END:-1}" == "1" ]]; then

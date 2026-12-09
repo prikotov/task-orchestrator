@@ -240,6 +240,14 @@ php vendor/bin/todo-md validate TASK-feat-runner-provider-fallback   # пров�
   13. Транспорт: строка 7 контракта `load_role_profile` — без резерва байт-в-байт как сейчас; с резервом — base64 конверта `TO_PROFILE_CHAIN_V1:{json}` (элементы: `name`, `runner`, `provider`, `model`, `reasoning`, `command_b64`; primary — элемент 0). Число и порядок 8 строк не меняются.
   14. Классификация: `error_class` (`provider|agent|unknown` — обратная совместимость) + новый `error_code` (`insufficient_quota`, `network_timeout`, `connection_reset`, `rate_limit`, `server_error`, `overloaded`, `access_denied`, `agent_error`, `unknown`); новые терминальные `reason`: `provider_retries_exhausted`, `fallback_exhausted`; квота без настроенного резерва — прежний `agent_error_event`.
   15. Исчерпание повторов → `provider_retries_exhausted`, БЕЗ перехода на резерв.
+- 2026-12-08 (тимлид, вход от ревью сегмента 2): после реализации TASK-feat-watch-subagent-transient-retry (повторы, изоляция попыток, классификатор v2 с `error_class`/`error_code`/`_ATTEMPT_OUTCOME`/`attempt=k/N`) учесть при реализации диспетчера:
+  - N-4 (Локи): каталоги артефактов `attempt-NNN/` нумеруются per-command счётчиком повторов — при сбросе счётчика на резервной команде будет коллизия/перезапись (`mv -f`); перейти на глобальный монотонный счётчик запуска (в `run.log` сохранить `attempt=k/N` per-command).
+  - N-5 (Локи): значение `_ATTEMPT_OUTCOME=retryable` возвращается и для неповторяемых кодов (квота/403/agent/unknown) — финальное решение за диспетчером; для сегмента 3 переименовать (`classified_failure`/`dispatch_pending`) или задокументировать контракт (переименование сейчас бесплатно, контракт не выпущен).
+  - G-1 (Хаус): таблица классификатора не закрепляет точный счёт `attempt=`/идентичность команды для каждого временного кода — добавить при изменении диспетчера.
+  - G-2 (Хаус): штатный тест артефактов не доказывает содержимое корневого архива последней попытки — перенести маркерный ассерт в постоянный страж.
+  - Точка перехвата диспетчера (Локи): ветка `*)` фильтра кодов (стр. ~2146 скрипта на 2026-12-08) — сейчас `report_assistant_failure + exit 1`; сегмент 3 заменяет на переход профиля. `insufficient_quota` без настроенного резерва сохраняет `agent_error_event` (обратная совместимость).
+  - N-2 (EINTR/stall-kill живого запуска) — вне сегмента: задача техдолга `todo/backlog/TASK-techdebt-watch-subagent-stall-kill-live-run.todo.md` (создана 2026-12-08); `kill $$` наблюдателя минует диспетчеризацию — синхронизировать закрытие до/при реализации.
+  - Полный stateful-фикстурный раннер (append-only capture argv, выбор по имени профиля/модели) — прежнее обязательство этого сегмента (механика `FAKE_RUNNER_STATE_FILE`/`FAKE_RUNNER_EVENTS_ATTEMPT_<N>` сегмента 2 переиспользуется).
 
 ## История изменений (Change History)
 | Дата | Автор (роль) | Изменение |
