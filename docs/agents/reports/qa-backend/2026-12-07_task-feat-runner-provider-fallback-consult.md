@@ -128,9 +128,9 @@ vendor/bin/phpunit --filter 'piRunnerClassifies|piRunnerFailsWhenAssistantMessag
 Поиск по `fallback`/`резерв` найдёт и новую документацию — критерий не различает «устарело»/«актуально». Переформулировать в список **запрещённых фраз** с ожиданием пустого вывода:
 
 ```bash
-grep -rn "Повтор/резервный запуск" docs/ README.md 2>/dev/null   # ожидание: пусто (exit 1)
-grep -rn "скрипт ничего не перезапускает" docs/ README.md 2>/dev/null  # ожидание: пусто (exit 1)
-grep -rn "fallback — отдельная задача\|fallback - отдельная задача" docs/ 2>/dev/null  # ожидание: пусто (exit 1)
+grep -rn "Повтор/резервный[[:space:]]запуск" docs/ README.md 2>/dev/null   # ожидание: пусто (exit 1)
+grep -rn "скрипт[[:space:]]ничего[[:space:]]не[[:space:]]перезапускает" docs/ README.md 2>/dev/null  # ожидание: пусто (exit 1)
+grep -rn "fallback \(—\|-\) отдельная задача" docs/ 2>/dev/null  # ожидание: пусто (exit 1)
 ```
 
 Убрать из DoD голое ключевое слово `roles.<role>.command`: ключ легитимно существует в `config/chains.yaml` (инлайн-профиль роли) и в исторических записях Comments — grep по нему даст ложные срабатывания. Запрещать надо **утверждение** («переключение правкой `roles.<role>.command`»), а не подстроку.
@@ -251,9 +251,9 @@ vendor/bin/psalm
 # Ожидание: "No errors"
 
 # 7. Документация: устаревшие фразы удалены (каждая команда — пустой вывод, exit 1)
-grep -rn "Повтор/резервный запуск" docs/ README.md
-grep -rn "скрипт ничего не перезапускает" docs/
-grep -rn "fallback — отдельная задача" docs/
+grep -rn "Повтор/резервный[[:space:]]запуск" docs/ README.md
+grep -rn "скрипт[[:space:]]ничего[[:space:]]не[[:space:]]перезапускает" docs/
+grep -rn "fallback \(—\|-\) отдельная задача" docs/
 # Ожидание: пусто для каждой
 
 # 8. Валидатор файла задачи

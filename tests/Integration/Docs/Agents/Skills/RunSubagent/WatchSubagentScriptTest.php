@@ -1296,6 +1296,26 @@ YAML);
             $log,
             sprintf('error text "%s" must classify as %s/%s', $errorMessage, $expectedClass, $expectedCode),
         );
+
+        // G-1 (вход QA сегмента 2): каждая строка таблицы закрепляет точный
+        // per-command счёт attempt= и идентичность runner_cmd всех попыток.
+        $expectedAttempts = $expectedReason === 'provider_retries_exhausted' ? 3 : 1;
+        preg_match_all('/attempt=\\d+\\/3 profile=\\S+ runner_cmd=(.+)$/m', $log, $attemptMatches);
+        self::assertCount($expectedAttempts, $attemptMatches[1]);
+        self::assertSame(
+            array_fill(0, $expectedAttempts, $attemptMatches[1][0]),
+            $attemptMatches[1],
+            'all retries for this classifier row must use identical runner_cmd',
+        );
+        for ($attempt = 1; $attempt <= $expectedAttempts; ++$attempt) {
+            self::assertSame(1, substr_count($log, sprintf('attempt=%d/3', $attempt)));
+        }
+        self::assertSame(0, substr_count($log, sprintf('attempt=%d/3', $expectedAttempts + 1)));
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+        self::assertStringContainsString(
+            sprintf('attempts_total=%d retries_total=%d', $expectedAttempts, $expectedAttempts - 1),
+            $log,
+        );
     }
 
     /**
@@ -2955,6 +2975,716 @@ YAML);
         self::assertFileDoesNotExist($this->runnerCaptureFile);
     }
 
+    // =========================================================================
+    // Диспетчер резервных профилей (TASK-feat-runner-provider-fallback).
+    // Все сценарии используют named pi-профили и append-only capture полного
+    // argv: последовательность команд доказывается не только кодом выхода.
+    // =========================================================================
+
+    #[Test]
+    public function piRunnerFallsBackToReserveProfileAfterInsufficientQuota(): void
+    {
+        // A1: primary отказал по квоте, первая резервная команда успешна.
+        $this->configurePiFallbackChain();
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+        $modelStateDir = $this->tempDir . '/model-state';
+        $argvCapture = $this->tempDir . '/argv-capture.txt';
+        $prompt = 'fallback-verbatim-nonsecret-marker';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_MODEL_STATE_DIR' => $modelStateDir,
+                'FAKE_RUNNER_ARGV_CAPTURE_FILE' => $argvCapture,
+                'FAKE_RUNNER_EVENTS_MODEL_PRIMARY_MODEL' => $this->piFailureEvents(
+                    '429: {"code":"insufficient_quota","error":"primary quota exhausted"}',
+                ),
+                'FAKE_RUNNER_EVENTS_MODEL_RESERVE_MODEL' => $this->piSuccessEvents('Recovered on reserve'),
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            prompt: $prompt,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertStringNotContainsString('_watch_error', $process->getErrorOutput());
+        self::assertStringContainsString('Предупреждение: работа продолжается на резервном профиле reserve_one', $process->getErrorOutput());
+        self::assertStringContainsString('"type":"_watch_fallback"', $process->getErrorOutput());
+        self::assertStringContainsString('"from":"primary_pi","to":"reserve_one"', $process->getErrorOutput());
+        self::assertStringContainsString('primary quota exhausted', $process->getOutput());
+        self::assertStringContainsString('Recovered on reserve', $process->getOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        self::assertStringContainsString(
+            'fallback_transition from=primary_pi to=reserve_one error_class=provider error_code=insufficient_quota text=',
+            $log,
+        );
+        self::assertStringContainsString('primary quota exhausted', $log);
+        self::assertStringContainsString(
+            'fallback_profile_active profile=reserve_one runner=pi provider=reserve-provider model=reserve-model reasoning=medium',
+            $log,
+        );
+        self::assertStringContainsString('fallback_runner_cmd: pi --mode json -p', $log);
+        self::assertStringContainsString('--task <user-prompt masked>', $log);
+        self::assertStringNotContainsString($prompt, $log);
+        self::assertSame(1, substr_count($log, 'attempt=1/3 profile=primary_pi'));
+        self::assertSame(1, substr_count($log, 'attempt=1/3 profile=reserve_one'));
+        self::assertSame(0, substr_count($log, 'retry_scheduled'));
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+        self::assertStringContainsString('attempts_total=2 retries_total=0', $log);
+        self::assertStringContainsString('fallbacks_total=1 fallback_used=yes final_profile=reserve_one', $log);
+        self::assertStringContainsString('exit_code=0 reason=success_agent_end', $log);
+
+        $calls = file($argvCapture, FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($calls);
+        self::assertCount(2, $calls);
+        self::assertStringContainsString('call=1 model=primary-model model_attempt=1 argv=pi ', $calls[0]);
+        self::assertStringContainsString('call=2 model=reserve-model model_attempt=1 argv=pi ', $calls[1]);
+        self::assertSame(['1', '2'], explode("\n", trim((string) file_get_contents($stateFile))));
+        self::assertSame('1', trim((string) file_get_contents($modelStateDir . '/PRIMARY_MODEL.calls')));
+        self::assertSame('1', trim((string) file_get_contents($modelStateDir . '/RESERVE_MODEL.calls')));
+    }
+
+    #[Test]
+    public function piRunnerFallbackExhaustionReportsLastFailureAndAllProfiles(): void
+    {
+        // A2: все три команды отказали по квоте; вторая попытка на резерве не
+        // принимается за ложный успех, а attempt-NNN/ не перезаписываются.
+        $this->configurePiFallbackChain();
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+        $modelStateDir = $this->tempDir . '/model-state';
+        $argvCapture = $this->tempDir . '/argv-capture.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_MODEL_STATE_DIR' => $modelStateDir,
+                'FAKE_RUNNER_ARGV_CAPTURE_FILE' => $argvCapture,
+                'FAKE_RUNNER_EVENTS_MODEL_PRIMARY_MODEL' => $this->piFailureEvents(
+                    '429 insufficient_quota primary exhausted',
+                ),
+                'FAKE_RUNNER_EVENTS_MODEL_RESERVE_MODEL' => $this->piFailureEvents(
+                    '429 insufficient_quota reserve one exhausted',
+                ),
+                'FAKE_RUNNER_EVENTS_MODEL_RESERVE_TWO_MODEL' => $this->piFailureEvents(
+                    '429 insufficient_quota reserve two exhausted',
+                ),
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(1, $process->getExitCode(), $process->getErrorOutput());
+        self::assertStringContainsString('"reason":"fallback_exhausted"', $process->getErrorOutput());
+        self::assertStringContainsString('"error_class":"provider"', $process->getErrorOutput());
+        self::assertStringContainsString('"error_code":"insufficient_quota"', $process->getErrorOutput());
+        self::assertStringContainsString('"profile":"reserve_two"', $process->getErrorOutput());
+        self::assertStringContainsString('"attempts_total":3', $process->getErrorOutput());
+        self::assertStringContainsString(
+            'Резервные профили исчерпаны: primary_pi → reserve_one → reserve_two; последний отказ: insufficient_quota:',
+            $process->getErrorOutput(),
+        );
+        self::assertStringContainsString('reserve two exhausted', $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        self::assertSame(2, substr_count($log, 'fallback_transition'));
+        self::assertStringContainsString('fallback_transition from=reserve_one to=reserve_two', $log);
+        self::assertStringContainsString('fallback_exhausted profiles=primary_pi → reserve_one → reserve_two', $log);
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+        self::assertStringContainsString('attempts_total=3 retries_total=0', $log);
+        self::assertStringContainsString('fallbacks_total=2 fallback_used=yes final_profile=reserve_two', $log);
+        self::assertStringContainsString('reason=fallback_exhausted', $log);
+        self::assertStringContainsString('error_class=provider error_code=insufficient_quota', $log);
+        self::assertSame(0, substr_count($log, 'retry_scheduled'));
+
+        $calls = file($argvCapture, FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($calls);
+        self::assertCount(3, $calls);
+        self::assertStringContainsString('model=primary-model model_attempt=1', $calls[0]);
+        self::assertStringContainsString('model=reserve-model model_attempt=1', $calls[1]);
+        self::assertStringContainsString('model=reserve-two-model model_attempt=1', $calls[2]);
+
+        // N-4 + G-2: глобальная нумерация и маркерное доказательство, что
+        // корневой архив принадлежит именно последней (третьей) попытке.
+        $runDir = (string) dirname($runLog);
+        self::assertStringContainsString(
+            'primary exhausted',
+            (string) file_get_contents($runDir . '/attempt-001/events.ndjson'),
+        );
+        self::assertStringContainsString(
+            'reserve one exhausted',
+            (string) file_get_contents($runDir . '/attempt-002/events.ndjson'),
+        );
+        self::assertStringContainsString(
+            'reserve two exhausted',
+            (string) file_get_contents($runDir . '/events/events.ndjson'),
+        );
+        self::assertStringNotContainsString(
+            'primary exhausted',
+            (string) file_get_contents($runDir . '/events/events.ndjson'),
+        );
+    }
+
+    #[Test]
+    public function piRunnerRetriesTransientFailureOnReserveWithIdenticalCommand(): void
+    {
+        // Резервная команда: временный сбой → повтор той же команды → успех.
+        // Per-command attempt=k/N сбрасывается, глобальные артефакты — нет.
+        $this->configurePiFallbackChain();
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+        $modelStateDir = $this->tempDir . '/model-state';
+        $argvCapture = $this->tempDir . '/argv-capture.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_MODEL_STATE_DIR' => $modelStateDir,
+                'FAKE_RUNNER_ARGV_CAPTURE_FILE' => $argvCapture,
+                'FAKE_RUNNER_EVENTS_MODEL_PRIMARY_MODEL' => $this->piFailureEvents(
+                    '429 insufficient_quota primary exhausted',
+                ),
+                'FAKE_RUNNER_EVENTS_MODEL_RESERVE_MODEL_ATTEMPT_1' => $this->piFailureEvents(
+                    'Request timed out after 30s',
+                ),
+                'FAKE_RUNNER_EVENTS_MODEL_RESERVE_MODEL_ATTEMPT_2' => $this->piSuccessEvents(
+                    'Reserve recovered after retry',
+                ),
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_KEEP_TMP' => '1',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertStringContainsString('"type":"_watch_retry"', $process->getErrorOutput());
+        self::assertStringNotContainsString('_watch_error', $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        self::assertSame(1, substr_count($log, 'attempt=1/3 profile=primary_pi'));
+        self::assertSame(1, substr_count($log, 'attempt=1/3 profile=reserve_one'));
+        self::assertSame(1, substr_count($log, 'attempt=2/3 profile=reserve_one'));
+        self::assertSame(0, substr_count($log, 'attempt=3/3'));
+        self::assertStringContainsString('retry_scheduled next_attempt=2 reason=network_timeout pause=0s', $log);
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+        self::assertStringContainsString('attempts_total=3 retries_total=1', $log);
+        self::assertStringContainsString('fallbacks_total=1 fallback_used=yes final_profile=reserve_one', $log);
+
+        $calls = file($argvCapture, FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($calls);
+        self::assertCount(3, $calls);
+        self::assertStringContainsString('model=reserve-model model_attempt=1', $calls[1]);
+        self::assertStringContainsString('model=reserve-model model_attempt=2', $calls[2]);
+        $reserveArgvOne = substr($calls[1], (int) strpos($calls[1], 'argv='));
+        $reserveArgvTwo = substr($calls[2], (int) strpos($calls[2], 'argv='));
+        self::assertSame($reserveArgvOne, $reserveArgvTwo, 'retry on reserve must rerun identical argv');
+
+        // G-2 на успешном запуске: предыдущие каталоги не затёрты, корневой
+        // архив содержит маркер именно успешного повтора резервной команды.
+        $runDir = (string) dirname($runLog);
+        self::assertStringContainsString(
+            'primary exhausted',
+            (string) file_get_contents($runDir . '/attempt-001/events.ndjson'),
+        );
+        self::assertStringContainsString(
+            'Request timed out after 30s',
+            (string) file_get_contents($runDir . '/attempt-002/events.ndjson'),
+        );
+        self::assertStringContainsString(
+            'Reserve recovered after retry',
+            (string) file_get_contents($runDir . '/events/events.ndjson'),
+        );
+    }
+
+    #[Test]
+    public function piRunnerLastAssistantTurnWinsOnReserveProfile(): void
+    {
+        // Last-wins на резерве: не-последний отказ квоты не вызывает новый
+        // переход, потому что последний assistant message_end успешен.
+        $this->configurePiFallbackChain();
+        $logDir = $this->tempDir . '/logs';
+        $argvCapture = $this->tempDir . '/argv-capture.txt';
+        $reserveEvents = implode("\n", [
+            '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"429 insufficient_quota stale reserve failure"}}',
+            '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Reserve internally recovered"}],"stopReason":"stop"}}',
+            '{"type":"agent_end","messages":[]}',
+        ]) . "\n";
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $this->tempDir . '/fake-runner-state.txt',
+                'FAKE_RUNNER_MODEL_STATE_DIR' => $this->tempDir . '/model-state',
+                'FAKE_RUNNER_ARGV_CAPTURE_FILE' => $argvCapture,
+                'FAKE_RUNNER_EVENTS_MODEL_PRIMARY_MODEL' => $this->piFailureEvents(
+                    '429 insufficient_quota primary exhausted',
+                ),
+                'FAKE_RUNNER_EVENTS_MODEL_RESERVE_MODEL' => $reserveEvents,
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertStringNotContainsString('_watch_error', $process->getErrorOutput());
+        $calls = file($argvCapture, FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($calls);
+        self::assertCount(2, $calls);
+        self::assertStringContainsString('model=reserve-model', $calls[1]);
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        self::assertSame(1, substr_count($log, 'fallback_transition'));
+        self::assertSame(1, substr_count($log, 'assistant_error'));
+        self::assertStringNotContainsString('stale reserve failure', $log);
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+        self::assertStringContainsString('attempts_total=2 retries_total=0', $log);
+        self::assertStringContainsString('fallbacks_total=1 fallback_used=yes final_profile=reserve_one', $log);
+        self::assertStringContainsString('exit_code=0 reason=success_agent_end', $log);
+    }
+
+    #[Test]
+    public function piRunnerTransientExhaustionDoesNotTraverseConfiguredFallbackChain(): void
+    {
+        // B3 с настроенной цепочкой: ровно три вызова primary, резерв не нужен.
+        $this->configurePiFallbackChain();
+        $logDir = $this->tempDir . '/logs';
+        $argvCapture = $this->tempDir . '/argv-capture.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $this->tempDir . '/fake-runner-state.txt',
+                'FAKE_RUNNER_MODEL_STATE_DIR' => $this->tempDir . '/model-state',
+                'FAKE_RUNNER_ARGV_CAPTURE_FILE' => $argvCapture,
+                'FAKE_RUNNER_EVENTS_MODEL_PRIMARY_MODEL' => $this->piFailureEvents(
+                    'Request timed out after 30s',
+                ),
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(1, $process->getExitCode());
+        self::assertStringContainsString('"reason":"provider_retries_exhausted"', $process->getErrorOutput());
+        self::assertStringNotContainsString('_watch_fallback', $process->getErrorOutput());
+        $calls = file($argvCapture, FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($calls);
+        self::assertCount(3, $calls);
+        foreach ($calls as $index => $call) {
+            self::assertStringContainsString('model=primary-model model_attempt=' . ($index + 1), $call);
+        }
+        $argv = array_map(
+            static fn(string $call): string => substr($call, (int) strpos($call, 'argv=')),
+            $calls,
+        );
+        self::assertSame([$argv[0], $argv[0], $argv[0]], $argv);
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        self::assertSame(0, substr_count($log, 'fallback_transition'));
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+        self::assertStringContainsString('attempts_total=3 retries_total=2', $log);
+        self::assertStringContainsString('fallbacks_total=0 fallback_used=no final_profile=primary_pi', $log);
+        self::assertStringContainsString('reason=provider_retries_exhausted', $log);
+    }
+
+    /**
+     * C1/C2/D1/D2/F4: настроенный резерв не меняет эскалацию неподходящих кодов.
+     *
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function fallbackChainEscalationProvider(): iterable
+    {
+        yield 'C1 agent error' => ['Malformed tool schema in turn', 'agent', 'agent_error'];
+        yield 'D1 numeric false positive' => ['Indexed 3500 items', 'agent', 'agent_error'];
+        yield 'D2 quota false positive' => ['Loaded quotas_file for project', 'agent', 'agent_error'];
+        yield 'F4 access denied' => ['403 Forbidden', 'provider', 'access_denied'];
+    }
+
+    #[Test]
+    #[DataProvider('fallbackChainEscalationProvider')]
+    public function piRunnerNonFallbackErrorsEscalateWithSinglePrimaryAttempt(
+        string $errorMessage,
+        string $expectedClass,
+        string $expectedCode,
+    ): void {
+        $this->configurePiFallbackChain();
+        $logDir = $this->tempDir . '/logs';
+        $argvCapture = $this->tempDir . '/argv-capture.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $this->tempDir . '/fake-runner-state.txt',
+                'FAKE_RUNNER_MODEL_STATE_DIR' => $this->tempDir . '/model-state',
+                'FAKE_RUNNER_ARGV_CAPTURE_FILE' => $argvCapture,
+                'FAKE_RUNNER_EVENTS_MODEL_PRIMARY_MODEL' => $this->piFailureEvents($errorMessage),
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(1, $process->getExitCode());
+        self::assertStringContainsString('"reason":"agent_error_event"', $process->getErrorOutput());
+        self::assertStringNotContainsString('_watch_fallback', $process->getErrorOutput());
+        self::assertSame(1, substr_count((string) file_get_contents($argvCapture), 'argv=pi'));
+        self::assertStringContainsString('model=primary-model', (string) file_get_contents($argvCapture));
+        self::assertStringNotContainsString('reserve-model', (string) file_get_contents($argvCapture));
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        self::assertStringContainsString(
+            sprintf('assistant_error class=%s code=%s', $expectedClass, $expectedCode),
+            $log,
+        );
+        self::assertSame(1, substr_count($log, 'attempt=1/3 profile=primary_pi'));
+        self::assertSame(0, substr_count($log, 'fallback_transition'));
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+        self::assertStringContainsString('attempts_total=1 retries_total=0', $log);
+        self::assertStringContainsString('fallbacks_total=0 fallback_used=no final_profile=primary_pi', $log);
+    }
+
+    #[Test]
+    public function piRunnerUnknownErrorEscalatesWithSinglePrimaryAttemptAndConfiguredChain(): void
+    {
+        // C2: stopReason=error без текста — unknown, ни повтора, ни резерва.
+        $this->configurePiFallbackChain();
+        $logDir = $this->tempDir . '/logs';
+        $argvCapture = $this->tempDir . '/argv-capture.txt';
+        $unknownEvents = '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error"}}'
+            . "\n" . '{"type":"agent_end","messages":[]}' . "\n";
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $this->tempDir . '/fake-runner-state.txt',
+                'FAKE_RUNNER_MODEL_STATE_DIR' => $this->tempDir . '/model-state',
+                'FAKE_RUNNER_ARGV_CAPTURE_FILE' => $argvCapture,
+                'FAKE_RUNNER_EVENTS_MODEL_PRIMARY_MODEL' => $unknownEvents,
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(1, $process->getExitCode());
+        self::assertStringContainsString('"error_class":"unknown"', $process->getErrorOutput());
+        self::assertSame(1, substr_count((string) file_get_contents($argvCapture), 'argv=pi'));
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        self::assertStringContainsString('assistant_error class=unknown code=unknown', $log);
+        self::assertSame(0, substr_count($log, 'fallback_transition'));
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+        self::assertStringContainsString('attempts_total=1 retries_total=0', $log);
+        self::assertStringContainsString('fallbacks_total=0 fallback_used=no final_profile=primary_pi', $log);
+    }
+
+    #[Test]
+    public function piRunnerProcessFailureDoesNotTraverseConfiguredFallbackChain(): void
+    {
+        // H1: отказ процесса вне потока событий — прежняя эскалация, один вызов.
+        $this->configurePiFallbackChain();
+        $logDir = $this->tempDir . '/logs';
+        $argvCapture = $this->tempDir . '/argv-capture.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $this->tempDir . '/fake-runner-state.txt',
+                'FAKE_RUNNER_MODEL_STATE_DIR' => $this->tempDir . '/model-state',
+                'FAKE_RUNNER_ARGV_CAPTURE_FILE' => $argvCapture,
+                'FAKE_RUNNER_EVENTS_MODEL_PRIMARY_MODEL' => '{"type":"agent_end","messages":[]}' . "\n",
+                'FAKE_RUNNER_EXIT_CODE' => '42',
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(1, $process->getExitCode());
+        self::assertStringContainsString('"reason":"runner_failed_after_agent_end"', $process->getErrorOutput());
+        self::assertSame(1, substr_count((string) file_get_contents($argvCapture), 'argv=pi'));
+        self::assertStringNotContainsString('reserve-model', (string) file_get_contents($argvCapture));
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        self::assertSame(0, substr_count($log, 'fallback_transition'));
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+        self::assertStringContainsString('attempts_total=1 retries_total=0', $log);
+        self::assertStringContainsString('fallbacks_total=0 fallback_used=no final_profile=primary_pi', $log);
+        self::assertStringContainsString('reason=runner_failed_after_agent_end', $log);
+    }
+
+    #[Test]
+    public function piRunnerQuotaWithoutConfiguredFallbackKeepsLegacyAgentError(): void
+    {
+        // I1: старая конфигурация без списка — agent_error_event и один запуск.
+        $logDir = $this->tempDir . '/logs';
+        $argvCapture = $this->tempDir . '/argv-capture.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $this->tempDir . '/fake-runner-state.txt',
+                'FAKE_RUNNER_ARGV_CAPTURE_FILE' => $argvCapture,
+                'FAKE_RUNNER_EVENTS' => $this->piFailureEvents('429 insufficient_quota primary exhausted'),
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(1, $process->getExitCode());
+        self::assertStringContainsString('"reason":"agent_error_event"', $process->getErrorOutput());
+        self::assertStringNotContainsString('_watch_fallback', $process->getErrorOutput());
+        self::assertSame(1, substr_count((string) file_get_contents($argvCapture), 'argv=pi'));
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        self::assertSame(1, substr_count($log, 'attempt=1/3'));
+        self::assertSame(0, substr_count($log, 'fallback'));
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+        self::assertStringContainsString('attempts_total=1 retries_total=0', $log);
+        self::assertStringContainsString('reason=agent_error_event', $log);
+        self::assertStringContainsString('error_class=provider error_code=insufficient_quota', $log);
+    }
+
+    #[Test]
+    public function fallbackProfileWithDuplicatePromptSlotFailsFastBeforePrimaryAttempt(): void
+    {
+        // N-3/CR-4: ошибка любого элемента конверта отклоняется до первого
+        // запуска primary, а не после его побочных эффектов и расхода токенов.
+        file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  primary_pi:
+    command: [pi, --mode, json, -p, --model, primary-model, --task, "@user-prompt"]
+  broken_reserve:
+    command: [pi, --mode, json, -p, --model, reserve-model, --task, "@user-prompt", --again, "@user-prompt"]
+roles:
+  team_lead_alex:
+    command_profile: primary_pi
+    fallback:
+      profiles:
+        - broken_reserve
+YAML);
+
+        $process = $this->runScript(
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+            softTimeout: 20,
+            hardTimeout: 40,
+        );
+
+        self::assertSame(1, $process->getExitCode());
+        self::assertStringContainsString('в резервном командном профиле', $process->getErrorOutput());
+        self::assertStringContainsString('более одного раза (2)', $process->getErrorOutput());
+        self::assertStringNotContainsString('_watch_error', $process->getErrorOutput());
+        self::assertFileDoesNotExist($this->runnerCaptureFile, 'invalid reserve must reject the whole run before primary starts');
+    }
+
+    #[Test]
+    public function piFallbackProfileFlagsWarnAtPreflightAndActivation(): void
+    {
+        // CR-3: предупреждение резерва печатается в предпроверке всей цепочки
+        // и повторяется при фактической активации этого профиля.
+        file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  primary_pi:
+    command: [pi, --mode, json, -p, --model, primary-model, --task, "@user-prompt"]
+  reserve_without_json:
+    command: [pi, -p, --model, reserve-model, --task, "@user-prompt"]
+roles:
+  team_lead_alex:
+    command_profile: primary_pi
+    fallback:
+      profiles:
+        - reserve_without_json
+YAML);
+        $argvCapture = $this->tempDir . '/argv-capture.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $this->tempDir . '/fake-runner-state.txt',
+                'FAKE_RUNNER_MODEL_STATE_DIR' => $this->tempDir . '/model-state',
+                'FAKE_RUNNER_ARGV_CAPTURE_FILE' => $argvCapture,
+                'FAKE_RUNNER_EVENTS_MODEL_PRIMARY_MODEL' => $this->piFailureEvents(
+                    '429 insufficient_quota primary exhausted',
+                ),
+                'FAKE_RUNNER_EVENTS_MODEL_RESERVE_MODEL' => $this->piSuccessEvents('Reserve recovered'),
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+            ],
+            roleFile: $this->piRoleFile,
+            softTimeout: 20,
+            hardTimeout: 40,
+            stallTimeout: 10,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertSame(
+            2,
+            substr_count($process->getErrorOutput(), "Предупреждение: профиль pi роли 'team_lead_alex' без флагов --mode json -p"),
+            'reserve warning is expected once during preflight and once during activation',
+        );
+        self::assertStringContainsString('(отсутствуют: --mode json)', $process->getErrorOutput());
+        self::assertSame(2, substr_count((string) file_get_contents($argvCapture), 'argv=pi'));
+    }
+
+    #[Test]
+    public function fallbackTransitionDoesNotExtendSoftBudget(): void
+    {
+        // CR-2/N-4: primary возвращает квоту уже за пределами soft. Диспетчер
+        // обязан завершить запуск терминальным soft_timeout, не стартуя резерв.
+        $this->configurePiFallbackChain();
+        $logDir = $this->tempDir . '/logs';
+        $stateFile = $this->tempDir . '/fake-runner-state.txt';
+        $argvCapture = $this->tempDir . '/argv-capture.txt';
+
+        $process = $this->runScript(
+            env: [
+                'FAKE_RUNNER_STATE_FILE' => $stateFile,
+                'FAKE_RUNNER_MODEL_STATE_DIR' => $this->tempDir . '/model-state',
+                'FAKE_RUNNER_ARGV_CAPTURE_FILE' => $argvCapture,
+                'FAKE_RUNNER_DELAY_BEFORE_EVENTS' => '2',
+                'FAKE_RUNNER_EVENTS_MODEL_PRIMARY_MODEL' => $this->piFailureEvents(
+                    '429 insufficient_quota primary exhausted after soft deadline',
+                ),
+                'FAKE_RUNNER_EVENTS_MODEL_RESERVE_MODEL' => $this->piSuccessEvents('Reserve must not start'),
+                'WATCH_RETRY_INITIAL_DELAY' => '0',
+                'WATCH_WATCHER_INTERVAL' => '10',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+            softTimeout: 1,
+            hardTimeout: 20,
+            stallTimeout: 5,
+            processTimeout: 15.0,
+        );
+
+        self::assertSame(1, $process->getExitCode());
+        self::assertStringContainsString('"type":"_watch_timeout","reason":"soft"', $process->getErrorOutput());
+        self::assertStringNotContainsString('_watch_fallback', $process->getErrorOutput());
+        self::assertStringNotContainsString('_watch_error', $process->getErrorOutput());
+        self::assertSame('1', trim((string) file_get_contents($stateFile)), 'exactly one runner call is allowed');
+        $calls = file($argvCapture, FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($calls);
+        self::assertCount(1, $calls);
+        self::assertStringContainsString('model=primary-model model_attempt=1', $calls[0]);
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $log = (string) file_get_contents($runLog);
+        self::assertStringContainsString('reason=soft_timeout', $log);
+        self::assertStringContainsString('attempts_total=1 retries_total=0', $log);
+        self::assertStringContainsString('fallbacks_total=0 fallback_used=no final_profile=primary_pi', $log);
+        self::assertSame(0, substr_count($log, 'fallback_transition'));
+        self::assertSame(1, substr_count($log, '=== RUN SUMMARY ==='));
+    }
+
+    private function configurePiFallbackChain(): void
+    {
+        file_put_contents($this->chainsConfig, <<<'YAML'
+command_profiles:
+  primary_pi:
+    command: [pi, --mode, json, -p, --provider, primary-provider, --model, primary-model, --thinking, high, --task, "@user-prompt"]
+  reserve_one:
+    command: [pi, --mode, json, -p, --provider, reserve-provider, --model, reserve-model, --thinking, medium, --task, "@user-prompt"]
+  reserve_two:
+    command: [pi, --mode, json, -p, --provider, reserve-two-provider, --model, reserve-two-model, --thinking, low, --task, "@user-prompt"]
+roles:
+  team_lead_alex:
+    command_profile: primary_pi
+    fallback:
+      profiles:
+        - reserve_one
+        - reserve_two
+YAML);
+    }
+
+    private function piFailureEvents(string $errorMessage): string
+    {
+        $event = (string) json_encode([
+            'type' => 'message_end',
+            'message' => [
+                'role' => 'assistant',
+                'content' => [],
+                'stopReason' => 'error',
+                'errorMessage' => $errorMessage,
+            ],
+        ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+        return $event . "\n" . '{"type":"agent_end","messages":[]}' . "\n";
+    }
+
+    private function piSuccessEvents(string $text): string
+    {
+        $event = (string) json_encode([
+            'type' => 'message_end',
+            'message' => [
+                'role' => 'assistant',
+                'content' => [['type' => 'text', 'text' => $text]],
+                'stopReason' => 'stop',
+            ],
+        ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+        return $event . "\n" . '{"type":"agent_end","messages":[]}' . "\n";
+    }
+
     /**
      * Фикстурный php для стражей bash-стороны конверта: вытесняет реальный php
      * в PATH (fakeBinDir стоит первым) и печатает готовые 8 строк резолва —
@@ -3196,6 +3926,40 @@ if [[ -n "${FAKE_RUNNER_STATE_FILE:-}" ]]; then
     fi
     printf '%s\n' "$fake_attempt" >> "$FAKE_RUNNER_STATE_FILE"
 fi
+
+# Profile-aware механика (TASK-feat-runner-provider-fallback): модель —
+# безопасный маркер профиля цепочки. Счётчик внутри модели и полный argv
+# добавляются в отдельные append-only файлы, старые capture-файлы выше не
+# меняют своей семантики. События можно задать как
+# FAKE_RUNNER_EVENTS_MODEL_<MODEL>_ATTEMPT_<N> или …_MODEL_<MODEL>.
+fake_model=""
+fake_previous_arg=""
+for fake_arg in "$@"; do
+    if [[ "$fake_previous_arg" == "--model" ]]; then
+        fake_model="$fake_arg"
+    fi
+    if [[ "$fake_arg" == --model=* ]]; then
+        fake_model="${fake_arg#--model=}"
+    fi
+    fake_previous_arg="$fake_arg"
+done
+fake_model_key="$(printf '%s' "${fake_model:-no-model}" | tr '[:lower:]' '[:upper:]' | sed 's/[^A-Z0-9_]/_/g')"
+fake_profile_attempt="$fake_attempt"
+if [[ -n "${FAKE_RUNNER_MODEL_STATE_DIR:-}" ]]; then
+    mkdir -p "$FAKE_RUNNER_MODEL_STATE_DIR"
+    fake_model_state_file="$FAKE_RUNNER_MODEL_STATE_DIR/${fake_model_key}.calls"
+    if [[ -f "$fake_model_state_file" ]]; then
+        fake_profile_attempt=$(($(tail -n 1 "$fake_model_state_file") + 1))
+    else
+        fake_profile_attempt=1
+    fi
+    printf '%s\n' "$fake_profile_attempt" >> "$fake_model_state_file"
+fi
+if [[ -n "${FAKE_RUNNER_ARGV_CAPTURE_FILE:-}" ]]; then
+    printf 'call=%s model=%s model_attempt=%s argv=' "$fake_attempt" "${fake_model:-<none>}" "$fake_profile_attempt" >> "$FAKE_RUNNER_ARGV_CAPTURE_FILE"
+    printf '%q ' "$(basename "$0")" "$@" >> "$FAKE_RUNNER_ARGV_CAPTURE_FILE"
+    printf '\n' >> "$FAKE_RUNNER_ARGV_CAPTURE_FILE"
+fi
 if [[ "$fake_attempt" -gt 1 && -n "${FAKE_RUNNER_PID_AUDIT_FILE:-}" ]]; then
     # Проверка границы предыдущей попытки ДО работы текущей: run.log уже
     # содержит PID её watcher/drain/агента. Живой процесс здесь означает утечку
@@ -3273,6 +4037,11 @@ if [[ "${FAKE_RUNNER_HANG_ACTIVE:-0}" == "1" ]]; then
     done
     exit 0
 fi
+if [[ -n "${FAKE_RUNNER_DELAY_BEFORE_EVENTS:-}" ]]; then
+    # Детерминированно пересекаем общий soft/hard-рубеж до классифицированного
+    # отказа: страж диспетчера проверяет запрет нового перехода после дедлайна.
+    sleep "$FAKE_RUNNER_DELAY_BEFORE_EVENTS"
+fi
 if [[ -n "${FAKE_RUNNER_STDERR:-}" ]]; then
     printf '%s\n' "$FAKE_RUNNER_STDERR" >&2
 fi
@@ -3290,8 +4059,14 @@ if [[ -n "${FAKE_RUNNER_UNIQUE_TYPES:-}" ]]; then
         printf '{"type":"noise_%06d","seq":%d}\n' "$i" "$i"
     done
 fi
+model_attempt_events_var="FAKE_RUNNER_EVENTS_MODEL_${fake_model_key}_ATTEMPT_${fake_profile_attempt}"
+model_events_var="FAKE_RUNNER_EVENTS_MODEL_${fake_model_key}"
 attempt_events_var="FAKE_RUNNER_EVENTS_ATTEMPT_${fake_attempt}"
-if [[ "$fake_attempt" -ge 1 && -n "${!attempt_events_var:-}" ]]; then
+if [[ "$fake_profile_attempt" -ge 1 && -n "${!model_attempt_events_var:-}" ]]; then
+    printf '%s' "${!model_attempt_events_var}"
+elif [[ -n "${!model_events_var:-}" ]]; then
+    printf '%s' "${!model_events_var}"
+elif [[ "$fake_attempt" -ge 1 && -n "${!attempt_events_var:-}" ]]; then
     printf '%s' "${!attempt_events_var}"
 elif [[ -n "${FAKE_RUNNER_EVENTS:-}" ]]; then
     printf '%s' "$FAKE_RUNNER_EVENTS"

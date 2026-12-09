@@ -237,7 +237,50 @@ Circuit breaker is open for runner "pi". CircuitBreaker(state=open, failures=5/5
 
 ## Резервный запускатель не сработал
 
-**Симптом:** Основной запускатель завершился с ошибкой, но резервный запуск не был выполнен — в логе:
+### `watch-subagent.sh`: цепочка профилей
+
+**Симптом:** основной профиль завершился ошибкой, но в `run.log` нет
+`fallback_transition`, либо запуск завершился `fallback_exhausted`.
+
+**Диагностика и решение:**
+
+1. Прочитай финальные `reason`, `error_class` и `error_code` в `RUN SUMMARY`.
+   Автоматический переход выполняется только для `insufficient_quota`.
+   `provider_retries_exhausted`, `access_denied`, `agent_error`, `unknown` и
+   отказы процесса раннера намеренно не запускают резерв.
+2. Проверь `attempt=…`, `retry_scheduled`, `fallback_transition`,
+   `fallback_profile_active` и `fallback_runner_cmd` в `run.log`. Последняя
+   команда записывается с маскированием `@user-prompt`. При
+   `fallback_exhausted` в stderr перечислены пройденные профили и текст
+   последнего отказа; исправлять нужно конфигурацию или доступность этих
+   профилей, а не повторять тот же запуск вслепую.
+3. Проверь упорядоченный список в `config/chains.yaml`:
+   ```yaml
+   roles:
+     backend_developer_levsha:
+       command_profile: glm_flash_max
+       fallback:
+         profiles:
+           - mimo_pro_high
+           - kimi_high
+   ```
+   Имена должны ссылаться на существующие `command_profiles`. Пустой список,
+   неизвестное имя, дубликат, совпадение команды с primary или одновременные
+   `fallback.command` и `fallback.profiles` отклоняются до запуска агента.
+4. Учитывай общий бюджет: soft/hard-таймеры не продлеваются на паузы, повторы
+   и переходы. Если до перехода истёк лимит, финальным будет `soft_timeout`
+   или `hard_timeout`. Повтор и резерв не откатывают уже выполненные команды
+   и записи файлов.
+   Терминальный stall/hard-kill фонового наблюдателя прерывает запуск **целиком**,
+   без повторов, резерва и финального `_watch_error`; сводка записывается в
+   режиме best-effort. См. [техдолг stall-kill](../../todo/backlog/TASK-techdebt-watch-subagent-stall-kill-live-run.todo.md).
+5. Автоматическая классификация работает по последнему `message_end`
+   ассистента pi. Для codex/generic похожий текст в stderr не активирует
+   цепочку.
+
+### PHP-исполнитель цепочек
+
+**Симптом:** в логе приложения:
 ```
 [ResolveChainRunnerService] Fallback runner "codex" not found: ...
 ```
@@ -246,27 +289,19 @@ Circuit breaker is open for runner "pi". CircuitBreaker(state=open, failures=5/5
 [ResolveChainRunnerService] Fallback runner "codex" also failed for role "backend_developer_levsha": ...
 ```
 
-**Причина:** Резервный запускатель не зарегистрирован в реестре, или его команда содержит ошибки, или fallback тоже упал.
+**Причина:** резервный запускатель не зарегистрирован в реестре, его команда
+содержит ошибку либо резерв тоже завершился неуспешно.
 
 **Решение:**
 
-1. Убедитесь, что резервный запускатель зарегистрирован (см. [Запускатель не найден](#запускатель-не-найден)).
-
-2. Проверьте конфигурацию резервного запуска в YAML — он указывается на уровне роли:
-   ```yaml
-   roles:
-     backend_developer_levsha:
-       fallback:
-         command:
-           - codex
-           - --model
-           - gpt-4o
-           - --full-auto
-   ```
-
+1. Убедись, что резервный запускатель зарегистрирован (см. [Запускатель не найден](#запускатель-не-найден)).
+2. Проверь YAML. Legacy `fallback.command` задаёт одну команду; при
+   `fallback.profiles` PHP-исполнитель пока берёт только первую резервную
+   команду через `FallbackConfigVo::getCommand()` и не обходит весь список.
+   Это отдельное ограничение PHP-стороны, а не поведение `watch-subagent.sh`.
 3. Доставка значения системного промпта в fallback-команду выполняется семантически: `FormatPromptServiceInterface::deliverSystemPrompt()` → Application API модуля AgentRunner (`ResolveSlotsQuery`, политика ENSURE_DELIVERY). Слот `@system-prompt` в команде подставляется путём к `prompt_file` роли; если маркера в команде нет, пара «флаг + значение» дописывается по runner-контракту (pi — `--system-prompt <путь>`, codex — `-c model_instructions_file="<путь>"`; см. [Контракт командных профилей](roles.md)).
-
-4. При ошибке резервного запуска — `ResolveChainRunnerService` возвращает `null`, шаг считается упавшим.
+4. При ошибке резервного запуска `ResolveChainRunnerService` возвращает
+   `null`, шаг считается упавшим.
 
 ---
 
