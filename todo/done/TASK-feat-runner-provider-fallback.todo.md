@@ -4,7 +4,7 @@ type: feat
 created: 2026-06-17
 due:
 started: 2026-12-09 10:13:01 (1796811181)
-completed:
+completed: 2026-12-09 11:44:11 (1796816651)
 cancelled:
 value: V2
 complexity: C3
@@ -20,8 +20,8 @@ reviewer: Ревьювер Бэка Пуаро (pi)
 approver:
 informed: []
 branch:
-pr:
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/560
+status: done
 ---
 
 # TASK-feat-runner-provider-fallback: Автоматический переход сабагента на резервную команду (fallback) при отказе провайдера в watch-subagent.sh

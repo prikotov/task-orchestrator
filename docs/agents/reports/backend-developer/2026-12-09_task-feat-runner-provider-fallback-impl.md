@@ -1,6 +1,6 @@
 # Реализация TASK-feat-runner-provider-fallback — отчёт бэкендера
 
-**Задача:** `todo/TASK-feat-runner-provider-fallback.todo.md` (сегмент 3 из 3 цепочки резервных профилей)  
+**Задача:** `todo/done/TASK-feat-runner-provider-fallback.todo.md` (сегмент 3 из 3 цепочки резервных профилей)  
 **Ветка:** `task/runner-provider-fallback` (от `main@52b841a9`)  
 **Дата:** 2026-12-09  
 **Исполнитель:** Бэкендер Левша  

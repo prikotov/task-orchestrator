@@ -138,7 +138,7 @@ Diff обновил комментарий диспетчера, но прежн
 
 ## 7. Источники
 
-Внутренние: постановка `todo/TASK-feat-runner-provider-fallback.todo.md`; проектирование `docs/agents/reports/system-architect/2026-12-07_task-feat-runner-provider-fallback-design.md`; отчёт исполнителя `docs/agents/reports/backend-developer/2026-12-09_task-feat-runner-provider-fallback-impl.md`; мои ревью сегментов 1–2 (`docs/agents/reports/system-architect-loki/2026-12-07_task-feat-role-fallback-chain-contract-review.md`, `docs/agents/reports/system-architect-loki/2026-12-08_task-feat-watch-subagent-transient-retry-review.md`); техдолг `todo/backlog/TASK-techdebt-watch-subagent-stall-kill-live-run.todo.md`; `docs/guide/review-architectural.md`; код ветки. Внешние источники не использовались. 📚 — внешних ссылок нет.
+Внутренние: постановка `todo/done/TASK-feat-runner-provider-fallback.todo.md`; проектирование `docs/agents/reports/system-architect/2026-12-07_task-feat-runner-provider-fallback-design.md`; отчёт исполнителя `docs/agents/reports/backend-developer/2026-12-09_task-feat-runner-provider-fallback-impl.md`; мои ревью сегментов 1–2 (`docs/agents/reports/system-architect-loki/2026-12-07_task-feat-role-fallback-chain-contract-review.md`, `docs/agents/reports/system-architect-loki/2026-12-08_task-feat-watch-subagent-transient-retry-review.md`); техдолг `todo/backlog/TASK-techdebt-watch-subagent-stall-kill-live-run.todo.md`; `docs/guide/review-architectural.md`; код ветки. Внешние источники не использовались. 📚 — внешних ссылок нет.
 
 ## 8. Резюме для архитектурного трека
 
