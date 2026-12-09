@@ -168,7 +168,7 @@ roles:
 `insufficient_quota` вызывает переход к следующему профилю. Исчерпание повторов
 не запускает резерв; исчерпание цепочки по квоте завершается
 `fallback_exhausted`. Подробная матрица — в
-[`run-subagent/SKILL.md`](../agents/skills/run-subagent/SKILL.md).
+[`run-subagent/README.md`](../agents/skills/run-subagent/README.md).
 
 Fail-fast-правила (проверяются до запуска агента, нарушение — ошибка
 конфигурации, агент не запускается). Неизвестное имя профиля, пустой список,
