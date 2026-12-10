@@ -19,10 +19,45 @@
 - Значения runner/provider/model/reasoning и вся команда берутся из профиля роли.
 - Если у роли настроена цепочка резервных профилей (`fallback.profiles` или legacy
   `fallback.command`), строка 7 резолва содержит конверт `TO_PROFILE_CHAIN_V1` со всеми
-  командами цепочки; на старте скрипт исполняет primary (элемент 0). Поведения переходов
-  (повтор/резерв при отказе провайдера) пока нет — детали контракта в
-  [`docs/guide/roles.md`](../../../guide/roles.md), задачи цепочки:
-  `TASK-feat-watch-subagent-transient-retry`, `TASK-feat-runner-provider-fallback`.
+  командами цепочки; на старте скрипт исполняет primary (элемент 0). При
+  `insufficient_quota` следующая команда выбирается автоматически; временные отказы
+  получают повторы той же команды. Контракт цепочки — в
+  [`docs/guide/roles.md`](../../../guide/roles.md), поведение диспетчера — в разделе
+  «HTTP-ошибки провайдера» ниже, конфигурация цепочки — в разделе
+  «Цепочка резервных профилей: конфигурация».
+
+## Цепочка резервных профилей: конфигурация
+
+У роли можно объявить упорядоченный список резервных команд уровня роли. Элементы
+`fallback.profiles` — имена полных профилей из верхнеуровневого `command_profiles`:
+
+```yaml
+roles:
+  backend_developer_levsha:
+    command_profile: glm_flash_max
+    fallback:
+      profiles:
+        - mimo_pro_high
+        - kimi_high
+```
+
+Сначала выполняется primary, выбранная по сложности задачи, затем `profiles[0]`,
+`profiles[1]` и далее. Список общий для всех уровней `C0–C5`. Legacy-поле
+`fallback.command` обозначает один резерв; одновременно задавать `command` и
+`profiles` нельзя. Неизвестное имя, пустой список, не-строковый элемент, дубликат
+и совпадение команды с primary или другим резервом отклоняются **до запуска
+агента** (fail-fast, PHP-маппер `YamlRoleConfigMapper`). Слоты `@user-prompt` и
+pi-флаги (`--mode json`/`-p`) проверяются для primary и всех резервов на старте.
+
+Цепочка и все полные `argv` резолвятся из `chains.yaml` один раз на старте и
+передаются скрипту в конверте `TO_PROFILE_CHAIN_V1` (base64; строка 7 контракта
+`load_role_profile`). Выбор следующего элемента происходит в момент перехода,
+но повторного резолва конфигурации в этот момент нет: изменения файла
+подхватывает только следующий запуск.
+
+Полный список обходит только `watch-subagent.sh`. PHP-исполнитель цепочек
+использует первую резервную команду через `FallbackConfigVo::getCommand()`;
+обход всего списка PHP — отдельная задача, полной унификации здесь нет.
 
 ## Расположение файлов
 
@@ -124,6 +159,11 @@ Stall-порог по умолчанию — 360 секунд для всех р
 > основной процесс, не позволит выполнить полный cleanup средствами bash. Все
 > мягкие сигналы (`TERM`/`INT` и собственные сигналы мягкого/жёсткого лимита/зависания) обрабатываются.
 
+> Терминальный stall/hard-kill фонового наблюдателя прерывает запуск **целиком**:
+> без повторов, резерва и финального `_watch_error` — сводка записывается
+> watcher'ом в режиме best-effort. Это известное ограничение —
+> [техдолг stall-kill](../../../../todo/backlog/TASK-techdebt-watch-subagent-stall-kill-live-run.todo.md).
+
 ## Диагностика
 
 Каждый запуск создаёт каталог `WATCH_LOG_DIR/<RUN_ID>/`, где
@@ -165,14 +205,20 @@ Stall-порог по умолчанию — 360 секунд для всех р
 ```
 ended=<ts> duration=<s> exit_code=<code> reason=<reason> source=<main|watcher>
 agent_pid_at_exit=<pid|none>
-error_class=<provider|agent|unknown>
+error_class=<provider|agent|unknown> error_code=<код>
+attempts_total=<n> retries_total=<n>
+fallbacks_total=<n> fallback_used=<yes|no> final_profile=<имя>
 events_total=<n> agent_end_count=<n> last_event_type=<type>
 events_by_type: <top-8>
 gaps_recorded=<n> max_gap=<s> avg_gap=<s>
 ```
 
-`error_class` пишется только при отказе последнего хода ассистента
-(`reason=agent_error_event`, см. раздел «HTTP-ошибки провайдера» ниже).
+`error_class` и `error_code` пишутся при отказе последнего хода ассистента
+(см. раздел «HTTP-ошибки провайдера» ниже). `attempts_total` и `retries_total`
+доступны всегда. Поля `fallbacks_total`, `fallback_used`, `final_profile`
+добавляются при настроенной цепочке резервов; каталоги `attempt-NNN/`
+нумеруются глобально по всем командам, тогда как `attempt=k/N` в `run.log`
+начинается заново для каждой команды.
 
 ### `reason` (коды завершения)
 
@@ -184,7 +230,9 @@ gaps_recorded=<n> max_gap=<s> avg_gap=<s>
 | `hard_timeout`      | Достигнут абсолютный потолок (`EFFECTIVE_HARD`) |
 | `stall`             | Нет событий дольше `--stall-timeout` |
 | `runner_failed_after_agent_end` | Раннер упал после success-event |
-| `agent_error_event` | Последний ход ассистента — отказ (`stopReason:"error"`/непустой `errorMessage`): текст ошибки — в выводе запуска и `run.log` |
+| `agent_error_event` | Последний ход ассистента — неповторяемый отказ или квота без настроенного резерва; текст ошибки — в выводе запуска и `run.log` |
+| `provider_retries_exhausted` | Временный отказ провайдера повторился на всех трёх попытках той же команды; переход на резерв не выполняется |
+| `fallback_exhausted` | Все команды настроенной цепочки отказали с `insufficient_quota`; в сводке сохранены последний профиль и классификация |
 | `runner_failed_pipe_closed` / `runner_failed` | Раннер закрыл pipe с ошибкой |
 | `runner_failure_event_instream` / `runner_failure_event_outfile` | codex `turn.failed` |
 | `missing_agent_end` | Pipe закрыт без success-event |
@@ -201,33 +249,48 @@ Fail-fast отказы до запуска раннера (нет `--task-id`/`-
 Строка запуска в `run.log` содержит разрешённый уровень: `complexity=<C0–C5>`;
 если профиль не разрешился — `complexity=<unresolved>`.
 
-### HTTP-ошибки провайдера (`agent_error_event`)
+### HTTP-ошибки провайдера: повторы и резервные профили
 
 Отказ провайдера во время хода ассистента (HTTP 429/5xx, quota, overloaded,
 rate limit, timeout, Connection) — НЕ успех запуска: pi завершает ход с
 `stopReason:"error"` и непустым `errorMessage` (часто с пустым `content` и
-нулевым usage), и скрипт завершает запуск ошибкой — «пустой успех»
-(`success_agent_end` без ответа) невозможен (инцидент 2026-12-06,
-429 `insufficient_quota`).
+нулевым usage). Детект выполняется строго по ПОСЛЕДНЕМУ `message_end`
+ассистента: пустой `content` при `stopReason:"stop"`/`"length"` валиден;
+если pi доработал после непоследнего отказа, запуск успешен (last-wins).
 
-- `reason=agent_error_event`, exit-код запуска ≠ 0;
-- текст ошибки провайдера выводится в stderr запуска и пишется в `run.log`
-  (строка `assistant_error class=… stop_reason=… text=…`);
-- в `RUN SUMMARY` добавляется `error_class=<provider|agent|unknown>` — вход
-  для будущих потребителей (автоматический резервный запуск):
-  - `provider` — в `errorMessage` есть паттерн `429`, `5xx`, `quota`,
-    `overloaded`, `rate limit`/`rate_limit`, `timeout`, `Connection`
-    (сопоставление по нижнему регистру текста, без обращения к провайдеру);
-  - `agent` — иная ошибка хода ассистента;
-  - `unknown` — отказ заявлен (`stopReason:"error"`), но текста для
-    классификации нет.
+Классификатор возвращает `error_class` (`provider`, `agent`, `unknown`) и
+`error_code`; сопоставление выполняется локально по тексту, без обращения к
+провайдеру. Диспетчер действует по матрице:
 
-Детект — строго по `stopReason == "error"` / непустому `errorMessage`
-ПОСЛЕДНЕГО `message_end` ассистента: пустой `content` при
-`stopReason:"stop"`/`"length"` — валидное завершение и НЕ считается отказом;
-если ход с отказом был не последним (pi доработал после внутреннего ретрая) —
-запуск считается успешным. Повтор/резервный запуск на другой профиль —
-отдельная задача (TASK-feat-runner-provider-fallback), скрипт ничего не перезапускает.
+| `error_code` | Поведение |
+|---|---|
+| `insufficient_quota` | Переход к следующему профилю цепочки; без резерва — `agent_error_event`; после отказа последнего профиля — `fallback_exhausted` |
+| `network_timeout`, `connection_reset` | До двух повторов той же команды с паузами 2 с → 4 с |
+| `rate_limit`, `server_error`, `overloaded` | Та же политика повторов, без перехода на резерв |
+| `access_denied` (`403 Forbidden`) | Эскалация без повтора и резерва |
+| `agent_error`, `unknown` | Эскалация без повтора и резерва |
+
+Каждая команда получает не более трёх попыток. Исчерпание временных отказов
+завершается `provider_retries_exhausted` и НЕ запускает резерв. Общие
+soft/hard-таймеры включают все попытки, переходы и паузы; stall отсчитывается
+для текущего процесса. Отказы процесса раннера вне событий ассистента сохраняют
+свои прежние `reason` и не повторяются.
+
+При переходе в `run.log` пишутся `assistant_error class=… code=… text=…`,
+`fallback_transition`, `fallback_profile_active` и маскированная
+`fallback_runner_cmd`; stderr получает «Предупреждение:» и промежуточное
+`_watch_fallback`. Успех резерва даёт exit 0 и `fallback_used=yes`, прежняя
+ошибка не становится финальной. При исчерпании цепочки в stderr перечисляются
+все пройденные профили и последний отказ. Сводка остаётся одна на запуск.
+
+Классификация stderr codex/generic-раннеров этим механизмом не выполняется.
+Повтор и резерв заново исполняют промпт и не откатывают побочные эффекты уже
+завершённых инструментов; это нужно учитывать при оценке расхода токенов и
+изменений рабочего дерева.
+
+Семантика вывода многопопытного запуска: в `raw` stdout содержит события всех
+попыток и переходов в порядке их поступления (выданные события отозвать нельзя);
+в `text`, `tools`, `files` вывод строится только по успешной попытке.
 
 ### Порядок диагностики (при `soft_timeout` / `stall` / пустом выводе)
 
@@ -235,10 +298,16 @@ rate limit, timeout, Connection) — НЕ успех запуска: pi заве
 
 1. Прочитай `reason` в `RUN SUMMARY` (см. таблицу выше).
 2. Открой `events/runner.stderr` и прогрепай `events/events.ndjson` по HTTP-ошибкам провайдера: `429`, `5xx`, `overloaded`, `rate limit`, `Forbidden`, `timeout`, `Connection`.
-3. Нашёл HTTP-ошибку → причина сеть/провайдер, **не** модель:
-   - `429` / `overloaded` / `rate limit` → сервис перегружен; retry через паузу либо смена провайдера/модели.
-   - `403 Forbidden` → блокировка по IP/региону (для OpenAI — нужен прокси, см. `AGENTS.md`, раздел «Запуск codex (прокси)»).
-   - `5xx` / `timeout` / `Connection` → нестабильность сети/провайдера; retry, проверь прокси/сеть.
+3. Нашёл HTTP-ошибку → причина сеть/провайдер, **не** модель. Сверь фактическое
+   действие диспетчера с матрицей выше:
+   - `insufficient_quota` → должен быть `fallback_transition`, либо прежний
+     `agent_error_event` при отсутствии резерва;
+   - `429` без квоты / `overloaded` / `rate limit` / `5xx` / `timeout` /
+     `Connection` → только повторы той же команды; `provider_retries_exhausted`
+     означает, что автоматические попытки уже исчерпаны;
+   - `403 Forbidden` → блокировка по IP/региону (для OpenAI — нужен прокси,
+     см. `AGENTS.md`, раздел «Запуск codex (прокси)»), повтор и резерв не
+     выполняются намеренно.
 4. HTTP-ошибок нет, а `watcher_heartbeat` показывает растущий `stall_gap` при `agent_alive=yes` → основной цикл завис (real-pi edge case, обходит блокированный `read`).
 5. Только если пп. 3–4 пусты → версия про модель/промпт/контекст (слишком длинный промпт, неадекватная модель, зацикливание).
 
