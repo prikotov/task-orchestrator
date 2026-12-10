@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Infrastructure\Service\AgentRunner\Codex;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -34,19 +35,61 @@ final class HttpsProxyBridgeIntegrationTest extends TestCase
      */
     private const float BACKPRESSURE_READ_BUDGET_SECS = 75.0;
 
+    /**
+     * Объём payload fallback-теста: 1024 × 4096 байт = 4 МиБ — 256 TLS-рекордов
+     * по 16384 (выравнивание по границе рекорда). Замер (2026-12-10): при 4 МиБ
+     * частичные записи fwrite моста (контракт CR-1) возникают в большинстве
+     * прогонов, при 2 МиБ — ни одной; время прогона не растёт против 16 МиБ.
+     */
+    private const int FALLBACK_TEST_PAYLOAD_PAGES = 1024;
+
+    /**
+     * Размер куска пересылки выделенного прокси fallback-теста: налив крупными
+     * порциями быстро заполняет трубу — частичные записи fwrite моста (контракт
+     * CR-1) в большинстве прогонов. Примечание (второй фикс-раунд): остаток
+     * TLS-рекорда во внутреннем буфере OpenSSL этим прокси не создаётся —
+     * PHP при чтении TLS-стрима проверяет SSL_pending, поэтому stream_select
+     * объявляет сокет готовым и с невычитанным хвостом рекорда (см. docblock
+     * целевого теста).
+     */
+    private const int FALLBACK_TEST_FORWARD_CHUNK_BYTES = 16384;
+
+    /**
+     * Пауза перед финальным куском target-обработчика fallback-теста, мс: труба
+     * осушается, финальный fwrite уходит атомарно (без паузы доставку не ломает —
+     * хвост дописывает flush в прокси, см. buildTlsProxyScript). Сохранена из
+     * настройки триггера CR-2 (на этом харнессе триггер невоспроизводим, см.
+     * docblock целевого теста); значение не менялось — перемерки не было.
+     */
+    private const int FALLBACK_TEST_FINAL_RECORD_PAUSE_MS = 700;
+
     private string $tempDir = '';
 
     /** @var resource|null Target HTTP server socket */
     private $targetServer = null;
 
-    /** @var resource|null Upstream TLS proxy process */
-    private $tlsProxyProcess = null;
+    /** @var list<resource> Upstream TLS proxy processes (общий из setUp + при необходимости выделенный) */
+    private array $tlsProxyProcesses = [];
 
     private ?HttpsProxyBridge $bridge = null;
 
     private int $targetPort = 0;
 
     private int $tlsProxyPort = 0;
+
+    /**
+     * Остатки байтов после разделителя последнего readUntil() для конкретного
+     * сокета (ключ — get_resource_id()). openTunnel() читает ответ CONNECT через
+     * readUntil(): если целевой сервер уже льёт payload к моменту первого fread,
+     * один read-блок 8192 забирает ответ CONNECT (39 байт) вместе с началом
+     * payload — всё, что лежит после "\r\n\r\n", это уже данные туннеля, и
+     * выбрасывать их нельзя (историческая недостача отказов 8153 = 8192 − 39).
+     * Остаток подставляется в начало следующего чтения этого же сокета
+     * (readUntil()/readExact()); карта очищается в tearDown().
+     *
+     * @var array<int, string>
+     */
+    private array $tunnelResidualData = [];
 
     protected function setUp(): void
     {
@@ -88,12 +131,18 @@ final class HttpsProxyBridgeIntegrationTest extends TestCase
         $this->bridge?->stop();
         $this->bridge = null;
 
-        // Убиваем TLS-прокси
-        if ($this->tlsProxyProcess !== null && is_resource($this->tlsProxyProcess)) {
-            proc_terminate($this->tlsProxyProcess, SIGKILL);
-            proc_close($this->tlsProxyProcess);
-            $this->tlsProxyProcess = null;
+        // Остатки чтений не должны перетекать между тестами: id ресурсов
+        // переиспользуются после fclose
+        $this->tunnelResidualData = [];
+
+        // Убиваем TLS-прокси (все экземпляры: общий из setUp и выделенные в тестах)
+        foreach ($this->tlsProxyProcesses as $proxyProcess) {
+            if (is_resource($proxyProcess)) {
+                proc_terminate($proxyProcess, SIGKILL);
+                proc_close($proxyProcess);
+            }
         }
+        $this->tlsProxyProcesses = [];
 
         // Закрываем target сервер
         if ($this->targetServer !== null && is_resource($this->targetServer)) {
@@ -105,10 +154,17 @@ final class HttpsProxyBridgeIntegrationTest extends TestCase
         putenv('BRIDGE_TLS_VERIFY');
         putenv('BRIDGE_IDLE_TIMEOUT');
 
-        // Удаляем временные файлы
+        // Удаляем временные файлы (включая скрипты TLS-прокси — без этого каталог
+        // не пуст и копится в системном tmp на каждый прогон)
         if ($this->tempDir !== '' && is_dir($this->tempDir)) {
             @unlink($this->tempDir . '/cert.pem');
             @unlink($this->tempDir . '/key.pem');
+            $proxyScripts = glob($this->tempDir . '/tls_proxy_*.php');
+            if (is_array($proxyScripts)) {
+                foreach ($proxyScripts as $proxyScript) {
+                    @unlink($proxyScript);
+                }
+            }
             @rmdir($this->tempDir);
         }
     }
@@ -426,6 +482,68 @@ final class HttpsProxyBridgeIntegrationTest extends TestCase
         }
     }
 
+    /**
+     * Число повторов сценария fallback-теста задаётся переменной окружения
+     * BRIDGE_FALLBACK_STRESS_ITERATIONS (минимум 1). Стресс-режим для локальной
+     * проверки стабильности: каждый повтор — свежий мост/прокси/target (setUp/tearDown).
+     *
+     * @return array<string, list<mixed>>
+     */
+    public static function fallbackStressIterationsProvider(): array
+    {
+        // Явная проверка === false (не ?: '1'): getenv может вернуть '0'
+        $raw = getenv('BRIDGE_FALLBACK_STRESS_ITERATIONS');
+        $iterations = max(1, (int) ($raw === false ? '1' : $raw));
+        $cases = [];
+        for ($i = 1; $i <= $iterations; $i++) {
+            // Пустой набор данных — метод без параметров; номер повтора только в имени
+            $cases['iteration-' . $i] = [];
+        }
+
+        return $cases;
+    }
+
+    /**
+     * Fallback-путь моста (runSelectLoop, pcntl недоступен): целостность потока при
+     * медленном читателе — контракты CR-1 (остаток частичной записи fwrite не
+     * теряется) и CR-2 (задача TASK-fix-proxy-bridge-slow-reader-stall).
+     *
+     * Причинность исторических отказов (переатрибутирована по верификационному
+     * раунду ревью, второй фикс-раунд 2026-12-10). Исторические падения этого теста
+     * (16 МиБ, только под нагрузкой полного набора: 2 из 7 полных прогонов,
+     * недостача всегда 16777216 − 16769063 = 8153 байта) вызваны дефектом ХАРНЕССА,
+     * а не моста: openTunnel() читал ответ CONNECT через readUntil() по 8192 байта
+     * и выбрасывал всё после "\r\n\r\n". При медленном планировании мост уже
+     * пересылал payload к моменту первого fread — один read-блок забирал ответ
+     * CONNECT (39 байт) вместе с началом payload, остаток 8192 − 39 = 8153 байта
+     * терялся. Доказательства: снимок сокета (ss -tnip) — весь payload уже в ядре
+     * теста при Recv-Q=0; копия моста со счётчиками — прочитано и записано все
+     * 4194304 байта, pending=0; копия теста с диагностикой остатка — residual=8153.
+     * Харнесс исправлен: readUntil() возвращает строку до разделителя включительно,
+     * байты за ним сохраняются (tunnelResidualData) и подставляются в начало
+     * следующего чтения этого же сокета (readUntil()/readExact()); то же для
+     * requestHello(). Тест-близнец (fork-путь) использует тот же openTunnel —
+     * правка чинит оба.
+     *
+     * Продуктовый CR-2 (буферизованные TLS байты, невидимые для stream_select) —
+     * латентный; на этом харнессе триггер НЕ воспроизводим: PHP при чтении
+     * TLS-стрима проверяет SSL_pending, поэтому stream_select объявляет сокет
+     * готовым и с невычитанным хвостом рекорда (проба TLS-пары: после fread(8192)
+     * от fwrite(16384) stream_select готов — второй кусок виден; пробы Локи
+     * показали: Recv-Q = 0 при невычитанном хвосте — остаток во внутреннем
+     * буфере OpenSSL, но select-ready), в логе чтений копии
+     * моста невидимых остатков нет; RED-перемерка: 0 отказов из 40 прогонов с
+     * отключённой дочиткой. Дочитка drainTlsBufferedBytes (Resources/
+     * bridge-functions.php) — страховка от этого класса проблем для внешних
+     * TLS-источников с рекордами произвольного размера; контракт закрыт
+     * детерминированным юнит-тестом BridgeDrainTlsBufferedBytesTest (guard
+     * backpressure и EOF-семантика).
+     *
+     * Перемерка после правки харнесса (второй фикс-раунд 2026-12-10): изоляция
+     * 50/50 зелёные, стресс ×50 зелёные, RED-режим (дочитка отключена точечной
+     * правкой с откатом) 0/40 — за все прогоны отказов нет.
+     */
+    #[DataProvider('fallbackStressIterationsProvider')]
     #[Test]
     public function bridgeSelectLoopFallbackDeliversAllBytesWhenReaderIsSlow(): void
     {
@@ -445,18 +563,46 @@ final class HttpsProxyBridgeIntegrationTest extends TestCase
             'CLI PHP должен поддерживать отключение pcntl_fork через -d disable_functions',
         );
 
-        $fallback = $this->startBridgeProcessInFallbackMode($bridgeScript);
+        // Выделенный TLS-прокси с наливом крупными порциями FALLBACK_TEST_FORWARD_CHUNK_BYTES:
+        // частичные записи fwrite моста в большинстве прогонов (CR-1); общий прокси
+        // setUp остаётся для остальных тестов файла
+        $certFile = $this->tempDir . '/cert.pem';
+        $keyFile = $this->tempDir . '/key.pem';
+        $fallbackProxyPort = $this->startTlsProxy(
+            $certFile,
+            $keyFile,
+            forwardChunk: self::FALLBACK_TEST_FORWARD_CHUNK_BYTES,
+        );
+        $fallback = $this->startBridgeProcessInFallbackMode($bridgeScript, $fallbackProxyPort);
         $targetHandlerPid = 0;
 
         try {
             $localUrl = 'tcp://127.0.0.1:' . $fallback['port'];
-            $payload = $this->bulkPayload(4096);
+            $payload = $this->bulkPayload(self::FALLBACK_TEST_PAYLOAD_PAGES); // 4 МиБ, см. константу
 
-            // Аналогично основному backpressure-тесту: lifetime = бюджет чтения
-            $targetHandlerPid = $this->forkBulkPayloadHandler($payload, self::BACKPRESSURE_READ_BUDGET_SECS);
+            // Аналогично основному backpressure-тесту: lifetime = бюджет чтения.
+            // Пауза перед финальным куском: труба осушается, и финальный fwrite
+            // target уходит атомарно (сохранено из настройки триггера CR-2,
+            // см. docblock теста)
+            $targetHandlerPid = $this->forkBulkPayloadHandler(
+                $payload,
+                self::BACKPRESSURE_READ_BUDGET_SECS,
+                finalRecordBytes: self::FALLBACK_TEST_FORWARD_CHUNK_BYTES,
+                finalRecordPauseMs: self::FALLBACK_TEST_FINAL_RECORD_PAUSE_MS,
+            );
 
             $client = $this->openTunnel($this->targetPort, $localUrl, true);
 
+            // Пауза до начала чтения: мост упирается в обратное давление
+            // (backpressure — торможение источника при медленном получателе:
+            // буфер сокета потребителя мал — smallRecvBuffer) — возникают частичные
+            // записи fwrite моста (контракт CR-1: остаток частичной записи не
+            // теряется; в большинстве прогонов, см. FALLBACK_TEST_PAYLOAD_PAGES).
+            // Финальный кусок уходит атомарно (труба осушена к финальному куску
+            // благодаря паузе в обработчике target). Невидимые select TLS-остатки
+            // на этом харнессе не образуются (рекорды PHP TLS ≤ 8192, см. docblock
+            // теста) — контракт CR-2 (дочитка TLS-остатков) покрыт юнит-тестом
+            // BridgeDrainTlsBufferedBytesTest.
             sleep(2);
 
             $result = $this->readExact($client, strlen($payload), self::BACKPRESSURE_READ_BUDGET_SECS);
@@ -490,13 +636,15 @@ final class HttpsProxyBridgeIntegrationTest extends TestCase
      * Принимает CONNECT, подключается к target, пробрасывает bidirectionally.
      * Скрипт записывается во временный файл для надёжного запуска.
      */
-    private function startTlsProxy(string $certFile, string $keyFile): int
+    private function startTlsProxy(string $certFile, string $keyFile, int $forwardChunk = 0): int
     {
         $targetPort = $this->targetPort;
-        $scriptFile = $this->tempDir . '/tls_proxy.php';
+        // Уникальный файл скрипта: setUp запускает общий прокси, отдельные тесты могут
+        // запустить собственный экземпляр с другим режимом пересылки
+        $scriptFile = $this->tempDir . '/tls_proxy_' . uniqid() . '.php';
 
         // Записываем скрипт прокси в файл — надёжнее чем php -r с длинным скриптом
-        file_put_contents($scriptFile, $this->buildTlsProxyScript($certFile, $keyFile, $targetPort));
+        file_put_contents($scriptFile, $this->buildTlsProxyScript($certFile, $keyFile, $targetPort, $forwardChunk));
 
         $descriptors = [
             0 => ['pipe', 'r'],
@@ -520,7 +668,7 @@ final class HttpsProxyBridgeIntegrationTest extends TestCase
                 if (preg_match('/^PORT:(\d+)\n/', $buffer, $m)) {
                     fclose($pipes[1]);
                     fclose($pipes[2]);
-                    $this->tlsProxyProcess = $process;
+                    $this->tlsProxyProcesses[] = $process;
 
                     return (int) $m[1];
                 }
@@ -540,8 +688,12 @@ final class HttpsProxyBridgeIntegrationTest extends TestCase
     /**
      * Генерирует PHP-скрипт upstream TLS-прокси.
      */
-    private function buildTlsProxyScript(string $certFile, string $keyFile, int $targetPort): string
-    {
+    private function buildTlsProxyScript(
+        string $certFile,
+        string $keyFile,
+        int $targetPort,
+        int $forwardChunk = 0,
+    ): string {
         $certFileSafe = addcslashes($certFile, "'");
         $keyFileSafe = addcslashes($keyFile, "'");
 
@@ -559,6 +711,14 @@ declare(strict_types=1);
 \$certFile = '{$certFileSafe}';
 \$keyFile = '{$keyFileSafe}';
 \$targetPort = {$targetPort};
+
+// > 0: налив крупными порциями — записи fwrite моста становятся частичными
+// в большинстве прогонов (контракт CR-1: остаток частичной записи не теряется);
+// рекорды такого размера невидимый для stream_select остаток не создают
+// (см. docblock целевого теста). 0 — сквозная пересылка по мере поступления.
+\$forwardChunk = {$forwardChunk};
+\$pendingToClient = '';
+\$dead = false;
 
 \$ctx = stream_context_create([
     'ssl' => [
@@ -631,29 +791,105 @@ while (true) {
             exit(0);
         }
 
+        // Пересылка данных туннеля. При \$forwardChunk > 0 данные от target копятся
+        // в \$pendingToClient и уходят клиенту рекордами ровно по \$forwardChunk байт;
+        // чтение target приостановлено, пока pending не осушен (предохранитель
+        // обратного давления — backpressure), частичные записи в TLS-клиент
+        // дописываются в write-ветке select.
         \$startTime = time();
-        while (true) {
+        while (!\$dead) {
             if (time() - \$startTime > {$tunnelLifetimeSecs}) {
                 break;
             }
-            \$read = [\$client, \$target];
-            \$write = null;
+            \$read = [];
+            \$write = [];
+            // Режим накопления (\$forwardChunk > 0, accumulate — сборка целых кусков):
+            // копим до полного куска и отдаём только целые куски по \$forwardChunk
+            // (налив крупными порциями — частичные записи fwrite моста в большинстве
+            // прогонов, контракт CR-1; сохранено из настройки триггера CR-2, который
+            // на этом харнессе невоспроизводим — см. docblock целевого теста).
+            // Сквозной режим (\$forwardChunk = 0, pass-through — пересылка по мере поступления).
+            if (\$pendingToClient === '' || strlen(\$pendingToClient) < \$forwardChunk) {
+                \$read[] = \$target;
+            }
+            if (\$pendingToClient !== '' && (\$forwardChunk <= 0 || strlen(\$pendingToClient) >= \$forwardChunk)) {
+                \$write[] = \$client;
+            }
+            if (\$read === [] && \$write === []) {
+                \$read[] = \$target; // страховка: не крутить пустой select
+            }
+            \$read[] = \$client;
             \$except = null;
             \$changed = @stream_select(\$read, \$write, \$except, 1);
             if (\$changed === false) {
                 break;
             }
-            if (\$changed === 0) {
+            if (\$changed === 0 && \$pendingToClient !== '') {
+                // Тишина target: дописываем хвост меньше \$forwardChunk — иначе он
+                // не уйдёт никогда (write-ветка ждёт полного куска), возможен
+                // простой туннеля до конца бюджета
+                \$w = @fwrite(\$client, \$pendingToClient);
+                if (\$w === false || \$w === 0) {
+                    \$dead = true;
+                } else {
+                    \$pendingToClient = substr(\$pendingToClient, \$w);
+                }
                 continue;
+            }
+            foreach (\$write as \$socket) {
+                \$chunk = (\$forwardChunk > 0 && strlen(\$pendingToClient) > \$forwardChunk)
+                    ? substr(\$pendingToClient, 0, \$forwardChunk)
+                    : \$pendingToClient;
+                \$w = @fwrite(\$client, \$chunk);
+                if (\$w === false || \$w === 0) {
+                    \$dead = true;
+                    break;
+                }
+                \$pendingToClient = substr(\$pendingToClient, \$w);
+                // частичная запись: остаток допишется в следующей write-ветке select
             }
             foreach (\$read as \$socket) {
                 \$data = @fread(\$socket, 65536);
                 if (\$data === false || \$data === '') {
-                    break 2;
+                    \$dead = true;
+                    break;
                 }
-                \$dest = (\$socket === \$client) ? \$target : \$client;
-                @fwrite(\$dest, \$data);
+                if (\$socket === \$target) {
+                    \$pendingToClient .= \$data;
+                    while (\$pendingToClient !== '') {
+                        \$chunk = (\$forwardChunk > 0 && strlen(\$pendingToClient) > \$forwardChunk)
+                            ? substr(\$pendingToClient, 0, \$forwardChunk)
+                            : \$pendingToClient;
+                        \$w = @fwrite(\$client, \$chunk);
+                        if (\$w === false || \$w === 0) {
+                            break; // TLS-буфер полон — допишем в write-ветке select
+                        }
+                        \$pendingToClient = substr(\$pendingToClient, \$w);
+                        if (\$forwardChunk <= 0) {
+                            break; // сквозной режим: одна запись на каждое чтение
+                        }
+                    }
+                } else {
+                    \$w = @fwrite(\$target, \$data);
+                    if (\$w === false || \$w === 0) {
+                        \$dead = true;
+                        break;
+                    }
+                    // Частичная запись client→target здесь практически невозможна:
+                    // данные этого направления — короткие служебные запросы
+                }
             }
+        }
+
+        // Флаш хвоста перед закрытием при любом выходе из цикла (EOF target или
+        // клиента, ошибка записи, конец бюджета): в pendingToClient мог остаться
+        // кусок меньше \$forwardChunk — выбрасывать его нельзя (потеря хвоста потока)
+        while (\$pendingToClient !== '') {
+            \$w = @fwrite(\$client, \$pendingToClient);
+            if (\$w === false || \$w === 0) {
+                break;
+            }
+            \$pendingToClient = substr(\$pendingToClient, \$w);
         }
 
         @fclose(\$target);
@@ -675,6 +911,13 @@ PHP;
      * @param bool $smallRecvBuffer создать клиентский сокет с маленьким SO_RCVBUF
      *                             (для backpressure-тестов: буфер получателя заполняется
      *                             быстро и детерминированно)
+     *
+     * Ответ CONNECT читается через readUntil() с сохранением остатка: при медленном
+     * планировании целевой сервер может начать пересылку payload к моменту первого
+     * fread — тогда один read-блок 8192 забирает ответ CONNECT (39 байт) вместе с
+     * началом payload, и остаток после "\r\n\r\n" (8192 − 39 = 8153 байта) — это
+     * уже данные туннеля. Остаток подставляется в начало следующего чтения сокета
+     * (readUntil()/readExact()), поэтому ни один байт payload не теряется.
      *
      * @return resource клиентский сокет туннеля (non-blocking)
      */
@@ -740,14 +983,33 @@ PHP;
     /**
      * Fork-обработчик target-сервера: льёт payload в соединение целиком (blocking
      * fwrite с учётом частичных записей) и держит соединение открытым, пока тест читает.
+     *
+     * @param int $finalRecordBytes > 0 — пауза перед финальным куском такого размера
+     *        (осушение трубы перед последней записью — детерминизм CR-2)
+     * @param int $finalRecordPauseMs длительность паузы перед финальным куском, мс
      */
-    private function forkBulkPayloadHandler(string $payload, float $lifetimeSecs): int
-    {
-        return $this->forkTargetHandler(function (mixed $client) use ($payload, $lifetimeSecs): void {
+    private function forkBulkPayloadHandler(
+        string $payload,
+        float $lifetimeSecs,
+        int $finalRecordBytes = 0,
+        int $finalRecordPauseMs = 0,
+    ): int {
+        return $this->forkTargetHandler(function (mixed $client) use (
+            $payload,
+            $lifetimeSecs,
+            $finalRecordBytes,
+            $finalRecordPauseMs,
+        ): void {
             stream_set_blocking($client, true);
             $offset = 0;
             $total = strlen($payload);
             while ($offset < $total) {
+                if ($finalRecordBytes > 0 && ($total - $offset) <= $finalRecordBytes) {
+                    // Пауза перед финальным куском: труба осушается, и финальный fwrite
+                    // уходит атомарно (сохранено из настройки триггера CR-2, см. docblock
+                    // целевого теста)
+                    usleep($finalRecordPauseMs * 1000);
+                }
                 $written = @fwrite($client, substr($payload, $offset, 65536));
                 if ($written === false || $written === 0) {
                     return; // соединение умерло раньше времени
@@ -769,7 +1031,13 @@ PHP;
      */
     private function readExact(mixed $socket, int $expectedBytes, float $timeoutSecs): array
     {
-        $data = '';
+        // Остаток после ответа CONNECT (см. openTunnel/readUntil): если мост уже
+        // начал пересылку payload к моменту чтения ответа, начало payload лежит
+        // в карте остатков — это данные туннеля, а не мусор (историческая
+        // недостача отказов 8153 = 8192 − 39)
+        $socketKey = $this->socketResidualKey($socket);
+        $data = $this->tunnelResidualData[$socketKey] ?? '';
+        unset($this->tunnelResidualData[$socketKey]);
         $deadline = microtime(true) + $timeoutSecs;
         while (strlen($data) < $expectedBytes) {
             if (microtime(true) >= $deadline) {
@@ -881,6 +1149,14 @@ PHP;
     {
         if ($pid > 0) {
             @posix_kill($pid, SIGKILL);
+            // Реап ребёнка после SIGKILL: без waitpid fork-дети остаются зомби
+            // до выхода тестового процесса (стресс-режим умножает их число).
+            // Блокирующий вызов безопасен: после SIGKILL ребёнок умирает немедленно
+            // (WNOHANG вернул бы 0 и мог пропустить реап)
+            if (function_exists('pcntl_waitpid')) {
+                $status = 0;
+                pcntl_waitpid($pid, $status);
+            }
         }
     }
 
@@ -888,14 +1164,16 @@ PHP;
      * Запускает bridge.php напрямую с отключённым pcntl_fork (fallback-режим runSelectLoop).
      *
      * @param string $bridgeScript абсолютный путь к Resources/bridge.php
+     * @param null|int $upstreamProxyPort порт upstream TLS-прокси для моста;
+     *        null — общий прокси тестового класса ($this->tlsProxyPort)
      *
      * @return array{process: resource, pipes: array<int, resource>, port: int}
      */
-    private function startBridgeProcessInFallbackMode(string $bridgeScript): array
+    private function startBridgeProcessInFallbackMode(string $bridgeScript, ?int $upstreamProxyPort = null): array
     {
         $env = [
             'BRIDGE_UPSTREAM_HOST' => '127.0.0.1',
-            'BRIDGE_UPSTREAM_PORT' => (string) $this->tlsProxyPort,
+            'BRIDGE_UPSTREAM_PORT' => (string) ($upstreamProxyPort ?? $this->tlsProxyPort),
             'BRIDGE_AUTH_HEADER' => '',
             'BRIDGE_CONNECT_TIMEOUT' => '5',
             'BRIDGE_HOST' => '127.0.0.1',
@@ -1000,23 +1278,45 @@ PHP;
 
     /**
      * Читает из сокета пока не встретит $delimiter или не истечёт таймаут.
+     * Возвращает строку до разделителя включительно; байты после разделителя
+     * сохраняются в карту tunnelResidualData и подставляются в начало
+     * следующего чтения этого же сокета (readUntil()/readExact()): за
+     * разделителем уже идёт полезная нагрузка туннеля — выбрасывать её нельзя.
      */
     private function readUntil(mixed $socket, string $delimiter, float $timeoutSecs): string
     {
-        $buffer = '';
+        $socketKey = $this->socketResidualKey($socket);
+        $buffer = $this->tunnelResidualData[$socketKey] ?? '';
+        unset($this->tunnelResidualData[$socketKey]);
         $start = microtime(true);
         while ((microtime(true) - $start) < $timeoutSecs) {
+            $delimiterPos = strpos($buffer, $delimiter);
+            if ($delimiterPos !== false) {
+                $delimiterEnd = $delimiterPos + strlen($delimiter);
+                $this->tunnelResidualData[$socketKey] = substr($buffer, $delimiterEnd);
+
+                return substr($buffer, 0, $delimiterEnd);
+            }
             $chunk = @fread($socket, 8192);
             if ($chunk !== false && $chunk !== '') {
                 $buffer .= $chunk;
-                if (str_contains($buffer, $delimiter)) {
-                    return $buffer;
-                }
             }
             usleep(10000);
         }
 
         return $buffer;
+    }
+
+    /**
+     * Ключ карты tunnelResidualData: числовой идентификатор ресурса (уникален
+     * в пределах жизни ресурса; карта очищается в tearDown(), поэтому
+     * переиспользование id после fclose не переносит остатки между тестами).
+     */
+    private function socketResidualKey(mixed $socket): int
+    {
+        self::assertIsResource($socket);
+
+        return get_resource_id($socket);
     }
 
     /**
