@@ -168,6 +168,16 @@ function runSelectLoop(
             }
         }
 
+        // Дочитка остатков TLS-рекордов, невидимых для stream_select (см.
+        // drainTlsBufferedBytes): выполняется после каждой итерации select —
+        // остаток мог остаться и после «готового» чтения этой же итерации.
+        foreach (array_keys($tunnels) as $tunnelIndex) {
+            if (!drainTlsBufferedBytes($tunnels[$tunnelIndex]['upstream'], $tunnels[$tunnelIndex])) {
+                closeTunnel($tunnels[$tunnelIndex]);
+                unset($tunnels[$tunnelIndex]);
+            }
+        }
+
         // Завершённые туннели: источник получил EOF, его направление уже осушено
         foreach ($tunnels as $i => $tunnel) {
             if (tunnelIsFinished($tunnel)) {
@@ -422,6 +432,13 @@ function forwardTunnel($client, $upstream, int $idleTimeoutSec): void
             }
         }
 
+        // Дочитка остатков TLS-рекордов, невидимых для stream_select (см.
+        // drainTlsBufferedBytes): выполняется после каждой итерации select —
+        // остаток мог остаться и после «готового» чтения этой же итерации.
+        if (!drainTlsBufferedBytes($tunnel['upstream'], $tunnel)) {
+            return;
+        }
+
         if (tunnelIsFinished($tunnel)) {
             return;
         }
@@ -508,18 +525,23 @@ function tunnelIsFinished(array $tunnel): bool
 
 /**
  * Читает доступные данные из источника в pending-буфер его направления и сразу
- * пробует записать их получателю. Вызывается только при пустом буфере направления
- * (backpressure guard в tunnelSelectSets) — переполнения буфера не бывает.
+ * пробует записать их получателю. Вызывается только при пустом буфере направления:
+ * предохранитель обратного давления (backpressure — торможение источника при
+ * занятом получателе) в tunnelSelectSets не включает источник в read-набор
+ * select, а drainTlsBufferedBytes не пробует читать при непустом pending —
+ * переполнения буфера не бывает.
  *
  * @param resource $source
  * @param 'client'|'upstream' $sourceKey
  * @param 'client'|'upstream' $destKey
  * @param array{client: resource, upstream: resource, activity: float, pending: array{client: string, upstream: string}, eof: array{client: bool, upstream: bool}} $tunnel
+ * @param null|int &$readLen [out] сколько байт прочитано за этот вызов (null — данных не было);
+ *        нужен для дочитки остатка TLS-рекорда в drainTlsBufferedBytes
  *
  * @return bool false — туннель нужно закрыть (EOF источника при пустом буфере
  *              направления или ошибка записи получателя)
  */
-function readSourceIntoPending($source, string $sourceKey, string $destKey, array &$tunnel): bool
+function readSourceIntoPending($source, string $sourceKey, string $destKey, array &$tunnel, ?int &$readLen = null): bool
 {
     $data = @fread($source, BRIDGE_CHUNK_SIZE);
     if ($data === false) {
@@ -538,8 +560,68 @@ function readSourceIntoPending($source, string $sourceKey, string $destKey, arra
 
     $tunnel['activity'] = microtime(true);
     $tunnel['pending'][$destKey] .= $data;
+    $readLen = strlen($data);
 
     return flushPending($destKey, $tunnel);
+}
+
+/**
+ * Дочитывает расшифрованные байты, невидимые для stream_select().
+ *
+ * stream_select() наблюдает только TCP-сокет под TLS-стримом. Когда TLS-рекорд
+ * больше читаемого блока потока (8192 байта по умолчанию), OpenSSL отдаёт его
+ * по частям: непрочитанный остаток лежит во внутреннем буфере OpenSSL и НЕ
+ * делает сокет готовым к чтению (класс проблем «SSL buffered data not triggering
+ * stream_select» — буферизованные OpenSSL байты не переводят TCP-сокет в
+ * read-ready). Если апстрим после такого рекорда замолкает (TCP опустел),
+ * остаток без дочитки застревает навсегда: туннель простаивает при живом
+ * соединении, а передача останавливается.
+ *
+ * На тестовом харнессе проекта (PHP↔PHP TLS, PHP 8.4–8.5) это явление
+ * не воспроизводится: select объявляет готовым сокет и с остатком рекорда
+ * во внутреннем буфере OpenSSL (PHP при чтении проверяет SSL_pending).
+ * Дочитка — страховка от класса проблем для TLS-источников с рекордами
+ * больше читаемого блока потока; детерминированное покрытие контракта даёт
+ * юнит-тест BridgeDrainTlsBufferedBytesTest.
+ *
+ * Дочитка выполняется после каждой итерации select, а не только при «молчащем»
+ * upstream: остаток мог остаться и после чтения, которое select объявил готовым
+ * (fread забрал половину рекорда). Предохранитель обратного давления
+ * (backpressure): направление upstream не читается, пока pending['client']
+ * непуст — иначе (а) буфер получателя растёт вместо торможения источника,
+ * (б) EOF upstream при недоставленном pending вернул бы false и закрыл бы
+ * туннель вместе с недоставленным буфером. Остаток дочитывается, как только
+ * направление разблокируется (следующая итерация select). Пробное чтение
+ * non-blocking потока не блокируется и не теряет данные; пустое чтение без EOF
+ * безвредно (readSourceIntoPending ничего не меняет). Повторяем, пока чтения
+ * возвращают данные и pending осушён: fread на сокетном потоке отдаёт не больше
+ * read-chunk потока (8192 байта), поэтому рекорд 16384 дочитывается за два
+ * чтения — критерий «пока читается», а не «пока читается полный блок».
+ *
+ * @param resource $upstream
+ * @param array{client: resource, upstream: resource, activity: float, pending: array{client: string, upstream: string}, eof: array{client: bool, upstream: bool}} &$tunnel
+ *        состояние туннеля, обновляется по ссылке
+ *
+ * @return bool false — туннель нужно закрыть (EOF upstream при осушенном
+ *              pending['client'] и непустом встречном pending; семантика
+ *              readSourceIntoPending)
+ */
+function drainTlsBufferedBytes($upstream, array &$tunnel): bool
+{
+    // Предохранитель обратного давления (backpressure): направление к клиенту
+    // занято недоставленными байтами — upstream не читаем.
+    if ($tunnel['eof']['upstream'] || $tunnel['pending']['client'] !== '') {
+        return true;
+    }
+
+    do {
+        $readLen = null;
+        if (!readSourceIntoPending($upstream, 'upstream', 'client', $tunnel, $readLen)) {
+            return false;
+        }
+    } while ($readLen > 0 && $tunnel['pending']['client'] === '');
+
+    return true;
 }
 
 /**
