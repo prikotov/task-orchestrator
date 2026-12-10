@@ -273,7 +273,13 @@ Circuit breaker is open for runner "pi". CircuitBreaker(state=open, failures=5/5
    и записи файлов.
    Терминальный stall/hard-kill фонового наблюдателя прерывает запуск **целиком**,
    без повторов, резерва и финального `_watch_error`; сводка записывается в
-   режиме best-effort. См. [техдолг stall-kill](../../todo/backlog/TASK-techdebt-watch-subagent-stall-kill-live-run.todo.md).
+   режиме best-effort. Живой запуск по stall не снимается: в фазе дренажа
+   wait_agent (подавление `watcher_stall_suppressed reason=drain_phase`) и при
+   сетевом ожидании живого раннера — epoll в дереве процесса
+   (`reason=network_wait`); страховка — soft/hard. По stall снимаются только
+   реально зависшие процессы (idle без сетевого ожидания; строгий
+   `WATCH_STALL_RESPECT_LIVENESS=0` — без исключений). Контекст:
+   [техдолг stall-kill](../../todo/done/TASK-techdebt-watch-subagent-stall-kill-live-run.todo.md).
 5. Автоматическая классификация работает по последнему `message_end`
    ассистента pi. Для codex/generic похожий текст в stderr не активирует
    цепочку.
