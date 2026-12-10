@@ -159,6 +159,98 @@ YAML);
     }
 
     #[Test]
+    public function watchLogAreaIsolatesDefaultLogDirectory(): void
+    {
+        // Изоляция областей (TASK-techdebt-watch-subagent-signal-attribution):
+        // при дефолтном пути (без WATCH_LOG_DIR) фикс-дефолт WATCH_LOG_AREA=tests
+        // направляет тестовые запуски в var/log/watch-subagent-tests/ — они не
+        // смешиваются с боевыми в var/log/watch-subagent/.
+        $projectRoot = dirname(__DIR__, 6);
+        $defaultLogDir = $projectRoot . '/var/log/watch-subagent';
+        $testsLogDir = $projectRoot . '/var/log/watch-subagent-tests';
+
+        $this->runScript();
+
+        $runLog = $this->findLatestRunLog($testsLogDir);
+        self::assertNotNull($runLog, 'run log must live in the isolated tests area');
+
+        // В боевом каталоге нет каталога этого запуска (basename == run-id).
+        $runId = basename(dirname($runLog));
+        self::assertStringContainsString(
+            'watch_pid=',
+            (string) file_get_contents($runLog),
+            'RUN START must attribute the watch process',
+        );
+        self::assertFalse(
+            is_dir($defaultLogDir . '/' . $runId),
+            'test run must not create a directory in the default (production) log area',
+        );
+        // Изолированный каталог убираем за собой (остальные прогонные каталоги
+        // других тестов не трогаем: возможен параллельный прогон).
+        $this->removeDirectory($testsLogDir . '/' . $runId);
+    }
+
+    #[Test]
+    public function watchLogDirTakesPrecedenceOverWatchLogArea(): void
+    {
+        // Явное переопределение сильнее маркера области: при заданном
+        // WATCH_LOG_DIR переменная WATCH_LOG_AREA игнорируется (не дописывается
+        // к пути) — контракту приоритетов из части 1.
+        $logDir = $this->tempDir . '/logs';
+        $projectRoot = dirname(__DIR__, 6);
+        $areaLogDir = $projectRoot . '/var/log/watch-subagent-ignored-area';
+
+        $this->runScript(env: ['WATCH_LOG_DIR' => $logDir, 'WATCH_LOG_AREA' => 'ignored-area']);
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run log must live in the explicit WATCH_LOG_DIR');
+        self::assertFalse(is_dir($areaLogDir), 'WATCH_LOG_AREA must not be appended to explicit WATCH_LOG_DIR');
+    }
+
+    #[Test]
+    public function externalTermIsLoggedWithSignalAndReason(): void
+    {
+        // Атрибуция внешнего сигнала (часть 1): TERM на watch-процесс — в
+        // RUN SUMMARY фиксируется reason=external_signal и signal=TERM, а
+        // RUN START содержит PPID-контекст (watch_pid/parent_pid/parent_cmd).
+        $logDir = $this->tempDir . '/logs';
+
+        $process = $this->runScript(
+            arguments: ['-s', '10', '-m', '30', '-t', '30'],
+            env: [
+                'WATCH_LOG_DIR' => $logDir,
+                'FAKE_RUNNER_HANG' => '1',
+            ],
+            stallTimeout: null,
+            softTimeout: null,
+            hardTimeout: null,
+            processTimeout: 30.0,
+            async: true,
+        );
+
+        // Дождаться старта логирования (RUN START пишет watch_pid), затем
+        // послать внешний TERM именно watch-процессу.
+        $deadline = microtime(true) + 5.0;
+        do {
+            usleep(50_000);
+            $runLog = $this->findLatestRunLog($logDir);
+            $started = $runLog !== null && str_contains((string) file_get_contents($runLog), 'watch_pid=');
+        } while (!$started && microtime(true) < $deadline);
+        self::assertNotNull($runLog, 'run log must exist before the signal');
+
+        posix_kill($process->getPid(), SIGTERM);
+        $process->wait();
+
+        self::assertSame(143, $process->getExitCode(), $process->getErrorOutput());
+        $log = (string) file_get_contents((string) $runLog);
+        self::assertStringContainsString('watch_pid=', $log);
+        self::assertStringContainsString('parent_pid=', $log);
+        self::assertStringContainsString('=== RUN SUMMARY ===', $log);
+        self::assertStringContainsString('reason=external_signal', $log);
+        self::assertStringContainsString('signal=TERM', $log);
+    }
+
+    #[Test]
     public function usesConsumerProjectRoleProfileWhenInstalledThroughComposer(): void
     {
         $projectRoot = dirname(__DIR__, 6);
@@ -4156,6 +4248,7 @@ BASH);
         float $processTimeout = 10.0,
         bool $injectDefaultComplexity = true,
         ?string $stdin = null,
+        bool $async = false,
     ): Process {
         $projectRoot = dirname(__DIR__, 6);
         $script = $projectRoot . '/docs/agents/skills/run-subagent/scripts/watch-subagent.sh';
@@ -4205,6 +4298,11 @@ BASH);
                     'RUNNER_CAPTURE_FILE' => $this->runnerCaptureFile,
                     'ARGS_CAPTURE_FILE' => $this->argsCaptureFile,
                     'STDIN_CAPTURE_FILE' => $this->stdinCaptureFile,
+                    // Изоляция областей логов (TASK-techdebt-watch-subagent-signal-attribution):
+                    // без явного WATCH_LOG_DIR тестовые запуски пишут в
+                    // var/log/watch-subagent-tests/ и не смешиваются с боевыми.
+                    // Явный WATCH_LOG_DIR из $env перекрывает (array_merge ниже).
+                    'WATCH_LOG_AREA' => 'tests',
                 ],
                 $env,
             ),
@@ -4213,6 +4311,14 @@ BASH);
             $process->setInput($stdin);
         }
         $process->setTimeout($processTimeout);
+        if ($async) {
+            // Асинхронный режим — для сценариев внешнего сигнала запущенному
+            // watch-процессу (posix_kill по getPid()). Завершение — сам тест
+            // (wait + свои ассерты); check-логика expectSuccess не применяется.
+            $process->start();
+
+            return $process;
+        }
         $process->run();
 
         if ($expectSuccess) {
