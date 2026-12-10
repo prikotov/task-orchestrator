@@ -2449,6 +2449,435 @@ YAML);
     }
 
     #[Test]
+    public function drainPhaseSilentLiveRunnerIsNotKilledByStallAndFinishesSuccessfully(): void
+    {
+        // Регрессия инцидента 2026-12-08
+        // (TASK-techdebt-watch-subagent-stall-kill-live-run): после agent_end
+        // основной цикл блокируется в wait_agent, раннер ЖИВ и финализируется
+        // дольше STALL_TIMEOUT в полной тишине (сеть/долгая очистка — liveness
+        // idle, как у pi в ep_poll). Дренажный маркер (DRAIN_ACTIVE_FILE)
+        // обязан подавить watcher-stall: запуск доживает до ответа раннера и
+        // завершается успехом; страховкой остаются soft/hard. До фикса watcher
+        // видел растущий stall_gap при agent_alive=yes live=idle и убивал весь
+        // запуск (watcher_force_exit "stall"), минуя диспетчер повторов/резерва.
+        $logDir = $this->tempDir . '/logs';
+
+        $process = $this->runScript(
+            arguments: ['-s', '30', '-t', '2', '-m', '60'],
+            env: [
+                // Тишина 6с > stall=2с при живом idle-процессе в фазе дренажа.
+                // 6с (не 4с): при голодании CPU планировщик может растянуть тики
+                // watcher'а — запас гарантирует тик с stall_gap >= STALL_TIMEOUT
+                // внутри окна тишины (строка watcher_stall_suppressed в run.log).
+                'FAKE_RUNNER_LINGER_AFTER_AGENT_END' => '6',
+                'WATCH_WATCHER_INTERVAL' => '1',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+
+        // Подавление задокументировано в run-log и реально срабатывало:
+        // строка пишется только при stall_gap >= STALL_TIMEOUT в фазе дренажа —
+        // сам факт её наличия доказывает, что тишина превышала порог.
+        self::assertStringContainsString(
+            'watcher_stall_suppressed reason=drain_phase',
+            $log,
+            'watcher must suppress stall for a live runner in drain phase',
+        );
+        self::assertStringContainsString(
+            'drain=active',
+            $log,
+            'heartbeat must expose the drain phase for diagnostics',
+        );
+        self::assertStringNotContainsString(
+            'reason=stall',
+            $log,
+            'live runner in drain phase must NOT be killed by stall',
+        );
+        self::assertStringContainsString(
+            'reason=success_agent_end',
+            $log,
+            'run must finish successfully once the runner exits',
+        );
+    }
+
+    #[Test]
+    public function drainRefreshesLastEventFileWhileConsumingPostLoopEvents(): void
+    {
+        // Митигация-A (TASK-techdebt-watch-subagent-stall-kill-live-run):
+        // построчный дренаж wait_agent обновляет LAST_EVENT_FILE на каждую
+        // потреблённую строку (раньше cat писал только в OUTFILE — метка
+        // застаивалась). События идут через дренаж с темпом 1с при stall=2с
+        // в течение 5с: stall не срабатывает ВООБЩЕ — не подавлением, а
+        // честной свежестью метки (страж: строка watcher_stall_suppressed
+        // должна отсутствовать). Полный поток пост-цикловых событий — в
+        // events.ndjson (WATCH_KEEP_TMP=1 даёт архив даже при успехе).
+        $logDir = $this->tempDir . '/logs';
+
+        $process = $this->runScript(
+            arguments: ['-s', '30', '-t', '3', '-m', '60'],
+            env: [
+                // 5 событий по 1с: суммарно 5с > stall=3с, каждый интервал ~1с
+                // (с джиттером планировщика < 3с даже под нагрузкой): обновление
+                // LAST_EVENT_FILE дренажом обязано держать stall_gap ниже порога.
+                'FAKE_RUNNER_LINGER_PACED' => '1:5',
+                'WATCH_WATCHER_INTERVAL' => '1',
+                'WATCH_KEEP_TMP' => '1',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+
+        self::assertStringContainsString(
+            'drain=active',
+            $log,
+            'post-loop events must be consumed in drain phase',
+        );
+        self::assertStringNotContainsString(
+            'watcher_stall_suppressed',
+            $log,
+            'drain refresh must keep stall_gap below the limit — suppression must not be needed',
+        );
+        self::assertStringNotContainsString(
+            'reason=stall',
+            $log,
+            'paced drain events must keep the run alive',
+        );
+
+        // Пост-цикловые события дренажа — в events.ndjson (все 5, по порядку).
+        $eventsFile = dirname($runLog) . '/events/events.ndjson';
+        self::assertFileExists($eventsFile, 'WATCH_KEEP_TMP=1 must archive events even on success');
+        $events = (string) file_get_contents($eventsFile);
+        self::assertStringContainsString('"source":"drain_linger","seq":1', $events);
+        self::assertStringContainsString('"source":"drain_linger","seq":5', $events);
+    }
+
+    #[Test]
+    public function drainPhaseHangIsTerminatedBySoftTimeoutInsteadOfStall(): void
+    {
+        // Диспозиция подавления (TASK-techdebt-watch-subagent-stall-kill-live-run):
+        // реально зависший в фазе дренажа процесс НЕ остаётся без присмотра —
+        // stall в этой фазе заменён мягким лимитом (watcher продолжает
+        // энфорсить soft/hard). До фикса такой запуск умирал по stall
+        // (watcher_fired reason=stall); после — по soft_timeout, что и
+        // фиксируем как контракт границы фазы. Детект зависаний в read-фазе
+        // (stallKillsIdleProcessEvenWithLivenessGate) не изменён.
+        $logDir = $this->tempDir . '/logs';
+
+        $process = $this->runScript(
+            arguments: ['-s', '4', '-t', '2', '-m', '10'],
+            env: [
+                // «Зависший навсегда» после agent_end: watcher обязан снять
+                // запуск по soft, а не по stall.
+                'FAKE_RUNNER_LINGER_AFTER_AGENT_END' => '600',
+                'WATCH_WATCHER_INTERVAL' => '1',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+            processTimeout: 30.0,
+        );
+
+        self::assertFalse($process->isSuccessful());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+
+        self::assertStringContainsString(
+            'watcher_stall_suppressed reason=drain_phase',
+            $log,
+            'stall must be suppressed while the runner is alive in drain phase',
+        );
+        self::assertStringContainsString(
+            'watcher_fired reason=soft_timeout',
+            $log,
+            'hung drain-phase runner must be terminated by the soft backstop',
+        );
+        self::assertStringContainsString(
+            'drain=active',
+            $log,
+            'soft_timeout fired line must expose the drain phase (N-3 diagnostics)',
+        );
+        self::assertStringNotContainsString(
+            'reason=stall',
+            $log,
+            'drain-phase hang must not be attributed to stall',
+        );
+    }
+
+    #[Test]
+    public function drainTailWindowQuietFinalizationIsNotKilledByStall(): void
+    {
+        // Регресс N-2 (TASK-techdebt-watch-subagent-stall-kill-live-run):
+        // хвостовое окно подавления. После возврата wait_agent и до остановки
+        // watcher'а исполняется финализация попытки (record_assistant_failure +
+        // print_filtered_output). Если маркер дренажа снять в конце wait_agent,
+        // тик watcher'а в этом окне при stall_gap >= STALL_TIMEOUT убивал бы уже
+        // успешную попытку по stall. Детерминизм: после agent_end дренаж
+        // потребляет гигантское событие (~24MB, ~10с — маркер активен), затем
+        // раннер тихо дозревает 3с (exec sleep) — к финализации stall_gap >= 2с.
+        // jq-проходы финализации и печать text-вывода по ~24MB (~0.6с) заведомо
+        // длиннее интервала watcher'а (0.2с) — тик в окне с запасом ~3x
+        // (окно длиннее периода; на существенно более быстром железе запас
+        // может сжаться — тогда упадёт ассерт heartbeat-следа окна, громко). На коде до фикса этот тик
+        // видел drain=idle + gap >= stall + мёртвого агента и стрелял stall;
+        // с фиксом маркер живёт до finish_agent_attempt — тик подавлен,
+        // запуск успешен. Уникальный след окна: heartbeat при мёртвом агенте
+        // (agent_alive=no) ещё с активным маркером (drain=active).
+        $logDir = $this->tempDir . '/logs';
+
+        $process = $this->runScript(
+            arguments: ['--output', 'text,tools', '-s', '45', '-t', '2', '-m', '90'],
+            env: [
+                'FAKE_RUNNER_BIG_TEXT' => '25165824',
+                'FAKE_RUNNER_LINGER_AFTER_AGENT_END' => '3',
+                'WATCH_WATCHER_INTERVAL' => '0.2',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            processTimeout: 45.0,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+
+        self::assertStringContainsString(
+            'watcher_stall_suppressed reason=drain_phase',
+            $log,
+            'ticks over the silence gap must be suppressed while the marker is alive',
+        );
+        // Хвостовое окно: агент уже мёртв, но маркер ещё стоит — финализация
+        // под защитой. Такой heartbeat возможен ТОЛЬКО между возвратом
+        // wait_agent и остановкой watcher'а в finish_agent_attempt.
+        self::assertStringContainsString(
+            'agent_alive=no live=n/a drain=active',
+            $log,
+            'tail window must keep the drain marker until the watcher is stopped',
+        );
+        self::assertStringNotContainsString(
+            'reason=stall',
+            $log,
+            'quiet finalization must not be killed by stall (tail window regression)',
+        );
+        self::assertStringContainsString(
+            'reason=success_agent_end',
+            $log,
+            'run must finish successfully after the quiet finalization window',
+        );
+        // Финализация реально исполнялась внутри защищённого окна: text-фильтр
+        // напечатал гигантский text из единственного дренажного события.
+        self::assertStringContainsString(
+            'tail-window probe',
+            $process->getOutput(),
+            'filtered output must be printed by the finalization protected by the marker',
+        );
+        self::assertGreaterThan(
+            1024 * 1024,
+            strlen($process->getOutput()),
+            'finalization must print the heavy text payload (window longer than the watcher interval)',
+        );
+    }
+
+    #[Test]
+    public function strictModeKillsSilentLiveRunnerInDrainPhase(): void
+    {
+        // Строгий режим WATCH_STALL_RESPECT_LIVENESS=0 (N-6,
+        // TASK-techdebt-watch-subagent-stall-kill-live-run): маркер дренажа
+        // подавляет stall только при включённом liveness-гейте. Строгий режим
+        // режет и в фазе дренажа, как задокументировано в README: тишина
+        // при живом idle-раннере терминируется по stall, подавлений нет.
+        $logDir = $this->tempDir . '/logs';
+
+        $process = $this->runScript(
+            arguments: ['-s', '30', '-t', '2', '-m', '60'],
+            env: [
+                'FAKE_RUNNER_LINGER_AFTER_AGENT_END' => '4',
+                'WATCH_STALL_RESPECT_LIVENESS' => '0',
+                'WATCH_WATCHER_INTERVAL' => '1',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+            processTimeout: 30.0,
+        );
+
+        self::assertFalse($process->isSuccessful());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+
+        self::assertStringContainsString(
+            'watcher_fired reason=stall',
+            $log,
+            'strict mode must fire stall even in drain phase',
+        );
+        self::assertStringContainsString(
+            'drain=active',
+            $log,
+            'fired stall line must expose the drain phase for diagnostics',
+        );
+        self::assertStringContainsString(
+            'reason=stall source=watcher',
+            $log,
+            'summary must attribute the termination to the watcher stall',
+        );
+        self::assertStringNotContainsString(
+            'watcher_stall_suppressed',
+            $log,
+            'strict mode must not suppress stall in drain phase',
+        );
+    }
+
+    #[Test]
+    public function readPhaseNetworkWaitRunnerIsNotKilledByStall(): void
+    {
+        // Mitigation-B (N-1, TASK-techdebt-watch-subagent-stall-kill-live-run):
+        // read-фаза — тот же физический сценарий, что в инциденте 2026-12-08:
+        // живой раннер молча ждёт ответ модели в epoll (wchan=ep_poll),
+        // CPU/IO-нуль → liveness idle, тишина > STALL_TIMEOUT. Раннер в сетевом
+        // ожидании не подлежит stall ни в in-loop детекторе, ни в watcher
+        // (watcher-else): запуск доживает до agent_end. Idle БЕЗ сетевого
+        // признака гибнет по stall как раньше
+        // (stallKillsIdleProcessEvenWithLivenessGate) — детект зависаний
+        // сохранён. Фикстура: bash-раннер ждёт python-ребёнка в epoll —
+        // покрывает агрегатную проверку по дереву процесса.
+        if (PHP_OS_FAMILY !== 'Linux') {
+            self::markTestSkipped('Linux /proc/<pid>/wchan is required for the network-wait regression.');
+        }
+        if (trim((string) shell_exec('command -v python3 2>/dev/null')) === '') {
+            self::markTestSkipped('python3 is required for the epoll network-wait regression.');
+        }
+        $logDir = $this->tempDir . '/logs';
+
+        $process = $this->runScript(
+            arguments: ['-s', '30', '-t', '2', '-m', '60'],
+            env: [
+                // Тишина 5c: минимум два окна read -t (первый замер liveness —
+                // консервативно active, сетевая ветка срабатывает со второго),
+                // затем agent_end — запуск доживает до успеха.
+                'FAKE_RUNNER_EPOLL_LINGER' => '5',
+                'WATCH_WATCHER_INTERVAL' => '1',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            processTimeout: 30.0,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+
+        // In-loop детектор: пауза считается локально (last_event_time),
+        // подавление network_wait уходит в stderr как _watch_stall_suppressed.
+        self::assertStringContainsString(
+            '"reason":"network_wait"',
+            $process->getErrorOutput(),
+            'in-loop detector must suppress stall for the epoll-blocked runner',
+        );
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+
+        self::assertStringContainsString(
+            'watcher_stall_suppressed reason=network_wait',
+            $log,
+            'watcher must suppress stall for the runner tree blocked in epoll',
+        );
+        self::assertStringNotContainsString(
+            'reason=stall',
+            $log,
+            'network-wait runner must NOT be killed by stall in read phase',
+        );
+        self::assertStringContainsString(
+            'reason=success_agent_end',
+            $log,
+            'run must survive until the runner returns from the network wait',
+        );
+    }
+
+    #[Test]
+    public function drainMarkerDoesNotLeakAcrossAttempts(): void
+    {
+        // N-6 (TASK-techdebt-watch-subagent-stall-kill-live-run): гигиена
+        // маркера дренажа на границе попыток. Попытка 1 поднимает маркер
+        // (дренаж wait_agent при финализации классифицированного отказа) и
+        // временный отказ ассистента даёт повтор. Попытка 2 — read-фазное
+        // idle-зависание: если маркер протёк, watcher попытки 2 подавит stall
+        // (drain=active / watcher_stall_suppressed в её сегменте run.log);
+        // при честной зачистке запуск терминируется по stall как раньше.
+        // Диагностика prepare_attempt_resources обязана показать clean-состояние
+        // без протечек (drain_marker=stale_removed означает унаследованный
+        // маркер — дыру в зачистке границы попыток).
+        $logDir = $this->tempDir . '/logs';
+
+        $process = $this->runScript(
+            arguments: ['-s', '30', '-t', '2', '-m', '60'],
+            env: [
+                'FAKE_RUNNER_DRAIN_MARKER_HYGIENE' => '1',
+                'FAKE_RUNNER_STATE_FILE' => $this->tempDir . '/fake-runner-state',
+                'WATCH_WATCHER_INTERVAL' => '1',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+            processTimeout: 30.0,
+        );
+
+        self::assertFalse($process->isSuccessful());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+
+        self::assertStringContainsString('attempt=2/3', $log, 'the transient failure must trigger the retry');
+        self::assertStringNotContainsString(
+            'drain_marker=stale_removed',
+            $log,
+            'attempt boundary must not leak the drain marker into the next attempt',
+        );
+        self::assertStringContainsString(
+            'drain_marker=clean',
+            $log,
+            'prepare_attempt_resources must log the marker hygiene state',
+        );
+
+        $secondAttempt = (string) strstr($log, 'attempt=2/3');
+        self::assertStringContainsString(
+            'reason=stall',
+            $secondAttempt,
+            'read-phase idle hang in attempt 2 must be terminated by stall as before',
+        );
+        self::assertStringNotContainsString(
+            'watcher_stall_suppressed',
+            $secondAttempt,
+            'attempt 2 must not inherit the previous attempt suppression',
+        );
+        self::assertStringNotContainsString(
+            'drain=active',
+            $secondAttempt,
+            'attempt 2 watcher must not see the stale drain marker',
+        );
+    }
+
+    #[Test]
     public function largeSuccessfulEventStreamKeepsExitZeroFullSummaryAndFilteredOutput(): void
     {
         // Регрессия TASK-fix-watch-subagent-sigpipe-exit-141: на большом gaps.tsv
@@ -3999,8 +4428,12 @@ fi
 if [[ "${FAKE_RUNNER_HANG:-0}" == "1" ]]; then
     # Симуляция зависания: одно событие, затем тишина. При большом stall-timeout
     # read блокируется, in-loop проверки soft/hard не исполняются.
+    # exec (CR-1, тот же класс, что в LINGER-ветке): bash замещается sleep —
+    # kill_agent_tree достаёт PID напрямую; без exec bash умирает от TERM раньше
+    # сбора потомков, а sleep 60 сиротой (PPID=1) держит write-end пайпов и
+    # подвешивает make check/конвейеры до минуты.
     printf '{"type":"agent_start"}\n'
-    sleep 60
+    exec sleep 60
     exit 0
 fi
 if [[ "${FAKE_RUNNER_HANG_CPU:-0}" == "1" ]]; then
@@ -4036,6 +4469,100 @@ if [[ "${FAKE_RUNNER_HANG_ACTIVE:-0}" == "1" ]]; then
         sleep 0.1
     done
     exit 0
+fi
+if [[ -n "${FAKE_RUNNER_BIG_TEXT:-}" ]]; then
+    # Тяжёлое финализационное окно (регресс N-2,
+    # TASK-techdebt-watch-subagent-stall-kill-live-run): гигантский text (~24MB)
+    # уходит ПОСЛЕ agent_end — его потребляет дренаж wait_agent (маркер активен,
+    # подавление stall). bash read из пайпа читает по байту: 24MB — это ~10с
+    # честного потребления дренажем (в подавленной фазе это допустимо), тогда
+    # как через read-цикл та же строка съела бы тот же бюджет в НЕподавленной
+    # read-фазе и собрала бы ложный stall (CPU/IO-дельты побайтового читателя
+    # квантуются непредсказуемо). После потребления большого события раннер
+    # тихо дозревает LINGER секунд (exec sleep — CR-1): к моменту финализации
+    # stall_gap >= STALL_TIMEOUT, и тик watcher'а в окне между возвратом
+    # wait_agent и остановкой watcher'а (jq-проходы record_assistant_failure +
+    # filter_text/filter_tools по ~24MB — заведомо дольше интервала watcher'а:
+    # окно длиннее периода — математическая гарантия тика) обязан быть
+    # подавлен маркером; на коде до фикса этот же тик стрелял stall.
+    # Ветва ОБЯЗАНА стоять выше FAKE_RUNNER_LINGER_*: та матчится по непустой
+    # строке LINGER (включая "0") и замещает процесс exec sleep'ом раньше.
+    big_text="tail-window probe$(printf '%*s' "${FAKE_RUNNER_BIG_TEXT}" | tr ' ' 'x')"
+    printf '{"type":"agent_start"}\n'
+    printf '{"type":"agent_end","messages":[]}\n'
+    printf '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"%s"}],"stopReason":"stop"}}\n' "$big_text"
+    exec sleep "${FAKE_RUNNER_LINGER_AFTER_AGENT_END:-0}"
+fi
+if [[ -n "${FAKE_RUNNER_LINGER_AFTER_AGENT_END:-}${FAKE_RUNNER_LINGER_PACED:-}" ]]; then
+    # Живой раннер в фазе дренажа
+    # (TASK-techdebt-watch-subagent-stall-kill-live-run): agent_end уже ушёл в
+    # основной цикл, но процесс ещё жив и финализируется дольше STALL_TIMEOUT.
+    # Основной цикл в это время заблокирован в wait_agent — последующие события
+    # потребляет дренаж, read-цикл на них не влияет. Репродукция инцидента
+    # 2026-12-08 (pi/kimi): запуск жив, метка LAST_EVENT_FILE устаревает,
+    # watcher по старой логике убивал запуск по stall.
+    # FAKE_RUNNER_LINGER_AFTER_AGENT_END=<сек> — тихая (idle) пауза после
+    # agent_end: подавление stall в фазе дренажа обязано спасти запуск.
+    # FAKE_RUNNER_LINGER_PACED=<интервал>:<число> — серия событий с темпом
+    # (интервал < STALL_TIMEOUT, суммарно > STALL_TIMEOUT): построчный дренаж
+    # обновляет LAST_EVENT_FILE, и stall не срабатывает вовсе (без подавления).
+    printf '{"type":"agent_start"}\n'
+    printf '{"type":"agent_end","messages":[]}\n'
+    if [[ -n "${FAKE_RUNNER_LINGER_AFTER_AGENT_END:-}" ]]; then
+        # exec обязателен (CR-1 ревью): bash ЗАМЕЩАЕТСЯ sleep, kill_agent_tree
+        # достаёт этот PID kill -9 напрямую. Обычный sleep оставлял сироту:
+        # bash умирает от TERM раньше сбора потомков, sleep перепадает init
+        # (PPID=1) и держит write-end пайпов — make check (подстановка $(...))
+        # и phpunit-конвейеры висят до конца паузы (до 10 минут при linger 600).
+        exec sleep "$FAKE_RUNNER_LINGER_AFTER_AGENT_END"
+    fi
+    if [[ -n "${FAKE_RUNNER_LINGER_PACED:-}" ]]; then
+        linger_interval="${FAKE_RUNNER_LINGER_PACED%%:*}"
+        linger_count="${FAKE_RUNNER_LINGER_PACED##*:}"
+        for ((linger_i = 1; linger_i <= linger_count; linger_i++)); do
+            sleep "$linger_interval"
+            printf '{"type":"message_update","source":"drain_linger","seq":%d}\n' "$linger_i"
+        done
+    fi
+    exit 0
+fi
+if [[ -n "${FAKE_RUNNER_EPOLL_LINGER:-}" ]]; then
+    # Mitigation-B (TASK-techdebt-watch-subagent-stall-kill-live-run):
+    # read-фаза, живой раннер в сетевом ожидании. agent_start — и раннер
+    # уходит в epoll-ожидание (python3 selectors.DefaultSelector →
+    # EpollSelector на Linux, wchan=ep_poll) на N секунд без CPU/IO:
+    # liveness idle, но это легитимное ожидание сети — stall не должен
+    # стрелять ни in-loop, ни в watcher; запуск доживает до agent_end.
+    # Без exec: bash ждёт потомка в wait (сам вне epoll), python-ребёнок —
+    # в epoll; агрегатная проверка сети по потомкам
+    # (runner_tree_in_network_wait) покрывается. Естественный выход обоих
+    # процессов сирот не оставляет (готовый путь успеха); на kill-путях
+    # потомков достаёт kill_agent_tree.
+    printf '{"type":"agent_start"}\n'
+    python3 -c 'import sys, selectors
+sel = selectors.DefaultSelector()
+sel.select(float(sys.argv[1]))
+print("{\"type\":\"agent_end\",\"messages\":[]}", flush=True)' "$FAKE_RUNNER_EPOLL_LINGER"
+    exit 0
+fi
+if [[ "${FAKE_RUNNER_DRAIN_MARKER_HYGIENE:-0}" == "1" ]]; then
+    # N-6 (TASK-techdebt-watch-subagent-stall-kill-live-run): гигиена маркера
+    # дренажа на границе попыток. Попытка 1: временный отказ ассистента +
+    # agent_end + короткая тихая пауза (wait_agent поднимает маркер дренажа;
+    # после фикса N-2 маркер живёт до finish_agent_attempt). Попытка 2:
+    # read-фазное idle-зависание — если маркер протёк через границу попыток,
+    # watcher попытки 2 подавит stall (drain=active / watcher_stall_suppressed
+    # в её сегменте run.log); при честной зачистке запуск терминируется по
+    # stall как раньше. exec-паузы (CR-1): раннер замещается sleep — сирот и
+    # висящих write-end пайпов не остаётся на любом пути остановки.
+    if [[ "$fake_attempt" -eq 1 ]]; then
+        printf '{"type":"agent_start"}\n'
+        printf '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"Request timed out after 30s"}}\n'
+        printf '{"type":"agent_end","messages":[]}\n'
+        exec sleep 1
+    fi
+    printf '{"type":"agent_start"}\n'
+    exec sleep 60
 fi
 if [[ -n "${FAKE_RUNNER_DELAY_BEFORE_EVENTS:-}" ]]; then
     # Детерминированно пересекаем общий soft/hard-рубеж до классифицированного

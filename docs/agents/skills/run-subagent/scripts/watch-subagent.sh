@@ -79,12 +79,33 @@
 #                            пока read блокирован) и каждые WATCH_WATCHER_INTERVAL
 #                            секунд пишет heartbeat в run-log — диагностическая
 #                            улика «основной цикл завис» (растущий stall_gap).
+#                            С TASK-techdebt-watch-subagent-stall-kill-live-run:
+#                            в heartbeat есть поле drain=active|idle (фаза дренажа
+#                            wait_agent); в этой фазе stall для ЖИВОГО запуска не
+#                            стреляет (см. WATCH_STALL_RESPECT_LIVENESS), страховка —
+#                            soft/hard.
 #   WATCH_STALL_RESPECT_LIVENESS=0 — отключить liveness-gate для stall-timeout.
 #                            По умолчанию (1) при тишине в потоке процесс НЕ
 #                            убивается, если он активен (грузит CPU/IO — например,
-#                            ретраит провайдера, ожидание длинного ответа):
-#                            watcher ждёт до hard-timeout. Убивает только реально
-#                            простаивающий (idle) процесс. Linux-only (/proc).
+#                            ретраит провайдера, ожидание длинного ответа)
+#                            или заблокирован в ожидании сети (epoll-семейство
+#                            в /proc/<pid>/wchan дерева процесса — Mitigation-B;
+#                            проверяется только для idle, fork — только в
+#                            stall-ветке): watcher ждёт до hard-timeout. Убивает
+#                            только реально простаивающий (idle БЕЗ сетевого
+#                            признака) процесс. Linux-only (/proc).
+#                            Исключения (тот же techdebt): в фазе дренажа wait_agent
+#                            (маркер drain_active) stall по умолчанию НЕ убивает и
+#                            idle-живой процесс — дренаж может потреблять события
+#                            без read-цикла, а ожидание сети/финализации не есть
+#                            зависание; маркер живёт до остановки watcher'а
+#                            (снимает его finish_agent_attempt) — хвостовое окно
+#                            финализации тоже защищено; страховка — soft/hard.
+#                            Значение 0 возвращает строгое поведение (убивать по
+#                            тишине без исключений).
+#                            Дренаж wait_agent построчный: каждая потреблённая
+#                            строка обновляет LAST_EVENT_FILE — stall_gap остаётся
+#                            честным и в фазе дренажа.
 #   WATCH_RETRY_MAX_RETRIES — число ПОВТОРОВ той же команды при временных
 #                            отказах провайдера (default: 2, всего попыток — 3).
 #                            Повторяются: network_timeout, connection_reset,
@@ -1259,6 +1280,11 @@ GAPS_FILE="$TMPDIR/gaps.tsv"   # ts<TAB>gap_since_prev_event_s<TAB>event_type �
 # процесса), OUTFILE/ERRFILE/GAPS_FILE — пустые файлы попытки; SUMMARY_MARKER/
 # ARCHIVE_MARKER НЕ пересоздаются — одна RUN SUMMARY и один архив на запуск.
 LAST_EVENT_FILE="$TMPDIR/last_event"
+# Маркер фазы дренажа (TASK-techdebt-watch-subagent-stall-kill-live-run): создаётся
+# wait_agent на время «дренажного ожидания» (основной цикл вышел из read, wait_agent
+# ждёт живой процесс). Фоновый watcher по нему подавляет stall для ЖИВОГО запуска:
+# мягкий/жёсткий лимиты остаются страховкой (см. start_watcher).
+DRAIN_ACTIVE_FILE="$TMPDIR/drain_active"
 SUMMARY_MARKER="$TMPDIR/.summary_written"
 ARCHIVE_MARKER="$TMPDIR/.archive_done"
 
@@ -1326,6 +1352,10 @@ finish_agent_attempt() {
         wait "${PIPE_DRAIN_PID}" 2>/dev/null || true
         PIPE_DRAIN_PID=""
     fi
+    # Маркер фазы дренажа снимаем всегда: оставшийся маркер при живом (застрявшем
+    # в wait) агенте позволил бы watcher'у следующей попытки/финалу зря подавлять
+    # stall. Идемпотентно — вызывается и из run_agent_attempt, и из cleanup.
+    rm -f "${DRAIN_ACTIVE_FILE:-}" 2>/dev/null || true
     return 0
 }
 
@@ -1374,9 +1404,22 @@ prepare_attempt_resources() {
     ERRFILE="$TMPDIR/runner.stderr"
     GAPS_FILE="$TMPDIR/gaps.tsv"
     LAST_EVENT_FILE="$TMPDIR/last_event"
+    DRAIN_ACTIVE_FILE="$TMPDIR/drain_active"
     : > "$OUTFILE"
     : > "$ERRFILE"
     : > "$GAPS_FILE"
+    # Маркер фазы дренажа — от предыдущей попытки: после N-2 он живёт до
+    # finish_agent_attempt, поэтому его наличие здесь — протечка через границу
+    # попыток (оборванная зачистка). Новая попытка начинает с чистого
+    # состояния, чтобы watcher не подавлял stall по чужому маркеру. Состояние
+    # логируется: stale_removed — диагностический след унаследованного маркера
+    # (признак дыры в зачистке), clean — штатная гигиена.
+    if [[ -f "$DRAIN_ACTIVE_FILE" ]]; then
+        log_run "drain_marker=stale_removed"
+    else
+        log_run "drain_marker=clean"
+    fi
+    rm -f "$DRAIN_ACTIVE_FILE" 2>/dev/null || true
 
     # FIFO пересоздаётся на каждую попытку: после EOF/убийства drain и
     # закрытия читателя старый inode может держать полузакрытые состояния —
@@ -1400,14 +1443,46 @@ wait_agent() {
         # После события завершения основной цикл больше не читает FIFO. Осушаем
         # его параллельно с wait, иначе pi может заблокироваться на заполненном
         # буфере. Сценарий зафиксирован в TASK-fix-run-subagent-false-agent-end.
+        # Построчный дренаж вместо cat
+        # (TASK-techdebt-watch-subagent-stall-kill-live-run): каждая строка — и в
+        # OUTFILE, и в LAST_EVENT_FILE. Раньше дренажил cat, обновлявший только
+        # OUTFILE: LAST_EVENT_FILE застаивался, фоновый watcher считал stall по
+        # устаревшей метке и убивал живой запуск (инцидент 2026-12-08, pi/kimi:
+        # read-цикл вышел при живом раннере в ожидании сети, события шли через
+        # дренаж, stall_gap рос до watcher_force_exit "stall"). Метка обновляется
+        # только по реально потреблённым событиям — честная свежесть, без
+        # слепого heartbeat. Прецедент TASK-fix-run-subagent-false-agent-end
+        # сохранён: EOF не ждём, дренаж останавливается kill -9 (ниже); построчное
+        # чтение оканчивается тем же EOF/kill'ом, что и cat.
+        # Переменные subshell наружу не утекают — local не нужен. Хвостовая строка
+        # без перевода строки сбрасывается в OUTFILE (|| [[ -n … ]]), терминальный
+        # EOF с пустой строкой завершает цикл. Байтовая честность потока ниже,
+        # чем у прежнего cat: printf '%s\n' нормализует отсутствие финального
+        # перевода строки, а read теряет NUL-байты — для JSONL-событий оба
+        # отклонения приемлемы (диспозиция TASK-techdebt-watch-subagent-stall-kill-live-run).
         (
             # O_RDWR не блокируется, если раннер уже закрыл write-end FIFO.
             # FD 3 удерживает локальный write-end до остановки drain.
             exec 3<>"$PIPE"
-            exec cat <&3
-        ) >> "$OUTFILE" &
+            drained_line=""
+            while IFS= read -r drained_line <&3 || [[ -n "$drained_line" ]]; do
+                printf '%s\n' "$drained_line" >> "$OUTFILE"
+                echo "${EPOCHSECONDS:-$(printf '%(%s)T' -1)}" > "$LAST_EVENT_FILE"
+            done
+        ) &
         PIPE_DRAIN_PID=$!
         log_run "pipe_drain_started pid=$PIPE_DRAIN_PID"
+
+        # Маркер фазы дренажа для watcher (до блокирующего wait): пока он стоит,
+        # watcher подавляет stall для этого запуска — решение о живости принимает
+        # wait_agent, страховкой остаются soft/hard. Маркер живёт до остановки
+        # watcher'а: снимает его только finish_agent_attempt (он первым убивает
+        # watcher). Снятие здесь, в конце wait_agent, открывало бы хвостовое окно
+        # финализации (record_assistant_failure + print_filtered_output): тик
+        # watcher'а в этом окне при stall_gap >= STALL_TIMEOUT убивал бы уже
+        # успешно завершающуюся попытку по stall — регресс N-2
+        # (TASK-techdebt-watch-subagent-stall-kill-live-run).
+        : > "$DRAIN_ACTIVE_FILE"
 
         set +e
         wait "$AGENT_PID" 2>/dev/null
@@ -1423,6 +1498,13 @@ wait_agent() {
         kill -9 "$PIPE_DRAIN_PID" 2>/dev/null || true
         wait "$PIPE_DRAIN_PID" 2>/dev/null || true
         PIPE_DRAIN_PID=""
+        # Маркер здесь НЕ снимаем: после возврата wait_agent и до остановки
+        # watcher'а (первый шаг finish_agent_attempt) исполняется финализация
+        # попытки — подавление stall обязано действовать до смерти watcher'а.
+        # Чистый маркер на границе следующей попытки гарантирует
+        # prepare_attempt_resources; в finish_agent_attempt удаление
+        # идемпотентно. Окно «смерть агента → возврат wait» подавлением не
+        # вредит: убивать в нём уже нечего, дальше — зачистка.
     fi
 
     return "$exit_code"
@@ -1791,6 +1873,36 @@ process_is_active() {
     return 1
 }
 
+# Признак «процесс заблокирован в ожидании сети» (Mitigation-B,
+# TASK-techdebt-watch-subagent-stall-kill-live-run): главная нить спит в
+# epoll-семействе (do_epoll_wait/do_epoll_pwait/ep_poll — ожидание ответа
+# модели на сокете). Это легитимная тишина живого раннера, а не зависание.
+# Чтение /proc/<pid>/wchan best-effort: нет procfs/прав — признака нет.
+pid_in_network_wait() {
+    local pid="${1:-}"
+    [[ -n "$pid" ]] || return 1
+    local wchan
+    wchan=$(cat "/proc/$pid/wchan" 2>/dev/null) || return 1
+    [[ "$wchan" =~ epoll|ep_poll ]]
+}
+
+# Агрегат по дереву процесса: сам раннер может быть вне epoll (ждёт потомка
+# в wait), пока ребёнок висит в epoll_wait (реальный pi: нода в epoll,
+# дочерние утилиты — нет). Сетевое ожидание считается обнаруженным, если оно
+# есть у раннера ИЛИ любого из его потомков. Вызывается только из
+# stall-веток (тишина уже превысила порог) — fork/pgrep в горячем цикле
+# не попадают.
+runner_tree_in_network_wait() {
+    local root="${1:-}"
+    [[ -n "$root" ]] || return 1
+    pid_in_network_wait "$root" && return 0
+    local descendant
+    for descendant in $(_get_descendants "$root"); do
+        pid_in_network_wait "$descendant" && return 0
+    done
+    return 1
+}
+
 # Фоновый watcher: enforce soft/hard/stall по wall-clock + heartbeat-диагностика.
 # Запускается отдельным подпроцессом (не блокирован в read) как страховка поверх
 # in-loop проверок. Heartbeat в run-log — главная улика «цикл завис»: stall_gap
@@ -1818,12 +1930,18 @@ start_watcher() {
             if [[ "$w_agent_alive" == "yes" ]]; then
                 if process_is_active "${AGENT_PID:-}"; then w_live=active; else w_live=idle; fi
             fi
+            # Фаза дренажа — в heartbeat: главный контекст для чтения stall_gap.
+            # В этой фазе основной цикл уже передал решение wait_agent; idle при
+            # живом агенте — штатное ожидание (сеть/финализация), а не зависание
+            # (TASK-techdebt-watch-subagent-stall-kill-live-run).
+            w_drain="idle"
+            [[ -f "$DRAIN_ACTIVE_FILE" ]] && w_drain="active"
 
-            log_run "watcher_heartbeat elapsed=${w_elapsed}s stall_gap=${w_stall}s agent_alive=$w_agent_alive live=$w_live"
+            log_run "watcher_heartbeat elapsed=${w_elapsed}s stall_gap=${w_stall}s agent_alive=$w_agent_alive live=$w_live drain=$w_drain"
 
             # hard — абсолютный потолок по wall clock
             if [[ $w_elapsed -ge $EFFECTIVE_HARD ]]; then
-                log_run "watcher_fired reason=hard_timeout elapsed=${w_elapsed}s limit=${EFFECTIVE_HARD}s"
+                log_run "watcher_fired reason=hard_timeout elapsed=${w_elapsed}s limit=${EFFECTIVE_HARD}s drain=$w_drain"
                 watcher_force_exit "hard_timeout"
                 exit 0
             fi
@@ -1831,15 +1949,41 @@ start_watcher() {
             if [[ -n "${SOFT_TIMEOUT:-}" ]] \
                && [[ "${WATCH_SOFT_WARN_ONLY:-0}" != "1" ]] \
                && [[ $w_elapsed -ge $SOFT_TIMEOUT ]]; then
-                log_run "watcher_fired reason=soft_timeout elapsed=${w_elapsed}s limit=${SOFT_TIMEOUT}s"
+                log_run "watcher_fired reason=soft_timeout elapsed=${w_elapsed}s limit=${SOFT_TIMEOUT}s drain=$w_drain"
                 watcher_force_exit "soft_timeout"
                 exit 0
             fi
             # stall — нет событий дольше STALL_TIMEOUT. НЕ убиваем, если процесс
-            # активен (работает, но молчит в потоке): ждём до hard-timeout.
+            # активен (работает, но молчит в потоке): ждём до hard-timeout. В фазе
+            # дренажа (маркер DRAIN_ACTIVE_FILE) stall НЕ стреляет и для idle-живого
+            # процесса: события могут идти через дренаж wait_agent, минуя
+            # LAST_EVENT_FILE read-цикла, а long-ожидание сети/финализации — не
+            # зависание (инцидент 2026-12-08,
+            # TASK-techdebt-watch-subagent-stall-kill-live-run). Живой раннер в
+            # ожидании сети (epoll-семейство в дереве процесса, Mitigation-B) —
+            # тоже легитимная тишина в ЛЮБОЙ фазе: подавляем и ждём soft/hard.
+            # Idle БЕЗ признака сетевого ожидания — как раньше: stall стреляет
+            # (детект реальных зависаний сохранён); WATCH_STALL_RESPECT_LIVENESS=0
+            # — строгий режим (режет всегда, подавлений нет).
             if [[ $w_stall -ge $STALL_TIMEOUT ]]; then
-                if [[ "${WATCH_STALL_RESPECT_LIVENESS:-1}" != "1" ]] || [[ "$w_live" != "active" ]]; then
-                    log_run "watcher_fired reason=stall stall_gap=${w_stall}s limit=${STALL_TIMEOUT}s live=$w_live"
+                if [[ "${WATCH_STALL_RESPECT_LIVENESS:-1}" != "1" ]]; then
+                    log_run "watcher_fired reason=stall stall_gap=${w_stall}s limit=${STALL_TIMEOUT}s live=$w_live drain=$w_drain"
+                    watcher_force_exit "stall"
+                    exit 0
+                elif [[ "$w_live" == "active" ]]; then
+                    : # активный процесс молчит в потоке — ждём до hard (как раньше)
+                elif [[ "$w_drain" == "active" ]]; then
+                    # Фаза дренажа: живой или финализирующийся запуск не трогаем —
+                    # мягкий/жёсткий лимиты остаются страховкой. Журналируем
+                    # подавление — диагностический след «ждём сознательно».
+                    log_run "watcher_stall_suppressed reason=drain_phase stall_gap=${w_stall}s limit=${STALL_TIMEOUT}s live=$w_live drain=$w_drain"
+                elif runner_tree_in_network_wait "${AGENT_PID:-}"; then
+                    # Живой раннер заблокирован в ожидании сети: легитимная тишина,
+                    # не зависание — страховкой остаются soft/hard. Ветка стоит
+                    # ПОСЛЕ drain-ветки: внутри дренажа attribution безразличен.
+                    log_run "watcher_stall_suppressed reason=network_wait stall_gap=${w_stall}s limit=${STALL_TIMEOUT}s live=$w_live drain=$w_drain"
+                else
+                    log_run "watcher_fired reason=stall stall_gap=${w_stall}s limit=${STALL_TIMEOUT}s live=$w_live drain=$w_drain"
                     watcher_force_exit "stall"
                     exit 0
                 fi
@@ -1968,8 +2112,11 @@ _run_agent_attempt_loop() {
     local last_event_time
     last_event_time=$(date +%s)
 
-    # Внешний цикл переживает stall, если процесс активен: read -t выходит при
-    # тишине, но если агент работает (CPU/IO), перезапускаем ожидание, а не убиваем.
+    # Внешний цикл переживает stall, если процесс активен (CPU/IO) или ждёт
+    # сеть (epoll-семейство в дереве процесса, Mitigation-B): read -t выходит при
+    # тишине, но живой раннер в легитимном ожидании не убивается — перезапускаем
+    # ожидание, а не завершаем попытку. Idle БЕЗ сетевого признака падает в
+    # пост-цикловой stall — детект зависаний сохранён.
     while true; do
     while IFS= read -r -t "$STALL_TIMEOUT" line; do
         echo "$line" >> "$OUTFILE"
@@ -1996,6 +2143,17 @@ _run_agent_attempt_loop() {
         # raw — стримим на stdout сразу (семантика многопопытного запуска:
         # события уже ушли потребителю — отозвать их невозможно, смешение
         # попыток в raw неизбежно и задокументировано)
+        # Диспозиция пост-цикловых событий (TASK-techdebt-watch-subagent-stall-kill-live-run):
+        # события, которые после выхода этого read-цикла потребляет дренаж
+        # wait_agent (финализация раннера после agent_end; редкий ранний выход
+        # цикла при живом раннере), в raw НЕ транслируются — явное ограничение:
+        # raw-стрим живёт только внутри read-цикла. Полный поток попадает в
+        # events.ndjson (дренаж пишет в OUTFILE, при сбое — архив
+        # RUN_DIR/events); на успехе БЕЗ WATCH_KEEP_TMP=1 артефакт эфемерен
+        # (TMPDIR удаляется в cleanup) — для потребителя полный поток это
+        # text/tools/files-вывод либо WATCH_KEEP_TMP=1. Сырое транслирование из
+        # дренажа сломало бы предсказуемость смешения попыток в raw ради
+        # хвостовых событий финализации.
         $STREAM_RAW && echo "$line"
 
         # Агент завершился сам
@@ -2067,14 +2225,28 @@ _run_agent_attempt_loop() {
 
         # read вышел по таймауту (тишина) или EOF. При тишине, если процесс активен —
         # не убиваем: логируем и перезапускаем ожидание (ждём до hard-timeout).
+        # Живой раннер в ожидании сети (epoll по дереву) — тоже легитимная
+        # тишина (Mitigation-B): он idle по CPU/IO, но спит в ep_poll, а не
+        # завис; пауза считается локально (last_event_time), поэтому файловая
+        # метка/keepalive на эту ветку не влияют. Строгий режим
+        # WATCH_STALL_RESPECT_LIVENESS=0 обе подавляющие ветки пропускает и
+        # режет по stall как раньше.
         now=$(date +%s)
         elapsed=$((now - last_event_time))
         if [[ $elapsed -ge $STALL_TIMEOUT ]] \
            && [[ "${WATCH_STALL_RESPECT_LIVENESS:-1}" == "1" ]] \
-           && kill -0 "${AGENT_PID:-}" 2>/dev/null \
-           && process_is_active "$AGENT_PID"; then
-            echo '{"type":"_watch_stall_suppressed","reason":"process_active","gap":'${elapsed}',"limit":'${STALL_TIMEOUT}'}' >&2
-            continue
+           && kill -0 "${AGENT_PID:-}" 2>/dev/null; then
+            if process_is_active "$AGENT_PID"; then
+                echo '{"type":"_watch_stall_suppressed","reason":"process_active","gap":'${elapsed}',"limit":'${STALL_TIMEOUT}'}' >&2
+                continue
+            fi
+            # Ветка стоит после process_active: сетевое ожидание имеет смысл
+            # различать только для idle-живого процесса. fork на pgrep/cat —
+            # только при тишине >= STALL_TIMEOUT, в горячий цикл не попадает.
+            if runner_tree_in_network_wait "$AGENT_PID"; then
+                echo '{"type":"_watch_stall_suppressed","reason":"network_wait","gap":'${elapsed}',"limit":'${STALL_TIMEOUT}'}' >&2
+                continue
+            fi
         fi
         break
     done
