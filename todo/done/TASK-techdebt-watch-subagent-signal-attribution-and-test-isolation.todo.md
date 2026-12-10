@@ -3,7 +3,7 @@ type: fix
 created: 2026-12-10 19:08:30 (1796904510)
 due: 
 started: 2026-12-10 12:35:00 (1796906100)
-completed: 
+completed: 2026-12-10 22:25:44 (1796916344)
 cancelled: 
 value: V2
 complexity: C2
@@ -18,9 +18,9 @@ consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
-pr: 
-status: in_progress
+branch: task/watch-subagent-test-log-isolation
+pr: #564
+status: done
 ---
 
 # TASK-techdebt-watch-subagent-signal-attribution-and-test-isolation: атрибуция внешних сигналов и изоляция тестовых запусков watch-subagent
@@ -98,3 +98,4 @@ status: in_progress
 - 2026-12-10 19:08:30 (1796904510): создана (Тимлид Алекс).
 - 2026-12-10 19:47:23 (1796906843): часть 1 реализована тимлидом: watch_pid/parent_pid/parent_cmd в RUN START, external_signal signal=X в RUN SUMMARY и best-effort строка в trap, WATCH_LOG_AREA (изоляция областей логов, конфликт с WATCH_LOG_DIR устранён — приоритет явному WATCH_LOG_DIR), раздел «Параллельные инстансы» в SKILL.md и README, env-таблица; каталог тестов 146/1294 зелёный (26 тестовых прогонов изолированно при верификации); инцидентная рекомендация pgrep-паттерна для обвязок включена |
 - 2026-12-10 22:12:43 (1796915563): часть 2 реализована тимлидом: WATCH_LOG_AREA=tests дефолт в runScript-фикстуре (WATCH_LOG_DIR перекрывает), async-режим runScript, три интеграционных теста (изоляция дефолтного каталога / приоритет WATCH_LOG_DIR / внешний TERM с signal=TERM и parent_pid); тесты вскрыли баг части 1 ($_sig→_RECEIVED_SIGNAL в best-effort строке, trap падал под set -u) — исправлен; каталог 149/1310, боевой каталог не растёт |
+- 2026-12-10 22:25:44 (1796916344): задача закрыта: часть 1 (#563), часть 2 (#564) слиты; DoD выполнен полностью (PPID/cmdline-атрибуция, signal= в RUN SUMMARY, WATCH_LOG_AREA-изоляция, фикс trap, env-изоляция фикстур, 149/1310) |
