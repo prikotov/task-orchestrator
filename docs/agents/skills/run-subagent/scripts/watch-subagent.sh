@@ -1211,7 +1211,19 @@ filter_files() {
 # доходит до agent_end на длинных задачах (network stall провайдера, обрыв
 # стрима), и без логов невозможно понять, что именно произошло.
 # Логи пишутся в var/ (gitignored), контракт CLI не меняется.
-LOG_DIR="${WATCH_LOG_DIR:-$PROJECT_ROOT/var/log/watch-subagent}"
+# WATCH_LOG_DIR — полный путь каталога логов (переопределение целиком;
+# WATCH_LOG_AREA при этом игнорируется).
+# WATCH_LOG_AREA — маркер области логов для параллельных инстансов (например,
+# «test» для прогонов интеграционных тестов): только при дефолтном пути
+# создаётся подкаталог var/log/watch-subagent-<area>/ — тестовые и боевые
+# прогоны не смешиваются.
+if [[ -n "${WATCH_LOG_DIR:-}" ]]; then
+    LOG_DIR="$WATCH_LOG_DIR"
+elif [[ -n "${WATCH_LOG_AREA:-}" ]]; then
+    LOG_DIR="$PROJECT_ROOT/var/log/watch-subagent-${WATCH_LOG_AREA}"
+else
+    LOG_DIR="$PROJECT_ROOT/var/log/watch-subagent"
+fi
 RUN_TS=$(date +%Y%m%d_%H%M%S)
 RUN_ROLE_SLUG=$(basename "$ROLE_FILE" | sed 's/\.[a-z][a-z]\.md$//' | tr -c '[:alnum:]' '-' | tr -s '-' | sed 's/^-//;s/-$//')
 RUN_ID="${RUN_TS}-${RUNNER}-${RUN_ROLE_SLUG}-$$"
@@ -1259,6 +1271,12 @@ prompt_fingerprint() {
 
 log_run "=== RUN START ==="
 log_run "runner=$RUNNER role=$ROLE_FILE role_slug=$RUN_ROLE_SLUG"
+# Атрибуция инцидентов параллельной работы (TASK-techdebt-watch-subagent-signal-attribution):
+# кто запустил watch-процесс (PPID-цепочка и cmdline родителя до 256 символов) —
+# по этим строкам при внешнем сигнале видно, чей конвейер владел запуском.
+_PARENT_PID=$(ps -o ppid= -p "$$" 2>/dev/null | tr -d ' ')
+_PARENT_CMD=$(ps -o args= -p "${_PARENT_PID:-0}" 2>/dev/null | cut -c1-256)
+log_run "watch_pid=$$ parent_pid=${_PARENT_PID:-unknown} parent_cmd=${_PARENT_CMD:-unknown}"
 log_run "system_prompt=$SYSTEM_PROMPT_FILE"
 log_run "provider=${PROVIDER:-<none>} model=${MODEL:-<none>} reasoning=${REASONING:-<none>}"
 log_run "complexity=${PROFILE_COMPLEXITY:-<unresolved>} source=${COMPLEXITY_SOURCE} task_id=${TASK_ID:-<none>}"
@@ -1749,8 +1767,8 @@ emit_run_summary() {
     duration=$((now_epoch - ${START_TIME:-0}))
 
     log_run "=== RUN SUMMARY ==="
-    log_run "ended=$end_ts duration=${duration}s exit_code=$exit_code reason=$reason source=$source"
-    log_run "agent_pid_at_exit=${AGENT_PID:-none}"
+    log_run "ended=$end_ts duration=${duration}s exit_code=$exit_code reason=$reason source=$source signal=${_RECEIVED_SIGNAL:-none}"
+    log_run "agent_pid_at_exit=${AGENT_PID:-none} parent_pid=${_PARENT_PID:-unknown}"
     # Класс и код отказа последнего хода ассистента — вход диспетчера
     # повторов/резерва и постмортем-диагностики. Глобал выставляет детект на
     # путях успеха; watcher-субшелл (fork до цикла) его не видит — для
@@ -2013,8 +2031,25 @@ trap cleanup EXIT
 
 # Внешний kill (bash timeout, Ctrl-C, OOM-killer) — фиксируем reason,
 # иначе cleanup увидит unknown и нельзя отличить «скрипт сам упал» от «убили снаружи».
-trap '_EXIT_REASON="external_signal"; exit 143' TERM
-trap '_EXIT_REASON="external_signal"; exit 130' INT
+# Сигнал и контекст — в run.log до выхода (атрибуция инцидента,
+# TASK-techdebt-watch-subagent-signal-attribution).
+_signal_log_context() {
+    # Сигнал фиксируется в глобале: строка в RUN SUMMARY печатается в
+    # EXIT-trap (emit_run_summary) — TERM-trap может быть отложен, пока bash
+    # ждёт форграунд-команду (агент/дренаж), а «external_signal signal=…» в
+    # теле trap пишется best-effort, когда bash свободен.
+    _RECEIVED_SIGNAL="$1"
+    local _agent_state="none"
+    if [[ -n "${AGENT_PID:-}" ]] && kill -0 "$AGENT_PID" 2>/dev/null; then
+        _agent_state="alive"
+    elif [[ -n "${AGENT_PID:-}" ]]; then
+        _agent_state="exited"
+    fi
+    log_run "external_signal signal=$_sig agent=$agent_state watch_pid=$$ parent_pid=${_PARENT_PID:-unknown}"
+}
+trap '_EXIT_REASON="external_signal"; _signal_log_context TERM; exit 143' TERM
+trap '_EXIT_REASON="external_signal"; _signal_log_context INT; exit 130' INT
+trap '_EXIT_REASON="external_signal"; _signal_log_context HUP; exit 129' HUP
 
 # Строка runner_cmd для run-log (правила маскирования — существующие): при
 # слоте @user-prompt элемент argv со слотом маскируется (промпт не течёт в
