@@ -3,7 +3,7 @@ type: docs
 created: 2026-12-05 13:42:05 (1796478125)
 due: 
 started: 2026-12-10 15:45:11 (1796917511)
-completed: 
+completed: 2026-12-10 16:25:51 (1796919951)
 cancelled: 
 value: V2
 complexity: C1
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/docs-exception-conventions-cli-boundary
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/566
+status: done
 ---
 
 # TASK-docs-exception-conventions-cli-boundary: Согласовать конвенции об исключениях на границе CLI
@@ -73,7 +73,7 @@ status: in_progress
     - Разрешённый образец `exception.md:126` («реализация + интерфейс») используют **3** класса: `InvalidFixIterationsException`, `CommandSlotResolutionFailedException` (оба — с `ChainConfigExceptionInterface`), `InvalidCommandProfileException` (без интерфейса).
     - `ValidationExceptionInterface` — **0 упоминаний** в `src/`, `apps/console/src/`, `tests/`: категории из `exception.md` в коде пока не реализованы. Это меняет цену вариантов (б)/(в) — см. риски.
 *   **Прецеденты для переиспользования:** нет — первая задача согласования правил об исключениях в конвенциях (пионерная).
-*   **Критичные конвенции:** [Исключение (Exception)](../docs/conventions/core-patterns/exception.md), [Console Command](../docs/conventions/layers/presentation/console-command.md), [Value Object](../docs/conventions/core-patterns/value-object.md) — файлы, которые задача согласовывает между собой.
+*   **Критичные конвенции:** [Исключение (Exception)](../../docs/conventions/core-patterns/exception.md), [Console Command](../../docs/conventions/layers/presentation/console-command.md), [Value Object](../../docs/conventions/core-patterns/value-object.md) — файлы, которые задача согласовывает между собой.
 *   **Границы (Out of Scope):**
     - Код (`apps/console`, `src/`, `tests/`) в этой задаче не менять: перенос бросков/перехватов на типизированный интерфейс — только отдельная задача рефакторинга при выборе варианта (б)/(в).
     - TASK-fix-orchestrate-complexity-required и TASK-fix-watch-subagent-task-file-complexity-required не трогать (тип исключения там заморожен постановкой).
