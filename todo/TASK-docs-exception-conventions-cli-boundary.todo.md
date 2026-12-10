@@ -2,7 +2,7 @@
 type: docs
 created: 2026-12-05 13:42:05 (1796478125)
 due: 
-started: 
+started: 2026-12-10 15:45:11 (1796917511)
 completed: 
 cancelled: 
 value: V2
@@ -18,9 +18,9 @@ consultants: ["Архитектор Локи (pi@mimo-v2.6-pro~high)"]
 reviewer: 
 approver: 
 informed: []
-branch: 
+branch: task/docs-exception-conventions-cli-boundary
 pr: 
-status: todo
+status: in_progress
 ---
 
 # TASK-docs-exception-conventions-cli-boundary: Согласовать конвенции об исключениях на границе CLI
