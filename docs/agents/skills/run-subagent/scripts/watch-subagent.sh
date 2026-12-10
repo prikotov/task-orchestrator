@@ -2045,7 +2045,7 @@ _signal_log_context() {
     elif [[ -n "${AGENT_PID:-}" ]]; then
         _agent_state="exited"
     fi
-    log_run "external_signal signal=$_sig agent=$agent_state watch_pid=$$ parent_pid=${_PARENT_PID:-unknown}"
+    log_run "external_signal signal=${_RECEIVED_SIGNAL} agent=${_agent_state} watch_pid=$$ parent_pid=${_PARENT_PID:-unknown}"
 }
 trap '_EXIT_REASON="external_signal"; _signal_log_context TERM; exit 143' TERM
 trap '_EXIT_REASON="external_signal"; _signal_log_context INT; exit 130' INT
