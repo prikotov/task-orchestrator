@@ -347,12 +347,14 @@ chains:
   #         - --system-prompt
   #         - "@system-prompt"
   #
-  # Или цепочка резервных профилей (TASK-feat-role-fallback-chain-contract):
+  # Или цепочка резервных профилей (TASK-feat-runner-provider-fallback):
   # упорядоченный список имён из command_profiles, уровень роли — общий для
   # всех тиров сложности (C0–C5): primary выбирается по сложности, затем
-  # profiles[0], profiles[1], ... Поведения переходов (повтор/резерв при
-  # отказе) пока нет — контракт готовят две следующие задачи. Fail-fast
-  # до запуска агента: конфликт fallback.command + fallback.profiles,
+  # profiles[0], profiles[1], ... В watch-subagent.sh переход выполняется
+  # только при insufficient_quota; временные отказы получают до двух повторов
+  # той же команды, прочие ошибки эскалируются. Успех любой команды — успех
+  # запуска. PHP-исполнитель пока использует только первый резерв (getCommand).
+  # Fail-fast до запуска агента: конфликт fallback.command + fallback.profiles,
   # пустой список, не-строковый элемент, дубликат, неизвестное имя,
   # совпадение резерва с primary.
   #

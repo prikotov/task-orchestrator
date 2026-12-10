@@ -24,8 +24,8 @@
 #   или через stdin.
 #   Цепочка резервов роли (fallback.profiles или legacy fallback.command) передаётся
 #   в строке 7 резолва версионированным конвертом TO_PROFILE_CHAIN_V1 — восьмистрочный
-#   контракт не меняется; на старте исполняется primary (элемент 0), переходы на
-#   резерв — будущие задачи цепочки (контракт: docs/guide/roles.md).
+#   контракт не меняется; на старте исполняется primary (элемент 0), при
+#   insufficient_quota диспетчер последовательно активирует резервные элементы.
 #
 # Использование:
 #   ./watch-subagent.sh -s <soft-timeout> [options] <<'PROMPT'
@@ -93,7 +93,7 @@
 #                            unknown, отказы процесса раннера и таймеры скрипта
 #                            (soft/hard/stall). Исчерпание повторов —
 #                            reason=provider_retries_exhausted, БЕЗ перехода на
-#                            резерв (диспетчер резерва — будущая задача цепочки).
+#                            резерв: он запускается только при insufficient_quota.
 #   WATCH_RETRY_INITIAL_DELAY — стартовая пауза повтора в секундах (default: 2);
 #                            каждая следующая пауза удваивается (2с → 4с) и
 #                            ограничена оставшимся soft/hard-бюджетом запуска.
@@ -460,9 +460,9 @@ $primaryCommandKey = implode("\0", $command);
 // fallback.command (singleton-резерв). Одновременное задание — конфликт
 // источников → fail-fast. Все нарушения (пустой список, не-строковый элемент,
 // дубликат, неизвестное имя, совпадение резерва с выбранной primary или другим
-// резервом) отклоняются здесь, до запуска агента. Поведение переходов (повтор/
-// резерв при отказе) — будущие задачи цепочки; в этой задаче любой отказ —
-// прежний agent_error_event.
+// резервом) отклоняются здесь, до запуска агента. Временные отказы получают
+// повторы той же команды, insufficient_quota — переход к следующему элементу;
+// прочие отказы эскалируются без повтора и резерва.
 // ============================================================================
 $fallbackChain = [];
 $fallbackSection = $role['fallback'] ?? null;
@@ -598,8 +598,8 @@ $extractReasoning = static function (array $command) use ($extractOption, $extra
 // элемента конверта, строки 1–8 повторно не запрашиваются.
 // TOCTOU-семантика цепочки: резолв выполняется ОДИН РАЗ на старте запуска —
 // конверт фиксирует состояние config/chains.yaml на момент запуска; повторный
-// резолв альтернативы в момент перехода (повтор/резерв — будущие задачи
-// цепочки) не выполняется: переход потребляет зафиксированный элемент конверта.
+// резолв альтернативы в момент перехода не выполняется: диспетчер повторов и
+// резерва потребляет зафиксированный элемент конверта.
 // Смена chains.yaml между попытками допустима: новый конфиг подхватит только
 // следующий запуск.
 $profileChainElement = static function (string $name, array $elementCommand) use ($extractRunner, $extractOption, $extractReasoning): array {
@@ -673,10 +673,9 @@ PHP
 # TO_PROFILE_CHAIN_V1:{json} — упорядоченный массив элементов
 # {name, runner, provider, model, reasoning, command_b64}, элемент 0 — primary.
 # Строка 7 БЕЗ резерва — прежний NUL-формат (см. блок-комментарий в
-# load_role_profile). Поведение переходов (повтор/резерв при отказе) — будущие
-# задачи цепочки (TASK-feat-watch-subagent-transient-retry,
-# TASK-feat-runner-provider-fallback): здесь конверт только разбирается, и на
-# старте выбирается элемент 0 (primary).
+# load_role_profile). Конверт здесь только разбирается, и на старте выбирается
+# элемент 0 (primary); диспетчер повторов и резерва использует остальные элементы
+# при классифицированных отказах.
 # ============================================================================
 
 # Разбор конверта: глобальные выходы PROFILE_CHAIN (JSON-массив элементов, без
@@ -805,8 +804,8 @@ apply_role_profile_defaults() {
     # PROFILE_PROVIDER/MODEL/REASONING — метаданные из профиля (run-лог, отчёты,
     # событийные фильтры). PROFILE_NAME — имя текущего профиля цепочки ('' —
     # legacy NUL-формат или inline-команда). PROFILE_CHAIN/PROFILE_CHAIN_LENGTH —
-    # конверт цепочки резервов (пусты — резерва нет), читаются контрактом
-    # переходов (будущие задачи цепочки).
+    # конверт цепочки резервов (пусты — резерва нет), читаются диспетчером
+    # повторов и резервных профилей.
     PROFILE_RUNNER="$profile_runner"
     PROFILE_PROVIDER="$profile_provider"
     PROFILE_MODEL="$profile_model"
@@ -886,31 +885,40 @@ REASONING="$PROFILE_REASONING"
 
 # Слот @user-prompt: подсчёт ВХОЖДЕНИЙ, не элементов (подстановка внутри
 # элемента тоже считается; два слота в одном элементе — тоже дубль: промпт
-# был бы подставлен дважды).
-user_prompt_slot_count=0
-for profile_arg in "${PROFILE_COMMAND[@]}"; do
-    slot_scan="$profile_arg"
-    while [[ "$slot_scan" == *'@user-prompt'* ]]; do
-        user_prompt_slot_count=$((user_prompt_slot_count + 1))
-        slot_scan="${slot_scan#*@user-prompt}"
+# был бы подставлен дважды). Результат — глобал USER_PROMPT_SLOT_COUNT.
+count_user_prompt_slots() {
+    local profile_arg slot_scan
+    USER_PROMPT_SLOT_COUNT=0
+    for profile_arg in "${PROFILE_COMMAND[@]}"; do
+        slot_scan="$profile_arg"
+        while [[ "$slot_scan" == *'@user-prompt'* ]]; do
+            USER_PROMPT_SLOT_COUNT=$((USER_PROMPT_SLOT_COUNT + 1))
+            slot_scan="${slot_scan#*@user-prompt}"
+        done
     done
-done
-if (( user_prompt_slot_count > 1 )); then
-    echo "Ошибка: слот @user-prompt встречается в командном профиле роли '$ROLE_NAME' более одного раза ($user_prompt_slot_count)" >&2
-    exit 1
-fi
-if (( user_prompt_slot_count == 1 )); then
-    PROFILE_HAS_USER_PROMPT_SLOT=true
-fi
+}
+
+validate_user_prompt_slots() {
+    local profile_description="$1"
+    count_user_prompt_slots
+    if (( USER_PROMPT_SLOT_COUNT > 1 )); then
+        echo "Ошибка: слот @user-prompt встречается в ${profile_description} роли '$ROLE_NAME' более одного раза ($USER_PROMPT_SLOT_COUNT)" >&2
+        exit 1
+    fi
+}
 
 # Валидатор профиля (Should Have): pi без машиночитаемых флагов --mode json -p
 # даёт пустой поток (класс дефекта host TasK 21.11.2026). Некритично: запуск продолжается.
 # Пара --mode json распознаётся в обеих формах — раздельные элементы и
 # встроенная --mode=json (equals-форма валидна; ложный warning приучает
 # игнорировать предупреждения).
-if [[ "$(basename "${PROFILE_COMMAND[0]}")" == "pi" ]]; then
-    pi_mode_json=false
-    pi_prev_arg=""
+warn_pi_profile_without_jsonl_flags() {
+    local profile_arg pi_prev_arg="" pi_missing_flags=""
+    local pi_mode_json=false pi_print_present=false
+
+    if [[ "$(basename "${PROFILE_COMMAND[0]}")" != "pi" ]]; then
+        return 0
+    fi
     for profile_arg in "${PROFILE_COMMAND[@]}"; do
         if [[ "$profile_arg" == "--mode=json" ]]; then
             pi_mode_json=true
@@ -919,14 +927,12 @@ if [[ "$(basename "${PROFILE_COMMAND[0]}")" == "pi" ]]; then
         fi
         pi_prev_arg="$profile_arg"
     done
-    pi_print_present=false
     for profile_arg in "${PROFILE_COMMAND[@]}"; do
         if [[ "$profile_arg" == "-p" ]]; then
             pi_print_present=true
             break
         fi
     done
-    pi_missing_flags=""
     if [[ "$pi_mode_json" == false ]]; then
         pi_missing_flags="--mode json"
     fi
@@ -936,6 +942,25 @@ if [[ "$(basename "${PROFILE_COMMAND[0]}")" == "pi" ]]; then
     if [[ -n "$pi_missing_flags" ]]; then
         echo "Предупреждение: профиль pi роли '$ROLE_NAME' без флагов --mode json -p (отсутствуют: $pi_missing_flags) — pi запустится без потока JSONL, ответ будет пустым; дополните командный профиль" >&2
     fi
+}
+
+validate_user_prompt_slots "командном профиле"
+if (( USER_PROMPT_SLOT_COUNT == 1 )); then
+    PROFILE_HAS_USER_PROMPT_SLOT=true
+fi
+warn_pi_profile_without_jsonl_flags
+
+# Ошибки любого резервного элемента — ошибки конфигурации всего запуска.
+# Проверяем всю цепочку ДО первого запуска агента: primary не должен расходовать
+# токены и выполнять инструменты, если поздний переход заведомо невозможен.
+if (( PROFILE_CHAIN_LENGTH > 1 )); then
+    for ((_profile_validation_index = 1; _profile_validation_index < PROFILE_CHAIN_LENGTH; _profile_validation_index++)); do
+        select_profile_command "$_profile_validation_index"
+        validate_user_prompt_slots "резервном командном профиле"
+        warn_pi_profile_without_jsonl_flags
+    done
+    # Восстанавливаем primary после read-only предпроверки конверта.
+    select_profile_command 0
 fi
 
 IFS=',' read -ra FORMATS <<< "$OUTPUT"
@@ -1187,9 +1212,11 @@ _ASSISTANT_ERROR_CLASS=""
 _ASSISTANT_ERROR_CODE=""
 # Исход попытки (run_agent_attempt): success — запуск успешен (вывод напечатан);
 # terminal — терминальный исход скрипта (_EXIT_REASON установлен, ошибка
-# напечатана, повторы/резерв не применяются); retryable — классифицированный
-# временный отказ провайдера (_ASSISTANT_ERROR_CLASS/CODE заполнены, финальная
-# ошибка НЕ печаталась) — решение (повтор/эскалация) за диспетчером.
+# напечатана, повторы/резерв не применяются); classified_failure — отказ
+# последнего хода ассистента классифицирован (_ASSISTANT_ERROR_CLASS/CODE
+# заполнены, финальная ошибка НЕ печаталась), но решение о повторе, резерве
+# или эскалации ещё не принято. Нейтральное имя не обещает повтор для квоты,
+# 403, agent/unknown (N-5).
 _ATTEMPT_OUTCOME="terminal"
 mkdir -p "$RUN_DIR"
 
@@ -1310,6 +1337,11 @@ finish_agent_attempt() {
 # ----------------------------------------------------------------------------
 prepare_attempt_resources() {
     local attempt_index="$1"
+    # Глобальный монотонный номер запуска для attempt-NNN/: per-command
+    # attempt_index сбрасывается на резервной команде, а каталоги артефактов
+    # перезаписываться не должны (N-4). Второй аргумент необязателен для
+    # совместимости прямых вызовов механики повторов сегмента 2.
+    local global_attempt_index="${2:-$1}"
     local prev_dir now_epoch
 
     # Явный сброс детекта отказа: класс/код предыдущей попытки не должен
@@ -1329,8 +1361,8 @@ prepare_attempt_resources() {
     # и после rm -rf TMPDIR на финале). Одиночная попытка корневые имена не
     # двигает (старые стражи архива зелёные); при повторах последняя попытка
     # остаётся в корне TMPDIR со стандартными именами.
-    if (( attempt_index > 1 )); then
-        prev_dir="$(printf '%s/attempt-%03d' "$RUN_DIR" "$((attempt_index - 1))")"
+    if (( global_attempt_index > 1 )); then
+        prev_dir="$(printf '%s/attempt-%03d' "$RUN_DIR" "$((global_attempt_index - 1))")"
         mkdir -p "$prev_dir" 2>/dev/null || true
         if [[ -f "$OUTFILE" ]]; then mv -f "$OUTFILE" "$prev_dir/events.ndjson" 2>/dev/null || true; fi
         if [[ -f "$ERRFILE" ]]; then mv -f "$ERRFILE" "$prev_dir/runner.stderr" 2>/dev/null || true; fi
@@ -1404,6 +1436,9 @@ print_runner_error() {
     local error_fields=""
     if [[ -n "${_ASSISTANT_ERROR_CLASS:-}" ]]; then
         error_fields=",\"error_class\":\"${_ASSISTANT_ERROR_CLASS}\",\"error_code\":\"${_ASSISTANT_ERROR_CODE:-unknown}\""
+    fi
+    if (( ${PROFILE_CHAIN_LENGTH:-0} > 1 )); then
+        error_fields+=",\"profile\":\"${ACTIVE_PROFILE_LABEL:-${PROFILE_NAME:-primary}}\",\"attempts_total\":${RUN_ATTEMPTS_TOTAL:-0}"
     fi
 
     echo "{\"type\":\"_watch_error\",\"reason\":\"${reason}\",\"runner\":\"${RUNNER}\",\"exit_code\":${exit_code}${error_fields}" >&2
@@ -1543,8 +1578,8 @@ print_assistant_error_text() {
 # Разделение бывшей pi_assistant_failed_or_report
 # (TASK-feat-watch-subagent-transient-retry): фиксация отказа и печать финальной
 # ошибки — разные шаги. Промежуточный отказ попытки только ФИКСИРУЕТСЯ
-# (без финального _watch_error всего запуска — решение принимает диспетчер
-# повторов: повтор той же команды или эскалация).
+# (без финального _watch_error всего запуска — решение принимает диспетчер:
+# повтор той же команды, переход на резерв или эскалация).
 
 # Фиксация отказа последнего хода ассистента: заполняет _ASSISTANT_* (класс,
 # код, текст, stop_reason), пишет строку assistant_error в run.log (code=
@@ -1634,12 +1669,19 @@ emit_run_summary() {
     log_run "=== RUN SUMMARY ==="
     log_run "ended=$end_ts duration=${duration}s exit_code=$exit_code reason=$reason source=$source"
     log_run "agent_pid_at_exit=${AGENT_PID:-none}"
-    # Класс отказа последнего хода ассистента (provider|agent|unknown) — вход
-    # для будущих потребителей (автоматический резервный запуск). Глобал
-    # выставляет детект на путях успеха; watcher-субшелл (fork до цикла) его
-    # не видит — для watcher-путей строка не пишется.
+    # Класс и код отказа последнего хода ассистента — вход диспетчера
+    # повторов/резерва и постмортем-диагностики. Глобал выставляет детект на
+    # путях успеха; watcher-субшелл (fork до цикла) его не видит — для
+    # watcher-путей строка не пишется.
     if [[ -n "${_ASSISTANT_ERROR_CLASS:-}" ]]; then
-        log_run "error_class=${_ASSISTANT_ERROR_CLASS}"
+        log_run "error_class=${_ASSISTANT_ERROR_CLASS} error_code=${_ASSISTANT_ERROR_CODE:-unknown}"
+    fi
+    # Счётчики запуска всегда доступны. Поля со словом fallback добавляются
+    # только для настроенной цепочки: журналы старой конфигурации сохраняют
+    # прежний словарь (обратная совместимость существующих потребителей).
+    log_run "attempts_total=${RUN_ATTEMPTS_TOTAL:-0} retries_total=${RUN_RETRIES_TOTAL:-0}"
+    if (( ${PROFILE_CHAIN_LENGTH:-0} > 1 )); then
+        log_run "fallbacks_total=${RUN_FALLBACKS_TOTAL:-0} fallback_used=${FALLBACK_USED:-no} final_profile=${ACTIVE_PROFILE_LABEL:-${PROFILE_NAME:-primary}}"
     fi
     if [[ -f "${OUTFILE:-}" ]]; then
         local total agent_end_count last_type
@@ -1861,8 +1903,8 @@ redacted_runner_cmd() {
 # зачистка ресурсов попытки (finish_agent_attempt) при ЛЮБОМ выходе: обёртка
 # ниже вызывает impl и finish последовательно, поэтому ни один путь не оставит
 # живой watcher/дренаж/агент следующей попытке.
-# Результат — глобал _ATTEMPT_OUTCOME: success | terminal | retryable (см.
-# описание у объявления). Функция всегда возвращает 0: под set -e ненулевой
+# Результат — глобал _ATTEMPT_OUTCOME: success | terminal | classified_failure
+# (см. описание у объявления). Функция всегда возвращает 0: под set -e ненулевой
 # возврат из вызова оборвал бы скрипт до решения диспетчера.
 # ----------------------------------------------------------------------------
 run_agent_attempt() {
@@ -1876,7 +1918,7 @@ run_agent_attempt() {
     # маскирования). profile=primary — имя пусто при legacy NUL-формате или
     # inline-команде роли (именованного профиля нет).
     runner_cmd_line="$(redacted_runner_cmd)"
-    log_run "attempt=${attempt_index}/${attempts_total} profile=${PROFILE_NAME:-primary} runner_cmd=${runner_cmd_line}"
+    log_run "attempt=${attempt_index}/${attempts_total} profile=${ACTIVE_PROFILE_LABEL:-${PROFILE_NAME:-primary}} runner_cmd=${runner_cmd_line}"
 
     # Запускаем. Со слотом @user-prompt промпт уже в команде — stdin не подаётся,
     # иначе раннер с позиционным промптом мог бы получить его дважды.
@@ -1916,8 +1958,8 @@ run_agent_attempt() {
 # runner_failure_event_instream, soft/hard/stall, success_exit_code,
 # runner_failed_exit_code, runner_failed_pipe_closed, success_outfile,
 # runner_failure_event_outfile, missing_agent_end. Отказ последнего хода
-# ассистента — retryable: фиксация (record_assistant_failure) без печати
-# финальной ошибки — решение за диспетчером повторов.
+# ассистента — classified_failure: фиксация (record_assistant_failure) без
+# печати финальной ошибки — решение за диспетчером повторов и резерва.
 # ----------------------------------------------------------------------------
 _run_agent_attempt_loop() {
     _ATTEMPT_OUTCOME="terminal"
@@ -1975,7 +2017,7 @@ _run_agent_attempt_loop() {
             # Промежуточный отказ попытки только фиксируется: финальный _watch_error
             # печатает диспетчер повторов (повтор той же команды или эскалация).
             if record_assistant_failure; then
-                _ATTEMPT_OUTCOME="retryable"
+                _ATTEMPT_OUTCOME="classified_failure"
                 return 0
             fi
 
@@ -2076,7 +2118,7 @@ _run_agent_attempt_loop() {
         # Аналог пути agent_end в потоке: success-event в outfile при отказе
         # последнего хода ассистента — не успех (детект только для pi).
         if record_assistant_failure; then
-            _ATTEMPT_OUTCOME="retryable"
+            _ATTEMPT_OUTCOME="classified_failure"
             return 0
         fi
         _EXIT_REASON="success_outfile"
@@ -2129,62 +2171,23 @@ STREAM_RAW=false
 has_format raw && STREAM_RAW=true
 
 # ============================================================================
-# ДИСПЕТЧЕР ПОВТОРОВ ТОЙ ЖЕ КОМАНДЫ (TASK-feat-watch-subagent-transient-retry).
-# Решение владельца 2026-12-07 (раунд 2):
-#   — до 2 повторов (3 попытки на команду), паузы 2с → 4с (множитель фиксирован 2);
-#   — повторяются: network_timeout, connection_reset, rate_limit, server_error,
-#     overloaded; НЕ повторяются: insufficient_quota, access_denied, agent_error,
-#     unknown и отказы процесса раннера (прежние reason, ровно одна попытка);
-#   — исчерпание повторов → reason=provider_retries_exhausted, БЕЗ перехода на
-#     резерв (диспетчер резерва — TASK-feat-runner-provider-fallback);
-#   — 403 → access_denied → эскалация без повторов и без резерва.
-# Обёртка повторов — вокруг run_agent_attempt(), НЕ рекурсивный перезапуск
-# скрипта: конфигурация, RUN START и глобальная инициализация исполняются один раз.
+# ДИСПЕТЧЕР ПОВТОРОВ И РЕЗЕРВНЫХ ПРОФИЛЕЙ
+# (TASK-feat-watch-subagent-transient-retry + TASK-feat-runner-provider-fallback).
+# Переход выполняется ТОЛЬКО для insufficient_quota и строго между попытками:
+# run_agent_attempt() уже вернул управление после finish_agent_attempt().
+# Временные отказы используют прежний backoff и никогда не ведут на резерв.
 # ============================================================================
-RETRY_ATTEMPTS_TOTAL=$((RETRY_MAX_RETRIES + 1))
-_retry_attempt=1
-while true; do
-    prepare_attempt_resources "$_retry_attempt"
-    run_agent_attempt "$_retry_attempt" "$RETRY_ATTEMPTS_TOTAL"
 
-    if [[ "$_ATTEMPT_OUTCOME" == "success" ]]; then
-        exit 0
-    fi
-    if [[ "$_ATTEMPT_OUTCOME" != "retryable" ]]; then
-        # terminal: исход всего запуска (ошибка напечатана, reason установлен).
-        exit 1
-    fi
-
-    # Сначала отсекаем неповторяемые отказы ассистента: insufficient_quota,
-    # access_denied, agent_error и unknown сохраняют прежний терминальный
-    # agent_error_event. Без этого фильтра любой отказ последнего хода ошибочно
-    # уходил бы в паузу повтора и мог маскироваться общим soft_timeout.
-    case "${_ASSISTANT_ERROR_CODE}" in
-        network_timeout|connection_reset|rate_limit|server_error|overloaded) ;;
-        *)
-            report_assistant_failure 0
-            exit 1
-            ;;
-    esac
-
-    # Временный отказ провайдера: повтор той же команды или исчерпание повторов.
-    if (( _retry_attempt > RETRY_MAX_RETRIES )); then
-        # Повторы исчерпаны: БЕЗ перехода на резерв (до TASK-feat-runner-provider-
-        # fallback это правильное обратно совместимое поведение цепочки).
-        print_runner_error "provider_retries_exhausted" 0
-        print_assistant_error_text
-        _EXIT_REASON="provider_retries_exhausted"
-        exit 1
-    fi
-
+# Общий soft/hard-бюджет запуска. Глобалы now/hard_remaining/soft_remaining
+# дополнительно используются расчётом паузы повтора. Исчерпание бюджета —
+# терминальный _watch_timeout: ни повтор, ни резерв после него не запускаются.
+check_run_time_budget() {
     now=$(date +%s)
     hard_remaining=$((START_TIME + EFFECTIVE_HARD - now))
     soft_remaining=""
     if [[ -n "${SOFT_TIMEOUT:-}" && "${WATCH_SOFT_WARN_ONLY:-0}" != "1" ]]; then
         soft_remaining=$((START_TIME + SOFT_TIMEOUT - now))
         if (( soft_remaining < 1 )); then
-            # Бюджет soft исчерпан (в том числе во время паузы повтора):
-            # новая попытка не стартует, запуск завершается по таймеру скрипта.
             echo '{"type":"_watch_timeout","reason":"soft","elapsed":'$((now - START_TIME))',"limit":'${SOFT_TIMEOUT}'}' >&2
             _EXIT_REASON="soft_timeout"
             exit 1
@@ -2195,6 +2198,134 @@ while true; do
         _EXIT_REASON="hard_timeout"
         exit 1
     fi
+}
+
+# Активировать следующий элемент уже разобранного TO_PROFILE_CHAIN_V1.
+# Повторный резолв chains.yaml не выполняется: конверт зафиксирован на старте.
+# Метаданные и слот промпта — свойства команды, поэтому пересчитываются здесь;
+# build_runner_command() и redacted_runner_cmd() переиспользуются без копий.
+activate_fallback_profile() {
+    local index="$1"
+    local previous_exit_reason="$_EXIT_REASON"
+
+    # Вся цепочка уже проверена на старте. Если поздняя активация всё же
+    # обнаружила повреждение, сводка обязана назвать ошибку профиля, не unknown.
+    _EXIT_REASON="fallback_profile_invalid"
+    select_profile_command "$index"
+    validate_user_prompt_slots "резервном командном профиле"
+    RUNNER="$PROFILE_RUNNER"
+    PROVIDER="$PROFILE_PROVIDER"
+    MODEL="$PROFILE_MODEL"
+    REASONING="$PROFILE_REASONING"
+
+    PROFILE_HAS_USER_PROMPT_SLOT=false
+    USER_PROMPT_ARG_INDEX=-1
+    if (( USER_PROMPT_SLOT_COUNT == 1 )); then
+        PROFILE_HAS_USER_PROMPT_SLOT=true
+    fi
+    warn_pi_profile_without_jsonl_flags
+
+    ACTIVE_PROFILE_LABEL="${PROFILE_NAME:-fallback${index}}"
+    _EXIT_REASON="$previous_exit_reason"
+}
+
+RETRY_ATTEMPTS_TOTAL=$((RETRY_MAX_RETRIES + 1))
+RUN_ATTEMPTS_TOTAL=0
+RUN_RETRIES_TOTAL=0
+RUN_FALLBACKS_TOTAL=0
+FALLBACK_USED=no
+ACTIVE_PROFILE_LABEL="${PROFILE_NAME:-primary}"
+FALLBACK_TRAVERSED_PROFILES="$ACTIVE_PROFILE_LABEL"
+_profile_index=0
+_retry_attempt=1
+while true; do
+    # Глобальный номер запуска — одновременно счётчик сводки и монотонный
+    # номер attempt-NNN/. Отображаемый attempt=k/N остаётся per-command.
+    RUN_ATTEMPTS_TOTAL=$((RUN_ATTEMPTS_TOTAL + 1))
+    if (( _retry_attempt > 1 )); then
+        RUN_RETRIES_TOTAL=$((RUN_RETRIES_TOTAL + 1))
+    fi
+    prepare_attempt_resources "$_retry_attempt" "$RUN_ATTEMPTS_TOTAL"
+    run_agent_attempt "$_retry_attempt" "$RETRY_ATTEMPTS_TOTAL"
+
+    if [[ "$_ATTEMPT_OUTCOME" == "success" ]]; then
+        exit 0
+    fi
+    if [[ "$_ATTEMPT_OUTCOME" != "classified_failure" ]]; then
+        # terminal: исход всего запуска (ошибка напечатана, reason установлен).
+        exit 1
+    fi
+
+    if [[ "${_ASSISTANT_ERROR_CODE}" == "insufficient_quota" ]]; then
+        if (( _profile_index + 1 < PROFILE_CHAIN_LENGTH )); then
+            # Общие soft/hard не продлеваются переходом: за пределами бюджета
+            # новая команда не стартует, а запуск завершается таймером скрипта.
+            check_run_time_budget
+
+            _fallback_from="$ACTIVE_PROFILE_LABEL"
+            activate_fallback_profile "$((_profile_index + 1))"
+            _profile_index=$((_profile_index + 1))
+            RUN_FALLBACKS_TOTAL=$((RUN_FALLBACKS_TOTAL + 1))
+            FALLBACK_USED=yes
+            FALLBACK_TRAVERSED_PROFILES+=" → ${ACTIVE_PROFILE_LABEL}"
+
+            # Причина относится к предыдущей команде; prepare_attempt_resources()
+            # следующей попытки очистит её только после всех записей перехода.
+            log_run "fallback_transition from=${_fallback_from} to=${ACTIVE_PROFILE_LABEL} error_class=${_ASSISTANT_ERROR_CLASS} error_code=${_ASSISTANT_ERROR_CODE} text=${_ASSISTANT_ERROR_TEXT:-<empty>}"
+            log_run "Предупреждение: работа продолжается на резервном профиле ${ACTIVE_PROFILE_LABEL}; причина: insufficient_quota"
+            build_runner_command
+            log_run "fallback_profile_active profile=${ACTIVE_PROFILE_LABEL} runner=${RUNNER} provider=${PROVIDER:-<none>} model=${MODEL:-<none>} reasoning=${REASONING:-<none>}"
+            log_run "fallback_runner_cmd: $(redacted_runner_cmd)"
+            echo "Предупреждение: работа продолжается на резервном профиле ${ACTIVE_PROFILE_LABEL}; причина: insufficient_quota" >&2
+            # Промежуточное машинное событие — НЕ _watch_error: запуск ещё может
+            # завершиться успехом на резервной команде.
+            echo "{\"type\":\"_watch_fallback\",\"from\":\"${_fallback_from}\",\"to\":\"${ACTIVE_PROFILE_LABEL}\",\"error_class\":\"${_ASSISTANT_ERROR_CLASS}\",\"error_code\":\"${_ASSISTANT_ERROR_CODE}\",\"attempts_total\":${RUN_ATTEMPTS_TOTAL}}" >&2
+
+            # Новая команда получает полный независимый бюджет повторов 2/3;
+            # глобальные attempts_total и attempt-NNN/ при этом не сбрасываются.
+            _retry_attempt=1
+            continue
+        fi
+
+        if (( PROFILE_CHAIN_LENGTH > 1 )); then
+            # Настроенная цепочка пройдена до конца, последняя команда тоже
+            # отказала по квоте. Последняя классификация остаётся в _watch_error.
+            log_run "fallback_exhausted profiles=${FALLBACK_TRAVERSED_PROFILES} error_class=${_ASSISTANT_ERROR_CLASS} error_code=${_ASSISTANT_ERROR_CODE} text=${_ASSISTANT_ERROR_TEXT:-<empty>}"
+            print_runner_error "fallback_exhausted" 0
+            print_assistant_error_text
+            echo "Резервные профили исчерпаны: ${FALLBACK_TRAVERSED_PROFILES}; последний отказ: insufficient_quota: ${_ASSISTANT_ERROR_TEXT:-<empty>}" >&2
+            _EXIT_REASON="fallback_exhausted"
+            exit 1
+        fi
+
+        # Старой конфигурации без списка резервов — прежний терминальный код.
+        report_assistant_failure 0
+        exit 1
+    fi
+
+    # Остальные неповторяемые отказы ассистента: access_denied, agent_error и
+    # unknown сохраняют прежний agent_error_event без резерва и повторов.
+    case "${_ASSISTANT_ERROR_CODE}" in
+        network_timeout|connection_reset|rate_limit|server_error|overloaded) ;;
+        *)
+            report_assistant_failure 0
+            exit 1
+            ;;
+    esac
+
+    # Временный отказ провайдера: повтор той же команды или исчерпание повторов.
+    if (( _retry_attempt > RETRY_MAX_RETRIES )); then
+        # Исчерпание повторов НЕ является поводом для перехода на резерв,
+        # в том числе когда временный отказ произошёл уже на резервной команде.
+        print_runner_error "provider_retries_exhausted" 0
+        print_assistant_error_text
+        _EXIT_REASON="provider_retries_exhausted"
+        exit 1
+    fi
+
+    # Перед расчётом паузы проверяем тот же общий бюджет, что и перед
+    # переходом; помощник также возвращает hard_remaining/soft_remaining.
+    check_run_time_budget
 
     # Пауза повтора: 2с → 4с (множитель 2), ограничена оставшимся soft/hard-
     # бюджетом. Не используем 2 ** N: на больших WATCH_RETRY_MAX_RETRIES степень
@@ -2237,17 +2368,7 @@ while true; do
 
     # Повторная проверка общего бюджета после паузы: soft/hard — общие на весь
     # запуск; проснувшись за пределами целевого времени, новую попытку не стартуем.
-    now=$(date +%s)
-    if [[ -n "${SOFT_TIMEOUT:-}" && "${WATCH_SOFT_WARN_ONLY:-0}" != "1" ]] && (( now - START_TIME >= SOFT_TIMEOUT )); then
-        echo '{"type":"_watch_timeout","reason":"soft","elapsed":'$((now - START_TIME))',"limit":'${SOFT_TIMEOUT}'}' >&2
-        _EXIT_REASON="soft_timeout"
-        exit 1
-    fi
-    if (( now - START_TIME >= EFFECTIVE_HARD )); then
-        echo '{"type":"_watch_timeout","reason":"hard","elapsed":'$((now - START_TIME))',"limit":'${EFFECTIVE_HARD}'}' >&2
-        _EXIT_REASON="hard_timeout"
-        exit 1
-    fi
+    check_run_time_budget
 
     _retry_attempt=$((_retry_attempt + 1))
 done
