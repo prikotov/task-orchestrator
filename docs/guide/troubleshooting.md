@@ -279,7 +279,7 @@ Circuit breaker is open for runner "pi". CircuitBreaker(state=open, failures=5/5
    (`reason=network_wait`); страховка — soft/hard. По stall снимаются только
    реально зависшие процессы (idle без сетевого ожидания; строгий
    `WATCH_STALL_RESPECT_LIVENESS=0` — без исключений). Контекст:
-   [техдолг stall-kill](../../todo/TASK-techdebt-watch-subagent-stall-kill-live-run.todo.md).
+   [техдолг stall-kill](../../todo/done/TASK-techdebt-watch-subagent-stall-kill-live-run.todo.md).
 5. Автоматическая классификация работает по последнему `message_end`
    ассистента pi. Для codex/generic похожий текст в stderr не активирует
    цепочку.

@@ -204,7 +204,7 @@ epoll — у ребёнка). Живой раннер в сетевом ожид
 > закрыто. По stall теперь терминируются только реально зависшие процессы
 > (idle без признака сетевого ожидания) и строгое
 > `WATCH_STALL_RESPECT_LIVENESS=0`. Контекст —
-> [техдолг stall-kill](../../../../todo/TASK-techdebt-watch-subagent-stall-kill-live-run.todo.md).
+> [техдолг stall-kill](../../../../todo/done/TASK-techdebt-watch-subagent-stall-kill-live-run.todo.md).
 
 ## Диагностика
 
@@ -350,7 +350,7 @@ soft/hard-таймеры включают все попытки, переход�
 в `text`, `tools`, `files` вывод строится только по успешной попытке.
 
 Ограничение raw-стрима (диспозиция
-[TASK-techdebt-watch-subagent-stall-kill-live-run](../../../../todo/TASK-techdebt-watch-subagent-stall-kill-live-run.todo.md)):
+[TASK-techdebt-watch-subagent-stall-kill-live-run](../../../../todo/done/TASK-techdebt-watch-subagent-stall-kill-live-run.todo.md)):
 в `raw` транслируются только события, прочитанные основным циклом (read-цикл).
 События, которые после выхода read-цикла потребляет дренаж `wait_agent`
 (финализация раннера после `agent_end`; редкий ранний выход цикла при живом
