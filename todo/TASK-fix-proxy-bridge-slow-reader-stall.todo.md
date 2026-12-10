@@ -2,7 +2,7 @@
 type: fix
 created: 2026-12-06 02:55:45 (1796525745)
 due: 
-started: 
+started: 2026-12-10 07:10:09 (1796886609)
 completed: 
 cancelled: 
 value: V2
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: 
 author: Тимлид Алекс (pi@glm-5.4~high)
-assignee: Бэкендер Левша (pi)
+assignee: Бэкендер Левша (pi@glm-5.3-flash~high)
 consultants: ["Тестировщик Бэка Хаус (pi)", "Ревьювер Бэка Пуаро (pi)"]
 reviewer: Ревьювер Бэка Пуаро (pi)
 approver: Тимлид Алекс (pi@glm-5.4~high)
 informed: []
 branch: 
 pr: 
-status: todo
+status: in_progress
 ---
 ---
 
