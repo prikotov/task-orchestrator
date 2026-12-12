@@ -116,6 +116,22 @@ command_profiles:
       - "@system-prompt"
       - --append-system-prompt
       - "@append-system-prompt"
+  qwen_max_high:
+    command:
+      - pi
+      - --mode
+      - json
+      - -p
+      - --provider
+      - qwen-token-plan-individual
+      - --model
+      - qwen4-max
+      - --thinking
+      - high
+      - --system-prompt
+      - "@system-prompt"
+      - --append-system-prompt
+      - "@append-system-prompt"
   qwen_max_xhigh:
     command:
       - pi
@@ -154,7 +170,13 @@ roles:
   system_architect_gandalf:
     prompt_file: docs/agents/roles/team/system_architect_gandalf.ru.md
     system_prompt_file: config/prompts/subagent/base_system.md
-    command_profile: kimi_high
+    # 2026-12-12: архитектор полностью на Qwen4 Max — всегда сильные уровни
+    # (C0 `medium`, база C1–C3 `high`, C4/C5 `xhigh`); Kimi из роли ушла.
+    command_profile: qwen_max_high
+    commands_by_complexity:
+      C0: qwen_max_medium
+      C4: qwen_max_xhigh
+      C5: qwen_max_xhigh
 
   system_architect_loki:
     prompt_file: docs/agents/roles/team/system_architect_loki.ru.md
@@ -166,18 +188,23 @@ roles:
     system_prompt_file: config/prompts/subagent/base_system.md
     command_profile: glm_flash_max
     commands_by_complexity:
+      # Мелкие правки (C0) — flash `high`; экстремальная логика (C5) — Qwen4
+      # Max `xhigh` (разгрузка Kimi, решение 2026-12-12).
       C0: glm_flash_high
-      C5: kimi_high
+      C5: qwen_max_xhigh
 
   backend_developer_tony:
     prompt_file: docs/agents/roles/team/backend_developer_tony.ru.md
     system_prompt_file: config/prompts/subagent/base_system.md
     command_profile: glm_flash_max
     commands_by_complexity:
+      # Мелкие правки (C0/C2) — flash `high`; тяжёлая логика (C4) — flash
+      # `max`; экстремальная (C5) — Qwen4 Max `xhigh` (разгрузка Kimi,
+      # решение 2026-12-12).
       C0: glm_flash_high
       C2: glm_flash_high
       C4: glm_flash_max
-      C5: kimi_high
+      C5: qwen_max_xhigh
 
   code_reviewer_backend_puaro:
     prompt_file: docs/agents/roles/team/code_reviewer_backend_puaro.ru.md
