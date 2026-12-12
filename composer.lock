@@ -7061,16 +7061,16 @@
         },
         {
             "name": "prikotov/coding-standard",
-            "version": "v0.36.0",
+            "version": "v0.36.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/prikotov/coding-standard.git",
-                "reference": "e503346b30d0781870b7fbd0bcf9f52066d3e7b3"
+                "reference": "902f98b6274a3e6571d720e41358f067f45af9c2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/prikotov/coding-standard/zipball/e503346b30d0781870b7fbd0bcf9f52066d3e7b3",
-                "reference": "e503346b30d0781870b7fbd0bcf9f52066d3e7b3",
+                "url": "https://api.github.com/repos/prikotov/coding-standard/zipball/902f98b6274a3e6571d720e41358f067f45af9c2",
+                "reference": "902f98b6274a3e6571d720e41358f067f45af9c2",
                 "shasum": ""
             },
             "require": {
@@ -7185,10 +7185,10 @@
                 "sniffs"
             ],
             "support": {
-                "source": "https://github.com/prikotov/coding-standard/tree/v0.36.0",
+                "source": "https://github.com/prikotov/coding-standard/tree/v0.36.1",
                 "issues": "https://github.com/prikotov/coding-standard/issues"
             },
-            "time": "2026-11-30T12:11:09+00:00"
+            "time": "2026-12-12T11:02:47+00:00"
         },
         {
             "name": "prikotov/git-workflow",
@@ -9506,5 +9506,5 @@
         "ext-zlib": "*"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
