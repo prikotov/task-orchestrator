@@ -170,13 +170,14 @@ roles:
   system_architect_gandalf:
     prompt_file: docs/agents/roles/team/system_architect_gandalf.ru.md
     system_prompt_file: config/prompts/subagent/base_system.md
-    # 2026-12-12: архитектор полностью на Qwen4 Max — всегда сильные уровни
-    # (C0 `medium`, база C1–C3 `high`, C4/C5 `xhigh`); Kimi из роли ушла.
+    # 2026-12-12: архитектор полностью на Qwen4 Max — лесенка C0 `medium`,
+    # C1–C3 `high` (база), C4+ `xhigh`: строка C5 не задаётся — C5 резолвится
+    # в C4 по правилу «ближайший настроенный уровень ниже» (RoleConfigVo);
+    # Kimi из роли ушла.
     command_profile: qwen4_max_high
     commands_by_complexity:
       C0: qwen4_max_medium
       C4: qwen4_max_xhigh
-      C5: qwen4_max_xhigh
 
   system_architect_loki:
     prompt_file: docs/agents/roles/team/system_architect_loki.ru.md
