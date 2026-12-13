@@ -3,7 +3,7 @@ type: docs
 created: 2026-12-10 16:14:38 (1796919278)
 due: 
 started: 2026-12-13 17:22:45 (1797157365)
-completed: 
+completed: 2026-12-13 18:59:39 (1797163179)
 cancelled: 
 value: V2
 complexity: C1
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/docs-align-exception-examples
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/coding-standard/pull/150
+status: done
 ---
 
 # TASK-docs-align-exception-examples: Согласовать смежные примеры с общим правилом исключений
@@ -47,7 +47,7 @@ status: in_progress
 ## 2. Контекст и Границы (Context and Scope)
 - **Где делаем:** `docs/conventions/core-patterns/enum.md`, `docs/conventions/layers/domain/calculator.md`, `docs/conventions/layers/infrastructure/repository.md`, `docs/conventions/layers/presentation/twig-component.md` в исходном пакете `prikotov/coding-standard`.
 - **Текущее состояние:** перечисленные примеры бросают базовое `InvalidArgumentException`; `value-object.md` уже содержит отдельный корректный запрет такого броска для VO.
-- **Критичные конвенции:** [Исключения](../docs/conventions/core-patterns/exception.md), [Value Object](../docs/conventions/core-patterns/value-object.md).
+- **Критичные конвенции:** [Исключения](../../docs/conventions/core-patterns/exception.md), [Value Object](../../docs/conventions/core-patterns/value-object.md).
 - **Границы (Out of Scope):** массовая замена существующих бросков в коде `src/`, `apps/console/` и тестах; изменение правила границы CLI.
 
 ## 3. Требования, MoSCoW (Requirements)
@@ -85,9 +85,16 @@ php vendor/bin/todo-md validate TASK-docs-align-exception-examples --strict
 
 ## 9. Комментарии (Comments)
 - Задача создана по рекомендации Локи №4. Пять тестовых перехватов относятся к отдельному статусу тестового кода и здесь не рассматриваются.
+- Перекрёстные ссылки на задачи техдолга (созданы в пакете `prikotov/coding-standard` по решениям архитектора из отчёта `docs/agents/reports/system-architect/2026-12-13_18-38_task-docs-align-exception-examples-decisions.md`):
+  - Контракт и правила поиска сущности по идентификатору (`getById`) не описывают ошибку «не передан ни ID, ни UUID» — `TASK-docs-repository-getbyid-contract` (`coding-standard/todo/`, приоритет P1; вопрос Q6/F5 отчёта).
+  - Пример калькулятора не компилируется (обращение к несуществующей переменной) и не соответствует требованию `readonly` — `TASK-docs-calculator-example-fix` (`coding-standard/todo/`, P2; вопрос Q4/F3 отчёта).
+  - Пример обработки `\ValueError` теряет исходную ошибку и оформлен не по формату пакета — `TASK-docs-enum-valueerror-example` (`coding-standard/todo/`, P2; находка Q8a отчёта).
+  - Мелкие противоречия смежных конвенций (два варианта `StatusBadge`, стиль полного примера репозитория, шаблон расположения исключений) — `TASK-docs-conventions-minor-alignment` (`coding-standard/todo/backlog/`, P3; находки Q8c–Q8e отчёта).
 
 ## История изменений (Change History)
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-10 16:14:38 (1796919278) | Архитектор Гэндальф (pi@k3.1-pro~high) | Создание задачи |
 | 2026-12-10 16:16:53 (1796919413) | Архитектор Гэндальф (pi@k3.1-pro~high) | Заполнена постановка согласования смежных примеров исключений |
+| 2026-12-13 18:59:39 (1797163179) | Тимлид Алекс (pi) | Задача выполнена: 4 примера согласованы с правилом исключений (категории утверждены архитектором), F1/F2/F4 исправлены в ветке, F3/F5 и находки Q8 закрыты 4 задачами техдолга пакета; PR prikotov/coding-standard#150; полное и верификационное ревью — APPROVE; проверки зелёные |
+| 2026-12-13 11:51:39 (1797162699) | Технический писатель Гермиона (pi) | Добавлены перекрёстные ссылки на 4 задачи техдолга пакета coding-standard по решениям архитектора (отчёт 2026-12-13_18-38) |
