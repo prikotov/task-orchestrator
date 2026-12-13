@@ -65,12 +65,12 @@ final class AgentRunCommandProfileIntegrationTest extends TestCase
 {
     private const string PROJECT_ROOT = __DIR__ . '/../../..';
 
-    /** Роль host-конфига с командным профилем glm_flash_high. */
+    /** Роль host-конфига с командным профилем qwen4_max_high. */
     private const string ROLE = 'team_lead_alex';
 
-    /** Команда профиля glm_flash_high из config/chains.yaml (до подстановки слотов). */
-    private const array GLM_FLASH_HIGH_PROFILE_PREFIX = [
-        'pi', '--mode', 'json', '-p', '--provider', 'zai', '--model', 'glm-5.3-flash', '--thinking', 'high',
+    /** Команда профиля qwen4_max_high из config/chains.yaml (до подстановки слотов). */
+    private const array ROLE_COMMAND_PROFILE_PREFIX = [
+        'pi', '--mode', 'json', '-p', '--provider', 'qwen-token-plan-individual', '--model', 'qwen4-max', '--thinking', 'high',
     ];
 
     private ?ChainRunRequestVo $capturedChainRequest = null;
@@ -102,9 +102,9 @@ final class AgentRunCommandProfileIntegrationTest extends TestCase
         $command = $this->capturedChainRequest->getCommand();
         self::assertNotSame([], $command, 'пустая команда — раннер не получит профиль');
         self::assertSame(
-            self::GLM_FLASH_HIGH_PROFILE_PREFIX,
-            array_slice($command, 0, count(self::GLM_FLASH_HIGH_PROFILE_PREFIX)),
-            'argv начинается с команды профиля glm_flash_high (не pi-дефолт)',
+            self::ROLE_COMMAND_PROFILE_PREFIX,
+            array_slice($command, 0, count(self::ROLE_COMMAND_PROFILE_PREFIX)),
+            'argv начинается с команды профиля qwen4_max_high (не pi-дефолт)',
         );
         self::assertSame('pi', $this->capturedChainRequest->getRunnerName());
         self::assertSame(
@@ -122,9 +122,9 @@ final class AgentRunCommandProfileIntegrationTest extends TestCase
         self::assertCount(1, $this->builtArgv);
         $argv = $this->builtArgv[0];
         self::assertSame(
-            self::GLM_FLASH_HIGH_PROFILE_PREFIX,
-            array_slice($argv, 0, count(self::GLM_FLASH_HIGH_PROFILE_PREFIX)),
-            'финальный argv сохраняет префикс профиля: provider zai, model glm-5.3-flash, thinking high',
+            self::ROLE_COMMAND_PROFILE_PREFIX,
+            array_slice($argv, 0, count(self::ROLE_COMMAND_PROFILE_PREFIX)),
+            'финальный argv сохраняет префикс профиля: provider qwen-token-plan-individual, model qwen4-max, thinking high',
         );
         self::assertContains('--provider', $argv, 'в pi-дефолте (['."'pi','--mode','json','-p'".']) --provider не было');
 
@@ -142,7 +142,7 @@ final class AgentRunCommandProfileIntegrationTest extends TestCase
         // Ровно один --model — из профиля (model из запроса не доставляется).
         self::assertSame(1, count(array_keys($argv, '--model', true)));
         $modelIdx = (int) array_search('--model', $argv, true);
-        self::assertSame('glm-5.3-flash', $argv[$modelIdx + 1]);
+        self::assertSame('qwen4-max', $argv[$modelIdx + 1]);
 
         // Пользовательский промпт — последний позиционный аргумент (профиль без слота @user-prompt).
         $last = end($argv);
@@ -179,7 +179,7 @@ final class AgentRunCommandProfileIntegrationTest extends TestCase
 
         self::assertSame(1, $exitCode);
         self::assertStringContainsString("--model 'claude-4' не совпадает", $this->normalizedDisplay($tester->getDisplay()));
-        self::assertStringContainsString("('glm-5.3-flash')", $this->normalizedDisplay($tester->getDisplay()));
+        self::assertStringContainsString("('qwen4-max')", $this->normalizedDisplay($tester->getDisplay()));
         self::assertSame([], $this->builtArgv, 'fail-fast до старта агента');
     }
 
