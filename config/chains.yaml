@@ -183,6 +183,11 @@ roles:
     prompt_file: docs/agents/roles/team/system_architect_loki.ru.md
     system_prompt_file: config/prompts/subagent/base_system.md
     command_profile: mimo_pro_high
+    commands_by_complexity:
+      # C4/C5 — Kimi как альтернативное мнение (решение 2026-12-12): строка
+      # C5 не задаётся — C5 резолвится в C4 по правилу «ближайший настроенный
+      # уровень ниже» (RoleConfigVo).
+      C4: kimi_high
 
   backend_developer_levsha:
     prompt_file: docs/agents/roles/team/backend_developer_levsha.ru.md
@@ -200,12 +205,12 @@ roles:
     command_profile: glm_flash_max
     commands_by_complexity:
       # Мелкие правки (C0/C2) — flash `high`; тяжёлая логика (C4) — flash
-      # `max`; экстремальная (C5) — Qwen4 Max `xhigh` (разгрузка Kimi,
-      # решение 2026-12-12).
+      # `max`; экстремальная (C5) — Kimi как альтернативное мнение
+      # (решение 2026-12-12).
       C0: glm_flash_high
       C2: glm_flash_high
       C4: glm_flash_max
-      C5: qwen4_max_xhigh
+      C5: kimi_high
 
   code_reviewer_backend_puaro:
     prompt_file: docs/agents/roles/team/code_reviewer_backend_puaro.ru.md
