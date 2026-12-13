@@ -2,7 +2,7 @@
 type: docs
 created: 2026-12-10 16:14:38 (1796919278)
 due: 
-started: 
+started: 2026-12-13 17:22:45 (1797157365)
 completed: 
 cancelled: 
 value: V2
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: 
 author: Архитектор Гэндальф (pi@k3.1-pro~high)
-assignee: 
-consultants: []
+assignee: Технический писатель Гермиона (pi)
+consultants: [Архитектор Гэндальф (pi@k3.1-pro~high)]
 reviewer: 
 approver: 
 informed: []
-branch: 
+branch: task/docs-align-exception-examples
 pr: 
-status: todo
+status: in_progress
 ---
 
 # TASK-docs-align-exception-examples: Согласовать смежные примеры с общим правилом исключений
