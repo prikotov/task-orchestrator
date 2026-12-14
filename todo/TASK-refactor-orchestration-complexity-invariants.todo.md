@@ -2,7 +2,7 @@
 type: refactor
 created: 2026-12-05 12:04:56 (1796472296)
 due: 
-started: 
+started: 2026-12-14 23:01:31
 completed: 
 cancelled: 
 value: V2
@@ -18,9 +18,9 @@ consultants: ["Архитектор Локи (pi@mimo-v2.6-pro~high)", "Тимл
 reviewer: 
 approver: 
 informed: []
-branch: 
+branch: task/orchestration-complexity-invariants
 pr: 
-status: todo
+status: in_progress
 ---
 
 # TASK-refactor-orchestration-complexity-invariants: Гарантировать явный уровень сложности типами модулей ChainExecution и DynamicLoop
@@ -178,3 +178,4 @@ make md-links
 | :--- | :--- | :--- |
 | 2026-12-05 12:04:56 (1796472296) | Аналитик Шерлок (pi@mimo-v2.6-pro~high) | Создание задачи |
 | 2026-12-05 13:54:17 (1796478857) | Аналитик Шерлок (pi@mimo-v2.6-pro~high) | Дополнение раздела 2 находками ревью (Локи №4, №7; Пуаро R-2): тест complexityDefaultsToC3 переписать тестом отказа, согласовать VALUE_REQUIRED/VALUE_OPTIONAL у --task-id, решить строгий разбор front matter и регистр значения complexity; источники добавлены в раздел 8 |
+| 2026-12-14 23:01:31 | Тимлид Алекс (pi@glm-5.3-flash) | Старт работ по подтверждению владельца: status in_progress, ветка task/orchestration-complexity-invariants |
