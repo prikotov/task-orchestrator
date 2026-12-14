@@ -37,7 +37,7 @@ final class ChainExecutionDefinitionMapperServiceTest extends TestCase
         $chain = $this->createStaticChain();
         $mapper = new ChainExecutionDefinitionMapperService($this->createQueryBus($chain));
 
-        $config = $mapper->mapStaticChain($chain);
+        $config = $mapper->mapStaticChain($chain, 3);
 
         self::assertSame(['--model', 'base'], $config->getRoleConfig('analyst')?->getCommand());
     }

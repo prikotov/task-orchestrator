@@ -42,9 +42,9 @@ final readonly class StaticExecutionStrategyService implements StaticExecutionSt
     {
         $config = $this->chainProvider->loadStaticChainConfig(
             $chainInfo->getName(),
-            // C3 — дефолтная сложность (единый контракт с навыком run-subagent);
-            // совпадает с int $complexity = 3 в ChainDefinitionProviderInterface.
-            $command->complexity ?? 3,
+            $command->complexity ?? throw new LogicException(
+                'Complexity is not set for a new chain start; OrchestrateChainCommandHandler must reject it before execution.',
+            ),
         );
 
         $result = $this->staticChainExecutor->execute(

@@ -480,6 +480,24 @@ final class ConditionalExecutionStrategyTest extends TestCase
         $this->assertTrue($result->stepResults[0]->timedOut);
     }
 
+    // ─── execute() — complexity invariant ─────────────────────────────
+
+    public function testExecuteWithoutComplexityThrowsBeforeProviderCall(): void
+    {
+        // Инвариант «сложность задаётся явно»: прямой вызов стратегии без уровня
+        // отклоняется, подстановка дефолта запрещена — провайдер не вызывается.
+        $this->chainProvider->expects(self::never())->method('loadConditionalChainConfig');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Complexity is not set for a new chain start; OrchestrateChainCommandHandler must reject it before execution.');
+
+        $chainInfo = new ExecutionChainInfoVo('test-chain', ChainExecutionTypeEnum::conditionalType);
+        $this->strategy->execute($chainInfo, new OrchestrateChainCommand(
+            chainName: 'test-chain',
+            task: 'test task',
+        ));
+    }
+
     // ─── execute() — custom timeout from command ──────────────────────
 
     public function testCustomTimeoutFromCommand(): void
@@ -489,6 +507,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
             chainName: 'test-chain',
             task: 'test task',
             timeout: 600,
+            complexity: 3,
         );
 
         $config = $this->createConfigFromSteps([
@@ -568,6 +587,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
         return new OrchestrateChainCommand(
             chainName: 'test-chain',
             task: 'test task',
+            complexity: 3,
         );
     }
 }

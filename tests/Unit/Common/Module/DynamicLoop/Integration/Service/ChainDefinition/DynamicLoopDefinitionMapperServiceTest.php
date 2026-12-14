@@ -44,7 +44,7 @@ final class DynamicLoopDefinitionMapperServiceTest extends TestCase
         $chain = $this->createDynamicChain();
         $mapper = new DynamicLoopDefinitionMapperService($this->createQueryBus($chain));
 
-        $config = $mapper->map($chain);
+        $config = $mapper->map($chain, 3);
 
         self::assertSame(['--model', 'base'], $config->getRoleConfigs()['analyst']->getCommand());
     }

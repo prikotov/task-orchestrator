@@ -46,9 +46,9 @@ final readonly class ConditionalExecutionStrategyService implements ConditionalE
     {
         $config = $this->chainProvider->loadConditionalChainConfig(
             $chainInfo->getName(),
-            // C3 — дефолтная сложность (единый контракт с навыком run-subagent);
-            // совпадает с int $complexity = 3 в ChainDefinitionProviderInterface.
-            $command->complexity ?? 3,
+            $command->complexity ?? throw new LogicException(
+                'Complexity is not set for a new chain start; OrchestrateChainCommandHandler must reject it before execution.',
+            ),
         );
         $steps = $config->getSteps();
         $timeout = $command->timeout ?? $config->getTimeout() ?? self::DEFAULT_CONDITIONAL_TIMEOUT;

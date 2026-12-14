@@ -65,7 +65,7 @@ final readonly class ChainExecutionDefinitionMapperService implements ChainExecu
     }
 
     #[Override]
-    public function loadStaticChainConfig(string $chainName, int $complexity = 3): ExecutionStaticChainConfigVo
+    public function loadStaticChainConfig(string $chainName, int $complexity): ExecutionStaticChainConfigVo
     {
         $chain = $this->queryBus->query(new LoadRawChainQuery($chainName));
         assert($chain instanceof StaticChainDefinitionVo);
@@ -74,7 +74,7 @@ final readonly class ChainExecutionDefinitionMapperService implements ChainExecu
     }
 
     #[Override]
-    public function loadConditionalChainConfig(string $chainName, int $complexity = 3): ExecutionConditionalChainConfigVo
+    public function loadConditionalChainConfig(string $chainName, int $complexity): ExecutionConditionalChainConfigVo
     {
         $chain = $this->queryBus->query(new LoadRawChainQuery($chainName));
         assert($chain instanceof ConditionalChainDefinitionVo);
@@ -86,7 +86,7 @@ final readonly class ChainExecutionDefinitionMapperService implements ChainExecu
      * Маппит StaticChainDefinitionVo → ExecutionStaticChainConfigVo.
      */
     #[Override]
-    public function mapStaticChain(StaticChainDefinitionVo $chain, int $complexity = 3): ExecutionStaticChainConfigVo
+    public function mapStaticChain(StaticChainDefinitionVo $chain, int $complexity): ExecutionStaticChainConfigVo
     {
         $shared = $chain->getSharedDefinition();
 
@@ -105,7 +105,7 @@ final readonly class ChainExecutionDefinitionMapperService implements ChainExecu
      * Маппит ConditionalChainDefinitionVo → ExecutionConditionalChainConfigVo.
      */
     #[Override]
-    public function mapConditionalChain(ConditionalChainDefinitionVo $chain, int $complexity = 3): ExecutionConditionalChainConfigVo
+    public function mapConditionalChain(ConditionalChainDefinitionVo $chain, int $complexity): ExecutionConditionalChainConfigVo
     {
         $shared = $chain->getSharedDefinition();
 

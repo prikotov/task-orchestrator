@@ -28,11 +28,11 @@ final readonly class OrchestrateChainCommand
         /**
          * Сложность задачи уровнем 0–5 (C0–C5) или null, если CLI не задал её явно.
          *
-         * Для нового запуска CLI всегда передаёт резолвнутый int и валидирует
-         * наличие источника уровня до вызова Application (явная --complexity или
-         * поле complexity файла --task-id; без источника — ошибка валидации CLI,
-         * см. OrchestrateCommand::resolveComplexity()). Дефолта уровня нет.
-         * null допустим только при resume: DynamicExecutionStrategy::resume() берёт
+         * Инвариант «новый запуск ⇒ уровень задан» охраняет Application-граница:
+         * OrchestrateChainCommandHandler::__invoke() первым действием (до загрузки
+         * цепочки и диспетчеризации стратегии) отклоняет связку
+         * resumeDir === null && complexity === null (MissingComplexityException).
+         * null законен только при resume: DynamicExecutionStrategy::resume() берёт
          * сложность из session.json (обязательное поле complexity,
          * DynamicLoopSessionStateVo::getComplexity(); session.json без поля
          * отклоняется ChainSessionWriter::resumeSession()). Явная --complexity

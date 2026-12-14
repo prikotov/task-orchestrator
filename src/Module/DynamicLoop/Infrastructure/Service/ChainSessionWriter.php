@@ -34,7 +34,7 @@ final class ChainSessionWriter
     /** @var array<string, mixed> */
     private array $invocation = [];
     private ?DynamicLoopBudgetVo $budget = null;
-    private int $complexity = DynamicLoopSessionStateVo::DEFAULT_COMPLEXITY;
+    private ?int $complexity = null;
     private ?DynamicLoopSessionStateVo $resumedState = null;
 
     public function __construct(
@@ -393,6 +393,10 @@ final class ChainSessionWriter
      */
     private function writeSessionJson(string $status, int $completedSteps, string $reason = ''): void
     {
+        if ($this->complexity === null) {
+            throw new RuntimeException('No active session. Call startSession() first.');
+        }
+
         $now = (new DateTimeImmutable('now'))->format('Y-m-d\TH:i:sP');
         $rounds = [];
         foreach ($this->roundFiles as $step => $files) {

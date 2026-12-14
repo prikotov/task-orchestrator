@@ -83,6 +83,7 @@ final class StaticExecutionStrategyTest extends TestCase
         $result = $this->strategy->execute($chainInfo, new OrchestrateChainCommand(
             chainName: 'static-test',
             task: 'Do work',
+            complexity: 3,
         ));
 
         self::assertInstanceOf(OrchestrateChainResultDto::class, $result);
@@ -121,6 +122,7 @@ final class StaticExecutionStrategyTest extends TestCase
         $this->strategy->execute($chainInfo, new OrchestrateChainCommand(
             chainName: 'static-test',
             task: 'Do work',
+            complexity: 3,
         ));
 
         // Assert: chain.timeout применяется, а не затирается hard default 300.
@@ -158,6 +160,7 @@ final class StaticExecutionStrategyTest extends TestCase
             chainName: 'static-test',
             task: 'Do work',
             timeout: 100,
+            complexity: 3,
         ));
 
         // Assert: явный CLI timeout побеждает chain config.
@@ -194,6 +197,7 @@ final class StaticExecutionStrategyTest extends TestCase
         $this->strategy->execute($chainInfo, new OrchestrateChainCommand(
             chainName: 'static-test',
             task: 'Do work',
+            complexity: 3,
         ));
 
         // Assert: hard default static-стратегии = 600 (back-compat; intended 300 → follow-up).
@@ -235,6 +239,23 @@ final class StaticExecutionStrategyTest extends TestCase
             chainName: 'static-test',
             task: 'Do work',
             complexity: 4,
+        ));
+    }
+
+    #[Test]
+    public function executeWithoutComplexityThrowsBeforeProviderCall(): void
+    {
+        // Инвариант «сложность задаётся явно»: прямой вызов стратегии без уровня
+        // отклоняется, подстановка дефолта запрещена — провайдер не вызывается.
+        $this->chainProvider->expects(self::never())->method('loadStaticChainConfig');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Complexity is not set for a new chain start; OrchestrateChainCommandHandler must reject it before execution.');
+
+        $chainInfo = new ExecutionChainInfoVo('static-test', ChainExecutionTypeEnum::staticType);
+        $this->strategy->execute($chainInfo, new OrchestrateChainCommand(
+            chainName: 'static-test',
+            task: 'Do work',
         ));
     }
 

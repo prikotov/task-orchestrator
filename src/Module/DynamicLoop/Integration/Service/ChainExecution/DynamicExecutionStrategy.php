@@ -22,7 +22,6 @@ use TaskOrchestrator\Common\Module\DynamicLoop\Domain\Service\Session\DynamicLoo
 use TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject\DynamicLoopConfigVo;
 use TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject\DynamicLoopContextVo;
 use TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject\DynamicLoopResultVo;
-use TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject\DynamicLoopSessionStateVo;
 use TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject\DynamicRoundResultVo;
 
 /**
@@ -56,7 +55,9 @@ final readonly class DynamicExecutionStrategy implements ExecutionStrategyInterf
     #[Override]
     public function execute(ExecutionChainInfoVo $chainInfo, OrchestrateChainCommand $command): OrchestrateChainResultDto
     {
-        $complexity = $command->complexity ?? DynamicLoopSessionStateVo::DEFAULT_COMPLEXITY;
+        $complexity = $command->complexity ?? throw new LogicException(
+            'Complexity is not set for a new chain start; OrchestrateChainCommandHandler must reject it before execution.',
+        );
         $config = $this->chainProvider->loadDynamicChainConfig($chainInfo->getName(), $complexity);
 
         $facilitatorRole = $command->facilitator ?? $config->getFacilitator();

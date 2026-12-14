@@ -13,8 +13,8 @@ use TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject\ExecutionSt
  *
  * Реализация (ChainExecutionDefinitionMapper) находится в Integration-слое
  * и маппит ChainDefinition VO → Execution VO. Сложность задачи задаётся на CLI/Application
- * границе и передаётся готовым значением: отклонения commands_by_complexity применяются
- * при маппинге, до запуска любого агента. По умолчанию — C3.
+ * границе и передаётся готовым обязательным значением уровнем 0–5 (C0–C5):
+ * отклонения commands_by_complexity применяются при маппинге, до запуска любого агента.
  */
 interface ChainDefinitionProviderInterface
 {
@@ -28,18 +28,16 @@ interface ChainDefinitionProviderInterface
     /**
      * Загружает конфигурацию static-цепочки по имени.
      *
-     * @param int $complexity готовая сложность задачи уровнем 0–5 (C0–C5):
-     *        отклонения commands_by_complexity применяются к командам ролей при маппинге
-     *        (по умолчанию C3; дефолт подставляет CLI-граница agent:orchestrate).
+     * @param int $complexity готовая сложность задачи уровнем 0–5 (C0–C5), обязательная:
+     *        отклонения commands_by_complexity применяются к командам ролей при маппинге.
      */
-    public function loadStaticChainConfig(string $chainName, int $complexity = 3): ExecutionStaticChainConfigVo;
+    public function loadStaticChainConfig(string $chainName, int $complexity): ExecutionStaticChainConfigVo;
 
     /**
      * Загружает конфигурацию conditional-цепочки по имени.
      *
-     * @param int $complexity готовая сложность задачи уровнем 0–5 (C0–C5):
-     *        отклонения commands_by_complexity применяются к командам ролей при маппинге
-     *        (по умолчанию C3; дефолт подставляет CLI-граница agent:orchestrate).
+     * @param int $complexity готовая сложность задачи уровнем 0–5 (C0–C5), обязательная:
+     *        отклонения commands_by_complexity применяются к командам ролей при маппинге.
      */
-    public function loadConditionalChainConfig(string $chainName, int $complexity = 3): ExecutionConditionalChainConfigVo;
+    public function loadConditionalChainConfig(string $chainName, int $complexity): ExecutionConditionalChainConfigVo;
 }

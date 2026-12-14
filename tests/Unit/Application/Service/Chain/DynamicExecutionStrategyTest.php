@@ -114,6 +114,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'brainstorm',
                 task: 'Design a new system',
+                complexity: 3,
             ),
         );
 
@@ -161,6 +162,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 task: 'Test',
                 facilitator: 'custom_facilitator',
                 maxRounds: 2,
+                complexity: 3,
             ),
         );
 
@@ -205,6 +207,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 chainName: 'dyn-topic',
                 task: 'task text',
                 topic: 'Custom topic',
+                complexity: 3,
             ),
         );
 
@@ -246,6 +249,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'brainstorm',
                 task: 'Test',
+                complexity: 3,
             ),
         );
 
@@ -284,6 +288,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'interrupt',
                 task: 'Test',
+                complexity: 3,
             ),
         );
 
@@ -320,6 +325,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 chainName: 'brainstorm',
                 task: 'Design a system',
                 timeout: 60,
+                complexity: 3,
             ),
         );
 
@@ -365,6 +371,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'timed_chain',
                 task: 'Test',
+                complexity: 3,
             ),
         );
 
@@ -407,6 +414,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 chainName: 'timed_chain',
                 task: 'Test',
                 timeout: 300,
+                complexity: 3,
             ),
         );
 
@@ -448,6 +456,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'no_timeout',
                 task: 'Test',
+                complexity: 3,
             ),
         );
 
@@ -491,6 +500,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'maxtimed_chain',
                 task: 'Test',
+                complexity: 3,
             ),
         );
 
@@ -536,6 +546,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 chainName: 'maxtimed_chain',
                 task: 'Test',
                 maxTime: 900,
+                complexity: 3,
             ),
         );
 
@@ -580,6 +591,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'no_maxtime',
                 task: 'Test',
+                complexity: 3,
             ),
         );
 
@@ -630,6 +642,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'audit-dynamic',
                 task: 'Test',
+                complexity: 3,
             ),
         );
 
@@ -670,6 +683,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 chainName: 'audit-disabled',
                 task: 'Test',
                 noAuditLog: true,
+                complexity: 3,
             ),
         );
 
@@ -700,6 +714,26 @@ final class DynamicExecutionStrategyTest extends TestCase
                 chainName: 'complexity-aware',
                 task: 'Test',
                 complexity: 4,
+            ),
+        );
+    }
+
+    #[Test]
+    public function executeWithoutComplexityThrowsBeforeProviderCall(): void
+    {
+        // Инвариант «сложность задаётся явно»: прямой вызов стратегии без уровня
+        // отклоняется, подстановка дефолта запрещена — сессия не стартует,
+        // провайдер не вызывается.
+        $this->chainProvider->expects(self::never())->method('loadDynamicChainConfig');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Complexity is not set for a new chain start; OrchestrateChainCommandHandler must reject it before execution.');
+
+        $this->strategy->execute(
+            new ExecutionChainInfoVo('brainstorm', ChainExecutionTypeEnum::dynamicType),
+            new OrchestrateChainCommand(
+                chainName: 'brainstorm',
+                task: 'Design a new system',
             ),
         );
     }
@@ -742,6 +776,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 3,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -810,6 +845,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 2,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -890,6 +926,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'brainstorm',
                 task: 'Design a new system',
+                complexity: 3,
             ),
         );
 
@@ -910,6 +947,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 2,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -968,6 +1006,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 2,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -1027,6 +1066,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 2,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -1086,6 +1126,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 2,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -1147,6 +1188,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 2,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -1209,6 +1251,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 2,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -1269,6 +1312,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 3,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
