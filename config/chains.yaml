@@ -47,38 +47,6 @@ command_profiles:
       - "@system-prompt"
       - --append-system-prompt
       - "@append-system-prompt"
-  glm_54_high:
-    command:
-      - pi
-      - --mode
-      - json
-      - -p
-      - --provider
-      - zai
-      - --model
-      - glm-5.4
-      - --thinking
-      - high
-      - --system-prompt
-      - "@system-prompt"
-      - --append-system-prompt
-      - "@append-system-prompt"
-  glm_54_max:
-    command:
-      - pi
-      - --mode
-      - json
-      - -p
-      - --provider
-      - zai
-      - --model
-      - glm-5.4
-      - --thinking
-      - max
-      - --system-prompt
-      - "@system-prompt"
-      - --append-system-prompt
-      - "@append-system-prompt"
   mimo_pro_high:
     command:
       - pi
@@ -260,14 +228,13 @@ roles:
   code_reviewer_backend_puaro:
     prompt_file: docs/agents/roles/team/code_reviewer_backend_puaro.ru.md
     system_prompt_file: config/prompts/subagent/base_system.md
-    # 2026-12-15: zai glm-5.4 (максимальные размышления, контекст 1M) —
-    # уход с перегруженного qwen; модель отлична от исполнителей
-    # (glm-5.3-flash) и от архитектора-верификатора Гэндальфа (qwen4-max).
-    command_profile: glm_54_max
+    # 2026-12-15: zai glm-5.3-flash `max` (директива владельца — только
+    # 5.3-flash, уход с перегруженного qwen; deepseek-профиль снят).
+    command_profile: glm_flash_max
     commands_by_complexity:
       C0: glm_flash_high
-      C4: glm_54_high
-      C5: glm_54_max
+      C4: glm_flash_max
+      C5: glm_flash_max
 
   qa_backend_house:
     prompt_file: docs/agents/roles/team/qa_backend_house.ru.md
