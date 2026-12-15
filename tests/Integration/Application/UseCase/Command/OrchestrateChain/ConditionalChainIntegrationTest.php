@@ -151,6 +151,7 @@ final class ConditionalChainIntegrationTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'conditional_with_quality_gate',
             task: 'Implement feature X',
+            complexity: 3,
         ));
 
         // Assert
@@ -197,6 +198,7 @@ final class ConditionalChainIntegrationTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'conditional_all_skip',
             task: 'Build project',
+            complexity: 3,
         ));
 
         // Assert
@@ -232,6 +234,7 @@ final class ConditionalChainIntegrationTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'conditional_mixed',
             task: 'Mixed chain test',
+            complexity: 3,
         ));
 
         // Assert
@@ -272,6 +275,7 @@ final class ConditionalChainIntegrationTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'conditional_explicit_type',
             task: 'Explicit conditional',
+            complexity: 3,
         ));
 
         // Assert
@@ -303,6 +307,7 @@ final class ConditionalChainIntegrationTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'static_simple',
             task: 'Backwards compat test',
+            complexity: 3,
         ));
 
         // Assert: static chain works as before

@@ -12,9 +12,7 @@ use TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject\ExecutionSt
  * Контракт загрузки конфигурации цепочки из ChainDefinition.
  *
  * Реализация (ChainExecutionDefinitionMapper) находится в Integration-слое
- * и маппит ChainDefinition VO → Execution VO. Сложность задачи задаётся на CLI/Application
- * границе и передаётся готовым значением: отклонения commands_by_complexity применяются
- * при маппинге, до запуска любого агента. По умолчанию — C3.
+ * и маппит ChainDefinition VO → Execution VO.
  */
 interface ChainDefinitionProviderInterface
 {
@@ -28,18 +26,16 @@ interface ChainDefinitionProviderInterface
     /**
      * Загружает конфигурацию static-цепочки по имени.
      *
-     * @param int $complexity готовая сложность задачи уровнем 0–5 (C0–C5):
-     *        отклонения commands_by_complexity применяются к командам ролей при маппинге
-     *        (по умолчанию C3; дефолт подставляет CLI-граница agent:orchestrate).
+     * @param int $complexity уровень сложности 0–5 (C0–C5):
+     *        отклонения commands_by_complexity применяются к командам ролей при маппинге.
      */
-    public function loadStaticChainConfig(string $chainName, int $complexity = 3): ExecutionStaticChainConfigVo;
+    public function loadStaticChainConfig(string $chainName, int $complexity): ExecutionStaticChainConfigVo;
 
     /**
      * Загружает конфигурацию conditional-цепочки по имени.
      *
-     * @param int $complexity готовая сложность задачи уровнем 0–5 (C0–C5):
-     *        отклонения commands_by_complexity применяются к командам ролей при маппинге
-     *        (по умолчанию C3; дефолт подставляет CLI-граница agent:orchestrate).
+     * @param int $complexity уровень сложности 0–5 (C0–C5):
+     *        отклонения commands_by_complexity применяются к командам ролей при маппинге.
      */
-    public function loadConditionalChainConfig(string $chainName, int $complexity = 3): ExecutionConditionalChainConfigVo;
+    public function loadConditionalChainConfig(string $chainName, int $complexity): ExecutionConditionalChainConfigVo;
 }

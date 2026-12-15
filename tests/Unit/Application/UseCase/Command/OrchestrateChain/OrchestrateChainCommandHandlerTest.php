@@ -65,6 +65,7 @@ final class OrchestrateChainCommandHandlerTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'test',
             task: 'Implement feature',
+            complexity: 3,
         ));
 
         self::assertSame($staticResult, $result);
@@ -85,6 +86,7 @@ final class OrchestrateChainCommandHandlerTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'brainstorm',
             task: 'Design a system',
+            complexity: 3,
         ));
 
         self::assertSame($dynamicResult, $result);
@@ -133,6 +135,7 @@ final class OrchestrateChainCommandHandlerTest extends TestCase
         ($handler)(new OrchestrateChainCommand(
             chainName: 'unknown',
             task: 'Test',
+            complexity: 3,
         ));
     }
 }

@@ -108,6 +108,7 @@ final class ResumeDynamicChainIntegrationTest extends TestCase
             completedRounds: 3,
             discussionHistory: 'History of rounds 1-3...',
             facilitatorJournal: 'Journal of rounds 1-3...',
+            complexity: 3,
         ));
 
         // Stub loop runner returns results from round 4 onward
@@ -193,6 +194,7 @@ final class ResumeDynamicChainIntegrationTest extends TestCase
             completedRounds: 5,
             discussionHistory: 'Discussion so far...',
             facilitatorJournal: 'Journal so far...',
+            complexity: 3,
         ));
 
         $this->stubLoopRunner->setResult(new DynamicLoopResultVo(
@@ -238,6 +240,7 @@ final class ResumeDynamicChainIntegrationTest extends TestCase
             completedRounds: 3,
             discussionHistory: 'History...',
             facilitatorJournal: 'Journal...',
+            complexity: 3,
         ));
 
         $this->stubLoopRunner->setResult(new DynamicLoopResultVo(

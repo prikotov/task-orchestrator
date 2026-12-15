@@ -77,6 +77,7 @@ final class RunAgentCommandHandlerTest extends TestCase
         $result = ($this->handler)(new RunAgentCommand(
             role: 'test',
             task: 'Analyze the code',
+            complexity: 3,
         ));
 
         self::assertSame('Analysis complete', $result->outputText);
@@ -108,6 +109,7 @@ final class RunAgentCommandHandlerTest extends TestCase
             model: 'glm-5.3-flash',
             tools: 'read,write',
             workingDir: '/tmp/work',
+            complexity: 3,
         ));
 
         self::assertFalse($result->isError);
@@ -131,6 +133,7 @@ final class RunAgentCommandHandlerTest extends TestCase
             role: 'test',
             task: 'task',
             runner: 'pi',
+            complexity: 3,
         ));
 
         self::assertSame('pi result', $result->outputText);
@@ -169,6 +172,7 @@ final class RunAgentCommandHandlerTest extends TestCase
             role: 'test',
             task: 'task',
             runner: 'pi',
+            complexity: 3,
         ));
     }
 
@@ -185,6 +189,7 @@ final class RunAgentCommandHandlerTest extends TestCase
             role: 'test',
             task: 'task',
             runner: 'codex',
+            complexity: 3,
         ));
     }
 
@@ -201,6 +206,7 @@ final class RunAgentCommandHandlerTest extends TestCase
             role: 'test',
             task: 'task',
             model: 'claude-4',
+            complexity: 3,
         ));
     }
 
@@ -222,6 +228,7 @@ final class RunAgentCommandHandlerTest extends TestCase
             role: 'test',
             task: 'task',
             model: 'claude-4',
+            complexity: 3,
         ));
     }
 
@@ -240,6 +247,7 @@ final class RunAgentCommandHandlerTest extends TestCase
         ($this->handler)(new RunAgentCommand(
             role: 'no_profile_role',
             task: 'task',
+            complexity: 3,
         ));
     }
 
@@ -253,6 +261,7 @@ final class RunAgentCommandHandlerTest extends TestCase
         $result = ($this->handler)(new RunAgentCommand(
             role: 'test',
             task: 'task',
+            complexity: 3,
         ));
 
         self::assertTrue($result->isError);
@@ -279,6 +288,7 @@ final class RunAgentCommandHandlerTest extends TestCase
             role: 'test',
             task: 'task',
             timeout: 600,
+            complexity: 3,
         ));
 
         self::assertFalse($result->isError);
@@ -307,6 +317,7 @@ final class RunAgentCommandHandlerTest extends TestCase
             role: 'test',
             task: 'task',
             timeout: 600,
+            complexity: 3,
         ));
     }
 
@@ -340,23 +351,14 @@ final class RunAgentCommandHandlerTest extends TestCase
     }
 
     #[Test]
-    public function complexityDefaultsToC3(): void
+    public function complexityIsRequired(): void
     {
-        $this->roleProfileProvider
-            ->expects(self::once())
-            ->method('loadRoleProfile')
-            ->with('test', 3)
-            ->willReturn($this->createRoleConfig());
+        $this->expectException(\ArgumentCountError::class);
 
-        $agentRunner = $this->createStub(RunAgentServiceInterface::class);
-        $agentRunner->method('run')->willReturn(ChainRunResultVo::createSuccess(outputText: 'ok'));
-        $this->agentRunner = $agentRunner;
-        $this->handler = new RunAgentCommandHandler($agentRunner, $this->promptProvider, $this->roleProfileProvider);
-
-        ($this->handler)(new RunAgentCommand(
+        new RunAgentCommand(
             role: 'test',
             task: 'task',
-        ));
+        );
     }
 
     #[Test]
@@ -384,6 +386,7 @@ final class RunAgentCommandHandlerTest extends TestCase
         ($this->handler)(new RunAgentCommand(
             role: 'test',
             task: 'task',
+            complexity: 3,
         ));
     }
 
@@ -405,6 +408,7 @@ final class RunAgentCommandHandlerTest extends TestCase
             role: 'test',
             task: 'task',
             previousContext: '{"key":"value"}',
+            complexity: 3,
         ));
 
         self::assertFalse($result->isError);
@@ -427,6 +431,7 @@ final class RunAgentCommandHandlerTest extends TestCase
         $result = ($this->handler)(new RunAgentCommand(
             role: 'test',
             task: 'task',
+            complexity: 3,
         ));
 
         self::assertFalse($result->isError);

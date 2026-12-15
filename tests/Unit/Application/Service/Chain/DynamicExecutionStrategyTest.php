@@ -114,7 +114,9 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'brainstorm',
                 task: 'Design a new system',
+                complexity: 3,
             ),
+            3,
         );
 
         self::assertCount(3, $result->roundResults);
@@ -161,7 +163,9 @@ final class DynamicExecutionStrategyTest extends TestCase
                 task: 'Test',
                 facilitator: 'custom_facilitator',
                 maxRounds: 2,
+                complexity: 3,
             ),
+            3,
         );
 
         self::assertSame('Quick summary', $result->synthesis);
@@ -205,7 +209,9 @@ final class DynamicExecutionStrategyTest extends TestCase
                 chainName: 'dyn-topic',
                 task: 'task text',
                 topic: 'Custom topic',
+                complexity: 3,
             ),
+            3,
         );
 
         self::assertSame('Custom topic', $capturedTopic);
@@ -246,7 +252,9 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'brainstorm',
                 task: 'Test',
+                complexity: 3,
             ),
+            3,
         );
 
         self::assertTrue($startSessionCalled);
@@ -284,7 +292,9 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'interrupt',
                 task: 'Test',
+                complexity: 3,
             ),
+            3,
         );
 
         self::assertTrue($interruptCalled);
@@ -320,7 +330,9 @@ final class DynamicExecutionStrategyTest extends TestCase
                 chainName: 'brainstorm',
                 task: 'Design a system',
                 timeout: 60,
+                complexity: 3,
             ),
+            3,
         );
 
         self::assertNotNull($logCapture);
@@ -365,7 +377,9 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'timed_chain',
                 task: 'Test',
+                complexity: 3,
             ),
+            3,
         );
 
         self::assertSame(600, $capturedTimeout);
@@ -407,7 +421,9 @@ final class DynamicExecutionStrategyTest extends TestCase
                 chainName: 'timed_chain',
                 task: 'Test',
                 timeout: 300,
+                complexity: 3,
             ),
+            3,
         );
 
         self::assertSame(300, $capturedTimeout);
@@ -448,7 +464,9 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'no_timeout',
                 task: 'Test',
+                complexity: 3,
             ),
+            3,
         );
 
         self::assertSame(600, $capturedTimeout);
@@ -491,7 +509,9 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'maxtimed_chain',
                 task: 'Test',
+                complexity: 3,
             ),
+            3,
         );
 
         // Assert: chain.max_time применяется, CLI default его не затирает.
@@ -536,7 +556,9 @@ final class DynamicExecutionStrategyTest extends TestCase
                 chainName: 'maxtimed_chain',
                 task: 'Test',
                 maxTime: 900,
+                complexity: 3,
             ),
+            3,
         );
 
         // Assert: явный CLI maxTime побеждает chain config.
@@ -580,7 +602,9 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'no_maxtime',
                 task: 'Test',
+                complexity: 3,
             ),
+            3,
         );
 
         // Assert: hard default 3600.
@@ -630,7 +654,9 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'audit-dynamic',
                 task: 'Test',
+                complexity: 3,
             ),
+            3,
         );
 
         self::assertSame($auditLogger, $capturedLogger);
@@ -670,7 +696,9 @@ final class DynamicExecutionStrategyTest extends TestCase
                 chainName: 'audit-disabled',
                 task: 'Test',
                 noAuditLog: true,
+                complexity: 3,
             ),
+            3,
         );
 
         self::assertNull($capturedLogger);
@@ -679,8 +707,6 @@ final class DynamicExecutionStrategyTest extends TestCase
     #[Test]
     public function executePassesCommandComplexityToProvider(): void
     {
-        // Сложность из OrchestrateChainCommand доходит до провайдера: отклонения
-        // commands_by_complexity применяются при маппинге, до запуска агента.
         $this->setUpDynamicConfig('complexity-aware', complexity: 4);
 
         $this->dynamicLoopRunner->method('execute')
@@ -701,6 +727,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 task: 'Test',
                 complexity: 4,
             ),
+            4,
         );
     }
 
@@ -742,6 +769,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 3,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -810,6 +838,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 2,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -890,7 +919,9 @@ final class DynamicExecutionStrategyTest extends TestCase
             new OrchestrateChainCommand(
                 chainName: 'brainstorm',
                 task: 'Design a new system',
+                complexity: 3,
             ),
+            3,
         );
 
         // При обычном запуске task уже является темой — дополнения нет.
@@ -910,6 +941,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 2,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -968,6 +1000,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 2,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -1027,6 +1060,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 2,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -1086,6 +1120,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 2,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -1147,6 +1182,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 2,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -1209,6 +1245,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 2,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');
@@ -1269,6 +1306,7 @@ final class DynamicExecutionStrategyTest extends TestCase
             completedRounds: 3,
             discussionHistory: 'History',
             facilitatorJournal: 'Journal',
+            complexity: 3,
         );
 
         $this->sessionLogger->method('resumeSession');

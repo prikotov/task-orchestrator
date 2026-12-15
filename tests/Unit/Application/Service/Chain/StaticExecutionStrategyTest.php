@@ -83,7 +83,8 @@ final class StaticExecutionStrategyTest extends TestCase
         $result = $this->strategy->execute($chainInfo, new OrchestrateChainCommand(
             chainName: 'static-test',
             task: 'Do work',
-        ));
+            complexity: 3,
+        ), 3);
 
         self::assertInstanceOf(OrchestrateChainResultDto::class, $result);
         self::assertCount(1, $result->stepResults);
@@ -121,7 +122,8 @@ final class StaticExecutionStrategyTest extends TestCase
         $this->strategy->execute($chainInfo, new OrchestrateChainCommand(
             chainName: 'static-test',
             task: 'Do work',
-        ));
+            complexity: 3,
+        ), 3);
 
         // Assert: chain.timeout применяется, а не затирается hard default 300.
         self::assertSame(200, $capturedTimeout);
@@ -158,7 +160,8 @@ final class StaticExecutionStrategyTest extends TestCase
             chainName: 'static-test',
             task: 'Do work',
             timeout: 100,
-        ));
+            complexity: 3,
+        ), 3);
 
         // Assert: явный CLI timeout побеждает chain config.
         self::assertSame(100, $capturedTimeout);
@@ -194,7 +197,8 @@ final class StaticExecutionStrategyTest extends TestCase
         $this->strategy->execute($chainInfo, new OrchestrateChainCommand(
             chainName: 'static-test',
             task: 'Do work',
-        ));
+            complexity: 3,
+        ), 3);
 
         // Assert: hard default static-стратегии = 600 (back-compat; intended 300 → follow-up).
         self::assertSame(600, $capturedTimeout);
@@ -219,8 +223,6 @@ final class StaticExecutionStrategyTest extends TestCase
     #[Test]
     public function executePassesCommandComplexityToProvider(): void
     {
-        // Сложность из OrchestrateChainCommand доходит до провайдера: отклонения
-        // commands_by_complexity применяются при маппинге, до запуска агента.
         $chainInfo = new ExecutionChainInfoVo('static-test', ChainExecutionTypeEnum::staticType);
         $config = $this->createStaticConfig();
 
@@ -235,7 +237,7 @@ final class StaticExecutionStrategyTest extends TestCase
             chainName: 'static-test',
             task: 'Do work',
             complexity: 4,
-        ));
+        ), 4);
     }
 
     // --- Helpers ---
