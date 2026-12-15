@@ -3,7 +3,7 @@ type: fix
 created: 2026-12-15 12:07:14 (1797336434)
 due: 
 started: 2026-12-15 12:15:49 (1797336949)
-completed: 
+completed: 2026-12-15 13:24:44 (1797341084)
 cancelled: 
 value: V2
 complexity: C2
@@ -19,8 +19,8 @@ reviewer: Ревьювер Бэка Пуаро (pi)
 approver: 
 informed: []
 branch: task/complexity-input-contract
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/577
+status: done
 ---
 
 # TASK-fix-complexity-input-contract: Единый контракт входа уровня сложности CLI: --task-id, front matter, регистр
@@ -96,18 +96,18 @@ status: in_progress
 
 *   **Прецеденты для переиспользования:**
     - Извлечение блока front matter: `vendor/prikotov/todo-md/src/TodoMd/Parser.php:73` — `parseFrontMatter()` (первая строка `---`, закрывающая строка `---`, разбиение по `\r\n|\r|\n`, `trim()` разделителей) и `removeBom()` (:60). Пакет `prikotov/todo-md` — **require-dev** (`composer.json:34`): в production-код не подключается; реализовать минимальное извлечение блока в резолвере по тому же правилу (алгоритм — прецедент, не зависимость).
-    - Line-safe шаблоны и CRLF: существующие шаблоны `fromTaskFile()` (`[ \t]`, `\r?`) — сохранить внутри блока front matter; история регрессий CR-1/M-1 (пустое поле ≠ «Invalid "---"», CRLF-файл читается) — в [TASK-fix-orchestrate-complexity-required](done/TASK-fix-orchestrate-complexity-required.todo.md).
+    - Line-safe шаблоны и CRLF: существующие шаблоны `fromTaskFile()` (`[ \t]`, `\r?`) — сохранить внутри блока front matter; история регрессий CR-1/M-1 (пустое поле ≠ «Invalid "---"», CRLF-файл читается) — в [TASK-fix-orchestrate-complexity-required](TASK-fix-orchestrate-complexity-required.todo.md).
     - Тестовый хелпер файлов задач: `tests/Unit/Console/Module/Orchestrator/Service/TaskComplexityResolverServiceTest.php:287` — `createTaskFile()` (валидный front matter, подкаталоги todo/, CRLF) — расширить кейсом «поле только в теле».
     - Тесты парсера обёртки: `tests/Integration/Docs/Agents/Skills/RunSubagent/WatchSubagentScriptTest.php` (кейсы файла задачи ~:268-460, включая решение владельца о дефолте C3); `tests/Integration/Docs/Agents/Skills/RunSubagent/ProfileContractEquivalenceTest.php:737` — извлечение встроенного PHP-фрагмента из скрипта.
-    - Матрица «сценарий → код выхода → текст» и приёмочные пробы — образец разделов 3/5/6 [TASK-fix-orchestrate-complexity-required](done/TASK-fix-orchestrate-complexity-required.todo.md).
+    - Матрица «сценарий → код выхода → текст» и приёмочные пробы — образец разделов 3/5/6 [TASK-fix-orchestrate-complexity-required](TASK-fix-orchestrate-complexity-required.todo.md).
 
 *   **Критичные конвенции:**
-    - [Console Command (консольная команда)](../docs/conventions/layers/presentation/console-command.md) — объявление опций, коды выхода, валидация на границе.
-    - [Service (сервис)](../docs/conventions/core-patterns/service.md) — stateless, интерфейс + реализация, DI; резолвер — сервис Presentation-границы, сигнатуры методов не меняются.
+    - [Console Command (консольная команда)](../../docs/conventions/layers/presentation/console-command.md) — объявление опций, коды выхода, валидация на границе.
+    - [Service (сервис)](../../docs/conventions/core-patterns/service.md) — stateless, интерфейс + реализация, DI; резолвер — сервис Presentation-границы, сигнатуры методов не меняются.
 
 *   **Границы (Out of Scope):**
     - Поведение успешных сценариев не меняется, кроме трёх выравниваний (и их синхронного применения к парсеру обёртки). Коды выхода и тексты ошибок существующих сценариев сохраняются; единственное ожидаемое изменение текста — `--task-id` без значения у `agent:run` (M1).
-    - `src/` (Application/Domain/Integration/Infrastructure) не трогаем: инвариант «уровень обязателен» ниже CLI-границы уже закрыт задачей [TASK-refactor-orchestration-complexity-invariants](done/TASK-refactor-orchestration-complexity-invariants.todo.md).
+    - `src/` (Application/Domain/Integration/Infrastructure) не трогаем: инвариант «уровень обязателен» ниже CLI-границы уже закрыт задачей [TASK-refactor-orchestration-complexity-invariants](TASK-refactor-orchestration-complexity-invariants.todo.md).
     - Дефолт уровня сложности в `.env` — отдельный открытый вопрос владельца (раздел 9, «Открытые вопросы»); в Must Have не включён и в этой задаче не реализуется.
     - Умолчание `DEFAULT_TASK_COMPLEXITY = 3` в `watch-subagent.sh` при отсутствии поля (решение владельца 2026-12-06, документировано в `docs/guide/roles.md:203`) — намеренное расхождение, не трогаем.
     - Модель resume (`--resume`, уровень из `session.json`), `--validate-config`, лестница отклонений `RoleConfigVo::resolveCommandByComplexity()`, формат `session.json` — без изменений.
@@ -127,7 +127,7 @@ status: in_progress
 
 ### 🟡 Желательно (Should Have)
 
-- [ ] **S1.** Приёмочные пробы живого CLI (раздел 5) выполнены, фактические коды/тексты зафиксированы в разделе 9 (прецедент — самопроверка исполнителя [TASK-fix-orchestrate-complexity-required](done/TASK-fix-orchestrate-complexity-required.todo.md)).
+- [ ] **S1.** Приёмочные пробы живого CLI (раздел 5) выполнены, фактические коды/тексты зафиксированы в разделе 9 (прецедент — самопроверка исполнителя [TASK-fix-orchestrate-complexity-required](TASK-fix-orchestrate-complexity-required.todo.md)).
 - [ ] **S2.** Замер покрытия изменённых строк резолвера (прецедент — самопроверка №4 той же задачи), число зафиксировать в разделе 9; цель — не ниже 80% по затронутым участкам (правило AGENTS.md).
 
 ### 🟢 Опционально (Could Have)
@@ -157,7 +157,7 @@ status: in_progress
 
 ## 5. Критерии приёмки (Definition of Done)
 
-Пробы выполняются из корня проекта; фикстуры файлов задач создаются во временной директории и передаются через `--working-dir` (прецедент — раздел 6 [TASK-fix-orchestrate-complexity-required](done/TASK-fix-orchestrate-complexity-required.todo.md)). `<ID>` — ID файла-фикстуры.
+Пробы выполняются из корня проекта; фикстуры файлов задач создаются во временной директории и передаются через `--working-dir` (прецедент — раздел 6 [TASK-fix-orchestrate-complexity-required](TASK-fix-orchestrate-complexity-required.todo.md)). `<ID>` — ID файла-фикстуры.
 
 - [ ] `bin/console agent:run -r backend_developer_levsha -t "probe" --task-id` → код **1**, текст `The "--task-id" option requires a value.`; профиль и раннер не стартуют (ожидаемое выравнивание M1).
 - [ ] `bin/console agent:orchestrate "probe" --task-id --dry-run` → код **1**, тот же текст (поведение не изменилось).
@@ -207,19 +207,19 @@ grep -rn "complexityResolver->resolve\|fromTaskFile(" apps/ src/ --include="*.ph
 - **R3. Регрессии разбора.** История CR-1/M-1 (пустое поле давало ложное «Invalid "---"»; CRLF-регрессия после сужения шаблонов) — новое извлечение front matter обязано сохранить line-safe семантики и CRLF внутри блока; страховка — существующие 22 теста `TaskComplexityResolverServiceTest` + новые кейсы M5.
 - **R4. Смена текста ошибки `--task-id` без значения у `agent:run`.** Внешние обёртки/скрипты, ожидающие текст «Complexity is required…» для этого случая, получат ошибку разбора ввода. Известные потребители проверены: `watch-subagent.sh` передаёт `--task-id` со значением и fail-fast валидирует наличие источника уровня раньше; при реализации повторно проверить поиском потребителей.
 - **R5. BOM в файлах из Windows-редакторов.** Строгое определение front matter («первая строка `---`») без обработки BOM дало бы «Missing complexity» на валидном файле — регрессия того же класса, что CRLF (M-1). Обработка BOM по прецеденту `removeBom()` включена в M2, тест — в M5.
-- **Зависимости:** блокирующих нет. Предшественники — [TASK-fix-orchestrate-complexity-required](done/TASK-fix-orchestrate-complexity-required.todo.md) и [TASK-refactor-orchestration-complexity-invariants](done/TASK-refactor-orchestration-complexity-invariants.todo.md) (обе `done`; файлы не пересекаются, очередность не важна — Гэндальф, D5). Открытый вопрос владельца о `.env`-дефолте (раздел 9) эту задачу не блокирует и в её объём не входит.
+- **Зависимости:** блокирующих нет. Предшественники — [TASK-fix-orchestrate-complexity-required](TASK-fix-orchestrate-complexity-required.todo.md) и [TASK-refactor-orchestration-complexity-invariants](TASK-refactor-orchestration-complexity-invariants.todo.md) (обе `done`; файлы не пересекаются, очередность не важна — Гэндальф, D5). Открытый вопрос владельца о `.env`-дефолте (раздел 9) эту задачу не блокирует и в её объём не входит.
 
 ## 8. Источники (Sources)
 
-- [Отчёт проектирования инвариантов — Архитектор Гэндальф, 2026-12-14](../docs/agents/reports/system-architect-gandalf/2026-12-14_23-08_orchestration-complexity-invariants-design.md) — раздел D3.1: все три находки одной задачей, файлы Presentation, рекомендация каноничного верхнего регистра, делегирование окончательного решения исполнителю с ревью.
-- [Ревью CLI-границы — Ревьювер Бэка Пуаро, 2026-12-05](../docs/agents/reports/code-reviewer-backend/2026-12-05_20-29_orchestrate-complexity-required-review.md) — R-2: несимметричный регистр (`--complexity=c2` → отказ; `complexity: c2` в файле → C2), §8.4–8.5: решение не зафиксировано нигде.
-- [Архитектурное ревью — Архитектор Локи, 2026-12-05](../docs/agents/reports/system-architect-loki/2026-12-05_20-29_task-fix-orchestrate-complexity-required-architectural-review.md) — находка №7: `--task-id` `VALUE_OPTIONAL` vs `VALUE_REQUIRED`, поиск `^complexity:` вне front matter.
-- [TASK-fix-orchestrate-complexity-required](done/TASK-fix-orchestrate-complexity-required.todo.md) — решение владельца 2026-12-05 «уровень обязателен на входе», матрица семантики ошибок, история CR-1/M-1, раздел 9 (пересмотры, R-2 вынесен).
-- [TASK-refactor-orchestration-complexity-invariants](done/TASK-refactor-orchestration-complexity-invariants.todo.md) — раздел 2 и «Открытые вопросы»: находки зафиксированы, решение Гэндальфа 2026-12-14 о выносе в эту задачу.
-- [TASK-fix-watch-subagent-task-file-complexity-required](done/TASK-fix-watch-subagent-task-file-complexity-required.todo.md) — решение владельца 2026-12-06: умолчание C3 в обёртке при отсутствии поля (намеренное расхождение, не трогаем).
-- [Конвенция Console Command](../docs/conventions/layers/presentation/console-command.md), [конвенция Service](../docs/conventions/core-patterns/service.md).
-- [docs/guide/cli.md](../docs/guide/cli.md) (:46), [docs/guide/troubleshooting.md](../docs/guide/troubleshooting.md) (:448), [docs/guide/roles.md](../docs/guide/roles.md) (:203) — текущие утверждения о регистре и расхождении обёртки, подлежат актуализации (M6).
-- Правила оформления: [todo/AGENTS.md](AGENTS.md), [руководство по созданию задач](../docs/todo-md/AGENTS_TASK_WRITING_GUIDE.md).
+- [Отчёт проектирования инвариантов — Архитектор Гэндальф, 2026-12-14](../../docs/agents/reports/system-architect-gandalf/2026-12-14_23-08_orchestration-complexity-invariants-design.md) — раздел D3.1: все три находки одной задачей, файлы Presentation, рекомендация каноничного верхнего регистра, делегирование окончательного решения исполнителю с ревью.
+- [Ревью CLI-границы — Ревьювер Бэка Пуаро, 2026-12-05](../../docs/agents/reports/code-reviewer-backend/2026-12-05_20-29_orchestrate-complexity-required-review.md) — R-2: несимметричный регистр (`--complexity=c2` → отказ; `complexity: c2` в файле → C2), §8.4–8.5: решение не зафиксировано нигде.
+- [Архитектурное ревью — Архитектор Локи, 2026-12-05](../../docs/agents/reports/system-architect-loki/2026-12-05_20-29_task-fix-orchestrate-complexity-required-architectural-review.md) — находка №7: `--task-id` `VALUE_OPTIONAL` vs `VALUE_REQUIRED`, поиск `^complexity:` вне front matter.
+- [TASK-fix-orchestrate-complexity-required](TASK-fix-orchestrate-complexity-required.todo.md) — решение владельца 2026-12-05 «уровень обязателен на входе», матрица семантики ошибок, история CR-1/M-1, раздел 9 (пересмотры, R-2 вынесен).
+- [TASK-refactor-orchestration-complexity-invariants](TASK-refactor-orchestration-complexity-invariants.todo.md) — раздел 2 и «Открытые вопросы»: находки зафиксированы, решение Гэндальфа 2026-12-14 о выносе в эту задачу.
+- [TASK-fix-watch-subagent-task-file-complexity-required](TASK-fix-watch-subagent-task-file-complexity-required.todo.md) — решение владельца 2026-12-06: умолчание C3 в обёртке при отсутствии поля (намеренное расхождение, не трогаем).
+- [Конвенция Console Command](../../docs/conventions/layers/presentation/console-command.md), [конвенция Service](../../docs/conventions/core-patterns/service.md).
+- [docs/guide/cli.md](../../docs/guide/cli.md) (:46), [docs/guide/troubleshooting.md](../../docs/guide/troubleshooting.md) (:448), [docs/guide/roles.md](../../docs/guide/roles.md) (:203) — текущие утверждения о регистре и расхождении обёртки, подлежат актуализации (M6).
+- Правила оформления: [todo/AGENTS.md](../AGENTS.md), [руководство по созданию задач](../../docs/todo-md/AGENTS_TASK_WRITING_GUIDE.md).
 
 ## 9. Комментарии (Comments)
 
@@ -271,3 +271,4 @@ grep -rn "complexityResolver->resolve\|fromTaskFile(" apps/ src/ --include="*.ph
 | :--- | :--- | :--- |
 | 2026-12-15 12:07:14 (1797336434) | Аналитик Шерлок (pi@qwen4-max~high) | Создание задачи |
 | 2026-12-15 12:12:40 (1797336760) | Аналитик Шерлок (pi@qwen4-max~high) | Постановка заполнена: три находки ревью CLI-границы (Локи №7, Пуаро R-2; решение Гэндальфа D3.1 — одной задачей); инвентарь перепроверен поиском и живыми пробами 2026-12-15; обнаружена декларация дословной идентичности парсера watch-subagent.sh — синхронизация включена в M4 (риск R1); открытый вопрос владельца о .env-дефолте раскрыт в разделе 9, в Must Have не включён |
+| 2026-12-15 13:24:44 (1797341084) | Тимлид Алекс (pi) | Реализация завершена (Тони): M1–M6 выполнены, отклонение по коду выхода обёртки зафиксировано и подтверждено ревью; Пуаро APPROVE (полное) и APPROVE (верификация доработки); phpunit 2113 OK, psalm 0, deptrac 0; живые пробы S1 — 8/8, покрытие S2 — 100% изменённых строк; PR #577 |
