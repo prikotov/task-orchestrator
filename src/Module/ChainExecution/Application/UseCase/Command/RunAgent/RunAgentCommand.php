@@ -15,8 +15,6 @@ final readonly class RunAgentCommand
         /**
          * Сложность задачи уровнем 0–5 (C0–C5): выбирает команду роли из отклонений
          * commands_by_complexity (RoleConfigVo::resolveCommandByComplexity()).
-         * Единый контракт с agent:orchestrate и навыком run-subagent; обязательна —
-         * дефолта нет, запуск без уровня невозможен (ошибка типов при конструировании).
          */
         public int $complexity,
         public ?string $runner = null,

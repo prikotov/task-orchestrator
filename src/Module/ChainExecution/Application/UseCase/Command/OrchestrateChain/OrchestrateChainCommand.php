@@ -26,26 +26,15 @@ final readonly class OrchestrateChainCommand
         public bool $noContextFiles = false,
         public ?int $maxTime = null,
         /**
-         * Сложность задачи уровнем 0–5 (C0–C5) или null, если CLI не задал её явно.
+         * Сложность задачи уровнем 0–5 (C0–C5) или null, если CLI не задал её явно;
+         * уровень управляет отклонениями commands_by_complexity команд ролей.
          *
-         * Инвариант «новый запуск ⇒ уровень задан» охраняет Application-граница:
-         * OrchestrateChainCommandHandler::__invoke() первым действием (до загрузки
-         * цепочки и диспетчеризации стратегии) отклоняет связку
-         * resumeDir === null && complexity === null (MissingComplexityException).
-         * null законен только при resume: DynamicExecutionStrategy::resume() берёт
-         * сложность из session.json (обязательное поле complexity,
-         * DynamicLoopSessionStateVo::getComplexity(); session.json без поля
-         * отклоняется ChainSessionWriter::resumeSession()). Явная --complexity
-         * приоритетнее session.json.
+         * null законен только при resume: уровень берётся из session.json
+         * (DynamicLoopSessionStateVo::getComplexity()), явная --complexity приоритетнее.
+         * Для нового запуска null отклоняется на границе Application
+         * (OrchestrateChainCommandHandler, MissingComplexityException).
          *
-         * В execute()-пути стратегии получают уровень явным int-параметром от
-         * handler'а; поле команды остаётся транспортом CLI и источником
-         * resume-override. Ниже границы Application not-null гарантирует тип.
-         *
-         * Диапазон валидирует CLI-граница; повторный guard — в
-         * RoleConfigVo::resolveCommandByComplexity(). Применяется к отклонениям
-         * commands_by_complexity при выборе команд ролей на ACL-границе
-         * ChainExecution/DynamicLoop, до запуска любого агента.
+         * @see docs/adr/006-execution-strategy-composition.md
          */
         public ?int $complexity = null,
     ) {

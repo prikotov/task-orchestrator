@@ -223,9 +223,6 @@ final class StaticExecutionStrategyTest extends TestCase
     #[Test]
     public function executePassesCommandComplexityToProvider(): void
     {
-        // Уровень, переданный параметром execute(), доходит до провайдера:
-        // отклонения commands_by_complexity применяются при маппинге,
-        // до запуска агента.
         $chainInfo = new ExecutionChainInfoVo('static-test', ChainExecutionTypeEnum::staticType);
         $config = $this->createStaticConfig();
 

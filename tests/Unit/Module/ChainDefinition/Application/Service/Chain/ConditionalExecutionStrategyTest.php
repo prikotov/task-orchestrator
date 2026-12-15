@@ -88,9 +88,6 @@ final class ConditionalExecutionStrategyTest extends TestCase
 
     public function testExecutePassesCommandComplexityToProvider(): void
     {
-        // Уровень, переданный параметром execute(), доходит до провайдера:
-        // отклонения commands_by_complexity применяются при маппинге,
-        // до запуска агента.
         $chainInfo = new ExecutionChainInfoVo('test-chain', ChainExecutionTypeEnum::conditionalType);
         $config = $this->createConfigFromSteps([]);
 

@@ -10,6 +10,8 @@
 
 Директива владельца, к которой восходит пересмотр: «для гарантии "уровень задан" нужно выставить поле not null и не городить лишний код». Реализация пересмотра: рантайм-защиты `?? throw new LogicException(...)` в трёх стратегиях удалены, контракт `ExecutionStrategyInterface::execute()` получил обязательный третий параметр `int $complexity`.
 
+**Верификационный проход (2026-12-15 13:10, HEAD `698c4e09`):** §13 — упрощение комментариев/PHPDoc по директиве владельца. Вердикт: **APPROVE**, остатка нет. Разделы §1–§12 относятся к предыдущему состоянию дерева (HEAD `091b7004`) и остаются историческим протоколом; итог текущего состояния — в §13.
+
 ---
 
 ## 1. Вердикт
@@ -250,3 +252,126 @@
 3. Перед merge: задача в `done`, файл в `todo/done/`, ссылки актуализированы, в `pr` — полный URL (P-2).
 4. Наблюдения O-1…O-5 — на усмотрение тимлида: ни одно не влияет на корректность инварианта и ни одно не требует переделки.
 5. PR: https://github.com/prikotov/task-orchestrator/pull/575 — после P-1/P-2 готов к апруву владельца.
+
+---
+
+## 13. Верификационное ревью (упрощение комментариев)
+
+**Дата:** 2026-12-15 13:10
+**Объект:** незакоммиченные изменения рабочего дерева поверх HEAD `698c4e09` — 13 файлов (`src/` 8, `tests/` 5), `git diff --numstat` по ним **+28/−69** (нетто −41 строка), 24 хунка; плюс перенос файла задачи `todo/done/… → todo/…` (−195 / новый неотслеживаемый файл, `status: done → in_progress`, глубина относительных ссылок на уровень выше, `pr` — полный URL).
+**Исполнитель доработки:** Бэкендер Тони, по директиве владельца «оставить только комментарии, несущие то, чего из кода не видно».
+**Критерий доработки:** только комментарии/PHPDoc; очевидное не комментируется; контракты сохранены.
+
+### 13.1 Вердикт
+
+**✅ APPROVE — доработка принята, остатка нет.**
+
+- Блокирующих замечаний — 0. Замечаний (Change Request) — 0.
+- Диффом не изменено **ни одной исполняемой строки**: доказано двумя независимыми способами (13.2), значит логика, сигнатуры, guard-условие, порядок вызовов и тексты исключений не тронуты.
+- Все четыре «невидимых из кода» факта на месте: `null` только при resume и источник уровня при resume; `@see` на ADR-006; диапазон 0–5 (C0–C5) и `commands_by_complexity`; «`--topic` не влияет» (13.4).
+- Конвенции соблюдены: PHPDoc публичных классов/интерфейсов/методов сохранён, `@throws` не потерян, реализации интерфейсов по-прежнему не дублируют их PHPDoc, свойства с неочевидной семантикой документированы, очевидные пересказы кода убраны (13.3).
+- Проверки: Psalm по изменённым `src`-файлам — 0 ошибок; PHPCS по `src` — чисто, по тестам счётчики нарушений совпадают с HEAD; PHPUnit — 71 тест на изменённых файлах и 221 тест по каталогам модулей + integration-сценариям оркестрации, всё зелёное (13.5).
+- Наблюдений — 4 (V-1…V-4), все без обязательных действий. Процессные условия до merge — те же P-1/P-2, что и в §10 (13.7).
+
+Код ревьюер не менял; в дереве изменён только этот файл отчёта.
+
+### 13.2 Доказательство «изменены только комментарии»
+
+Два независимых доказательства, оба на полном множестве из 13 файлов:
+
+1. **Дифф-фильтр.** `git diff -U0 -- src/ tests/`, отброшены строки заголовков хунков и строки, начинающиеся с `*`, `/**`, `*/`, `//` (и пустые) → **пустой вывод** (код возврата 1). Ни одной исполняемой добавленной или удалённой строки.
+2. **Токенизатор PHP.** Каждый файл прогнан через `token_get_all()` с отбрасыванием `T_COMMENT`/`T_DOC_COMMENT` и пустых строк, затем `sha256`; сравнение с `git show HEAD:<file>`, прогнанным так же → **совпадение в 13/13 файлах**. То есть код без комментариев байт-в-байт равен HEAD.
+
+Следствия, проверенные напрямую:
+
+- Тексты исключений не тронуты: `'Complexity is required for a new chain start: expected integer 0-5 (C0-C5); null is allowed only for resume.'` ([`OrchestrateChainCommandHandler.php:47`](../../../../src/Module/ChainExecution/Application/UseCase/Command/OrchestrateChain/OrchestrateChainCommandHandler.php)) и `'Invalid complexity value in session.json of %s: expected integer 0-5 (C0-C5).'` в `ChainSessionWriter::resumeSession()` — `git diff` по `src/` не содержит ни одного `throw`/текста.
+- Guard-условие `resumeDir === null && complexity === null` и его позиция (первое действие) — без изменений (`:45`).
+- Сигнатуры `execute($chainInfo, $command, int $complexity)`, `resume()`, `supports()`, `load*ChainConfig(…, int $complexity)` — без изменений.
+- В тестах не удалено ни одного утверждения: удалённые строки — исключительно комментарии; `expects(never())`, `expectException`, `with(...)` на месте.
+
+### 13.3 Конвенции: [`code-style.md` → «Комментарии и документация»](../../../conventions/principles/code-style.md)
+
+| Требование конвенции | Факт | Статус |
+| :--- | :--- | :--- |
+| PHPDoc обязателен для публичных классов | 8/8 `src`-файлов сохранили docblock; счётчики docblock по файлам совпадают с HEAD: исключение 1, команда 3, handler 4, `RunAgentCommand` 2, `ChainConfigMapperInterface` 3, `ChainExecution/ChainDefinitionProviderInterface` 4, `DynamicLoop/ChainDefinitionProviderInterface` 2, `DynamicLoopConfigMapperInterface` 2 | ✅ |
+| PHPDoc для публичных методов | Все docblock методов на месте, удалены только абзацы прозы внутри них; `@param`-теги сохранены у всех 4 интерфейсов (по 2 метода/по 1) | ✅ |
+| `@throws` не потеряны | В handler: 1 → 1, формулировка уточнена (`новый запуск (resumeDir === null) без уровня сложности` — точнее прежней); других `@throws` в диффе не было, в остальных 7 файлах `@throws` отсутствовал и до правки | ✅ |
+| Реализации не дублируют PHPDoc интерфейса | `ChainExecutionDefinitionMapperService::loadStaticChainConfig` (`:67-68`) и `DynamicLoopDefinitionMapperService::loadDynamicChainConfig` (`:36-37`) — `#[\Override]` без docblock; сами реализации в доработке не правились | ✅ |
+| Свойства с неочевидной семантикой документированы | `OrchestrateChainCommand::$complexity` (`:28-37`, 4 факта), `$participants` (список строк или `null`), `RunAgentCommand::$complexity` (`:15-17`) | ✅ |
+| Очевидный код не комментируется | Убраны ровно пересказы кода: 3 теста × 3 строки «Уровень, переданный `execute()`, доходит до провайдера» (это и проверяет тест), «resume без уровня законен» (имя теста `resumeWithoutComplexityDelegatesToResume`), «Отказ раньше любого I/O» (читается из `expects(never())`), «Стратегия получает именно резолвнутый уровень» (читается из `with(…, 3)`) | ✅ |
+| Лимит 120 символов | Новых длинных строк нет: счётчики строк >120 символов по файлам идентичны HEAD (handler 2 — `phpcs:ignore` и текст исключения; `ChainConfigMapperInterface` 1 — сигнатура `mapConditionalChain`) | ✅ |
+| «Кроме того»: комментарий к нетривиальной логике остаётся | Продолжают действовать комментарии-обоснования, не выводимые из кода: `phpcs:ignore … -- no-DB context, see coding-standard todo TASK-command-handler-return-type.md` (handler `:42`), «Расположен в Contract (а не Service), чтобы `ServiceContractDependencyRule` не считал его cross-module сервисом» (`ExecutionStrategyInterface:17-18`, файл в этой доработке не менялся) | ✅ |
+
+Найденные формулировки не противоречат коду: `@param int $complexity уровень сложности 0–5 (C0–C5): отклонения commands_by_complexity применяются к командам ролей при маппинге` — то же, что делают `ChainExecutionDefinitionMapperService`/`DynamicLoopDefinitionMapperService` (передают уровень в `RoleConfigVo::resolveCommandByComplexity()`).
+
+### 13.4 НЕвидимые из кода факты — проверка по списку
+
+| Факт | Где остался | Статус |
+| :--- | :--- | :--- |
+| `null` в `OrchestrateChainCommand` законен только при resume | [`OrchestrateChainCommand.php:32`](../../../../src/Module/ChainExecution/Application/UseCase/Command/OrchestrateChain/OrchestrateChainCommand.php) (`null законен только при resume`); [`MissingComplexityException.php:10`](../../../../src/Module/ChainExecution/Application/Exception/MissingComplexityException.php); [`OrchestrateChainCommandHandler.php:34`](../../../../src/Module/ChainExecution/Application/UseCase/Command/OrchestrateChain/OrchestrateChainCommandHandler.php) — три независимых места | ✅ |
+| Источник уровня при resume: `session.json`, `DynamicLoopSessionStateVo::getComplexity()`, приоритет явной `--complexity` | `OrchestrateChainCommand.php:32-33` — сохранены и класс-источник, и метод, и приоритет override | ✅ |
+| Новый запуск без уровня отклоняется на границе Application (`MissingComplexityException`) | `OrchestrateChainCommand.php:34-35`, `MissingComplexityException.php:11`, handler `@throws` `:38` | ✅ |
+| `@see` на ADR-006 | `OrchestrateChainCommand.php:37`, `OrchestrateChainCommandHandler.php:40`; [ADR-006](../../../adr/006-execution-strategy-composition.md) существует и содержит дополнение 2026-12-15 (`:113`) именно про обязательный `int $complexity` — указатель содержательный, не декоративный | ✅ |
+| Диапазон 0–5 (C0–C5) | `OrchestrateChainCommand:29`, `RunAgentCommand:16`, и все 4 интерфейсных `@param` (`ChainConfigMapperInterface:23,31`, `ChainExecution/ChainDefinitionProviderInterface:29,37`, `DynamicLoop/ChainDefinitionProviderInterface:21`, `DynamicLoopConfigMapperInterface:21`) | ✅ |
+| `commands_by_complexity` (влияние уровня на команды ролей) | `OrchestrateChainCommand:30`, `RunAgentCommand:17` (+ имя метода `RoleConfigVo::resolveCommandByComplexity()`), 4 интерфейсных `@param` | ✅ |
+| «`--topic` не влияет» | [`DynamicLoop/…/ChainDefinitionProviderInterface.php:14`](../../../../src/Module/DynamicLoop/Domain/Service/ChainDefinition/ChainDefinitionProviderInterface.php) | ✅ |
+
+**Снятые детали и их «дом» — потери знания нет:**
+
+| Что снято | Где этот факт живёт (проверено) |
+| :--- | :--- |
+| «`session.json` без поля `complexity` отклоняется `ChainSessionWriter::resumeSession()`» | сам код `resumeSession()`: `$complexity = $data['complexity'] ?? null;` и отказ при не-int/вне диапазона (`ChainSessionWriter.php:230-237`) — видно по месту |
+| «Диапазон валидирует CLI-граница; повторный guard — в `RoleConfigVo::resolveCommandByComplexity()`» | `RoleConfigVo.php:98-100` (`@param int $complexity уровень сложности задачи: 0–5 (C0–C5)` + `@throws InvalidArgumentException если уровень вне диапазона 0–5`); валидация CLI с кодом 5 — [cli.md](../../../guide/cli.md) |
+| «Единый контракт с `agent:orchestrate` и навыком `run-subagent`» | [cli.md](../../../guide/cli.md) (`commands_by_complexity` для `agent:orchestrate` и навыка `run-subagent`), [SKILL.md навыка `run-subagent`](../../skills/run-subagent/SKILL.md) (`--complexity` C0–C5, требуется один из `--task-id`/`--complexity`) |
+| «Ниже границы Application not-null гарантирует тип» | docblock `ExecutionStrategyInterface::execute()` `:27-28` (файл этой доработкой не менялся) — это его контрактный дом |
+| «до загрузки конфигурации цепочки и до запуска любого агента» | видно по коду: guard стоит до `loadChainInfo()`; формулировка «до запуска агентов» сохранена в `MissingComplexityException:11` |
+| «обязательная, дефолта нет» | видно по сигнатуре: `int $complexity` без default и без `?` — и в DTO, и во всех 4 интерфейсах |
+
+**Единственная навигационная потеря (V-0, не блокирует):** указатель «единый контракт с `agent:orchestrate` и навыком `run-subagent`» ушёл из `RunAgentCommand` — формально это как раз то, чего не видно из кода, то есть по директиве владельца подлежало сохранению. Факт не потерян (два дома, см. таблицу), поэтому замечанием не считаю; если тимлид хочет максимальной прослеживаемости, достаточно вернуть одну фразу в `RunAgentCommand::$complexity` — правка косметическая и до merge не требуется.
+
+### 13.5 Проверки (быстрый контроль)
+
+| Команда | Код | Итог |
+| :--- | :--- | :--- |
+| `git diff -U0 -- src/ tests/` с фильтром исполняемых строк | — | Пусто: только комментарии |
+| `token_get_all`-сравнение с HEAD по 13 файлам | 0 | `SAME` в 13/13 |
+| `git diff --check` | **0** | Пробельных ошибок нет |
+| `vendor/bin/phpcs --standard=phpcs.xml.dist -n` по 8 изменённым `src`-файлам | **0** | Чисто |
+| `vendor/bin/phpcs --report=json` по 5 изменённым тестам, сравнение с `git show HEAD:<file>` | — | Счётчики совпадают с HEAD: 1 / 0 / 1 / 0 / 5 — все нарушения предсуществующие |
+| `vendor/bin/psalm --no-progress --no-cache` по 8 изменённым `src`-файлам | **0** | `No errors found!`, 1.54 с |
+| `vendor/bin/phpunit` по 5 изменённым тестовым файлам | **0** | `OK (71 tests, 318 assertions)` |
+| `vendor/bin/phpunit` по `tests/Unit/Common/Module/ChainExecution`, `tests/Unit/Common/Module/DynamicLoop`, `tests/Unit/Application/Service/Chain`, `tests/Unit/Module/ChainDefinition`, `tests/Integration/…/OrchestrateChain` | **0** | `OK (221 tests, 1011 assertions)` |
+| `php vendor/bin/todo-md validate TASK-refactor-orchestration-complexity-invariants --strict` | **0** | `0 error(s), 0 warning(s)` — поле `pr` стало полным URL |
+| `make validate-todo` | **0** | `Validated 18 file(s): 0 error(s), 64 warning(s)` (было 65 — замечание P-2 прошлого прохода закрыто) |
+
+Полный прогон (2098 тестов) по договорённости с тимлидом не перезапускался — принят по отчёту исполнителя; выборочные прогоны и статический анализ его подтверждают.
+
+### 13.6 Тесты: что именно убрано
+
+| Файл | −строк | Содержание удалённого |
+| :--- | ---: | :--- |
+| `StaticExecutionStrategyTest.php` | 3 | комментарий «Уровень, переданный `execute()`, доходит до провайдера…» перед `executePassesCommandComplexityToProvider` |
+| `DynamicExecutionStrategyTest.php` | 3 | тот же комментарий |
+| `ConditionalExecutionStrategyTest.php` | 3 | тот же комментарий |
+| `RunAgentCommandHandlerTest.php` | 3 | комментарий «Инвариант "сложность задаётся явно"…» — пересказ `expectException(\ArgumentCountError::class)` |
+| `OrchestrateChainCommandHandlerComplexityRequiredTest.php` | 13 / +3 | шапка файла сжата до двух фактов (инвариант + «стратегия получает резолвнутый уровень третьим аргументом»), 3 построчных комментария-пересказа удалены |
+
+Ни одно утверждение не удалено и не ослаблено (13.2). Ложного покрытия не появилось: удалённые комментарии описывали ровно то, что проверяют соседние утверждения.
+
+### 13.7 Наблюдения (не блокируют, действий не требуют)
+
+- **V-1. Две нотации одного и того же ADR в одном модуле.** Новые указатели — относительный путь (`@see docs/adr/006-execution-strategy-composition.md`, 2 шт.), а `ExecutionStrategyInterface.php:20` использует полный GitHub URL. Форма Тони совпадает с действующей практикой ADR-008 (`ChainDefinitionInterface.php:23`, `SharedChainDefinitionVo.php:24`), поэтому принимается; унификация — при следующей правке, отдельной задачей не заслуживает.
+- **V-2. Handler, `:35` — «резолвнутый уровень» без актора.** Неточность O-4 прошлого прохода смягчена (слово «guard'ом» убрано), но резолв происходит на CLI-границе, а handler валидирует. Точнее: «уровень, валидированный guard'ом», либо «переданный из CLI и проверенный guard'ом». Косметика.
+- **V-3. Асимметрия формулировок в семействе doc-текстов о сложности.** `RoleProfileProviderInterface.php:26` (`ChainExecution/Domain`) остался с прежним оборотом «готовая сложность задачи уровнем 0–5 (C0–C5)» — файл ветвью не менялся, то есть это предсуществующее состояние, а не регресс доработки. После упрощения он остался единственным таким в семействе (остальные — «уровень сложности 0–5 (C0–C5)»). Кандидат в техдолг-выравнивание, не в эту задачу.
+- **V-4. Файл задачи переоткрыт.** `todo/done/… → todo/…`, `status: in_progress`, `started` (05:55) позже `completed` (05:33) — для повторного прохода нормально и валидатор не возражает (`--strict`: 0 ошибок/0 предупреждений). Содержательная дельта к версии в `done/`: только front matter и глубина относительных ссылок (`../../docs/… → ../docs/…`); текст задачи не менялся.
+
+### 13.8 Процессные условия до merge (повтор §10)
+
+- **P-1 (повтор).** `.make-check.json` сейчас — `{"commit":"675b563d…"}` при HEAD `698c4e09`, то есть на момент HEAD связь корректна. Но `bin/local-check-proof` относит правки в `src/` и `tests/` к кодовым — даже комментарии. После коммита этой доработки маркер обязан переехать: коммит правок → `make check` → коммит обновлённого маркера последним. Иначе CI упадёт на несовпадении SHA. Ревьюер маркер не трогает.
+- **P-2.** До merge: задачу перевести в `done`, файл перенести в `todo/done/`, актуализировать ссылки в эпике/зависимых задачах. Поле `pr` уже полный URL — эта часть замечания закрыта.
+
+### 13.9 Итог
+
+Критерий доработки выполнен: остались только комментарии и PHPDoc, несущие невидимое из кода; очевидные пересказы убраны; контракты (`null` только при resume, источник при resume, диапазон 0–5, `commands_by_complexity`, «`--topic` не влияет», `@see` ADR-006) сохранены; исполняемый код, сигнатуры и тексты исключений не тронуты (доказано токенизатором); тесты и статический анализ зелёные.
+
+**Вердикт: APPROVE — доработка принята, остатка нет.** Ни одна находка не требует правок до merge; V-1…V-4 — на усмотрение тимлида, V-0 — опциональная косметика.

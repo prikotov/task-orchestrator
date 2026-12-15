@@ -17,15 +17,9 @@ use TaskOrchestrator\Common\Module\ChainExecution\Domain\Service\ChainDefinition
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject\ExecutionChainInfoVo;
 
 /**
- * Инвариант «новый запуск ⇒ уровень сложности задан»: OrchestrateChainCommand
- * без уровня и без resumeDir отклоняется первым действием handler'а
- * (MissingComplexityException) — до загрузки цепочки и запуска любого агента.
- * null законен только при resume: уровень берётся из session.json.
- *
- * Ниже границы Application not-null гарантирует тип: обязательный параметр
- * int $complexity в ExecutionStrategyInterface::execute(); рантайм-защиты
- * в стратегиях отсутствуют. Здесь проверяется, что стратегия получает
- * именно резолвнутый уровень от handler'а (третий аргумент execute()).
+ * Инвариант «новый запуск ⇒ уровень сложности задан»: null в команде законен
+ * только при resume (уровень берётся из session.json); стратегия получает
+ * резолвнутый уровень третьим аргументом execute().
  */
 #[CoversClass(OrchestrateChainCommandHandler::class)]
 #[CoversClass(OrchestrateChainCommand::class)]
@@ -46,7 +40,6 @@ final class OrchestrateChainCommandHandlerComplexityRequiredTest extends TestCas
     #[Test]
     public function newStartWithoutComplexityThrowsBeforeAnyWork(): void
     {
-        // Отказ раньше любого I/O: ни провайдер, ни стратегия не вызываются.
         $this->chainProvider->expects(self::never())->method('loadChainInfo');
         $this->strategy->expects(self::never())->method('execute');
         $this->strategy->expects(self::never())->method('resume');
@@ -64,7 +57,6 @@ final class OrchestrateChainCommandHandlerComplexityRequiredTest extends TestCas
     #[Test]
     public function resumeWithoutComplexityDelegatesToResume(): void
     {
-        // resume без уровня законен: уровень берётся из session.json.
         $chainInfo = new ExecutionChainInfoVo('brainstorm', ChainExecutionTypeEnum::dynamicType);
         $this->chainProvider->expects(self::once())->method('loadChainInfo')->with('brainstorm')->willReturn($chainInfo);
 
@@ -87,8 +79,6 @@ final class OrchestrateChainCommandHandlerComplexityRequiredTest extends TestCas
         $this->chainProvider->expects(self::once())->method('loadChainInfo')->with('test')->willReturn($chainInfo);
 
         $executeResult = new OrchestrateChainResultDto(synthesis: 'done');
-        // Стратегия получает именно резолвнутый guard'ом уровень — третьим
-        // аргументом execute(); передача null невозможна по типу контракта.
         $this->strategy->expects(self::once())->method('execute')->with(
             self::isInstanceOf(ExecutionChainInfoVo::class),
             self::isInstanceOf(OrchestrateChainCommand::class),

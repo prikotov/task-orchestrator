@@ -20,7 +20,7 @@ interface ChainConfigMapperInterface
     /**
      * Маппит StaticChainDefinitionVo → ExecutionStaticChainConfigVo.
      *
-     * @param int $complexity готовая сложность задачи уровнем 0–5 (C0–C5), обязательная:
+     * @param int $complexity уровень сложности 0–5 (C0–C5):
      *        отклонения commands_by_complexity применяются к командам ролей при маппинге.
      */
     public function mapStaticChain(StaticChainDefinitionVo $chain, int $complexity): ExecutionStaticChainConfigVo;
@@ -28,7 +28,7 @@ interface ChainConfigMapperInterface
     /**
      * Маппит ConditionalChainDefinitionVo → ExecutionConditionalChainConfigVo.
      *
-     * @param int $complexity готовая сложность задачи уровнем 0–5 (C0–C5), обязательная:
+     * @param int $complexity уровень сложности 0–5 (C0–C5):
      *        отклонения commands_by_complexity применяются к командам ролей при маппинге.
      */
     public function mapConditionalChain(ConditionalChainDefinitionVo $chain, int $complexity): ExecutionConditionalChainConfigVo;

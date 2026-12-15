@@ -31,14 +31,13 @@ class OrchestrateChainCommandHandler
     /**
      * Выполняет оркестрацию цепочки.
      *
-     * Новый запуск (resumeDir === null) без уровня сложности отклоняется первым
-     * действием — до загрузки идентификации цепочки и диспетчеризации стратегии:
-     * null допустим только при resume (уровень берётся из session.json).
-     * В execute()-ветке уровень уже гарантированно int: резолвнутый guard'ом,
-     * передаётся стратегии типизированным аргументом; ниже границы Application
-     * not-null гарантирует сам тип (обязательный параметр execute()).
+     * null-сложность законна только при resume: уровень берётся из session.json;
+     * в execute()-ветке резолвнутый уровень передаётся стратегии типизированным
+     * параметром execute().
      *
-     * @throws MissingComplexityException новый запуск без уровня сложности
+     * @throws MissingComplexityException новый запуск (resumeDir === null) без уровня сложности
+     *
+     * @see docs/adr/006-execution-strategy-composition.md
      */
     // phpcs:ignore PrikotovCodingStandard.Application.CommandHandlerReturnType.ForbiddenReturnType -- no-DB context, see coding-standard todo TASK-command-handler-return-type.md
     public function __invoke(OrchestrateChainCommand $command): OrchestrateChainResultDto

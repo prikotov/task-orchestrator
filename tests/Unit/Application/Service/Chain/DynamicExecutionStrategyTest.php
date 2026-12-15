@@ -707,9 +707,6 @@ final class DynamicExecutionStrategyTest extends TestCase
     #[Test]
     public function executePassesCommandComplexityToProvider(): void
     {
-        // Уровень, переданный параметром execute(), доходит до провайдера:
-        // отклонения commands_by_complexity применяются при маппинге,
-        // до запуска агента.
         $this->setUpDynamicConfig('complexity-aware', complexity: 4);
 
         $this->dynamicLoopRunner->method('execute')

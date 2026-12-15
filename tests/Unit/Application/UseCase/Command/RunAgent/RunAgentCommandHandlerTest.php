@@ -353,9 +353,6 @@ final class RunAgentCommandHandlerTest extends TestCase
     #[Test]
     public function complexityIsRequired(): void
     {
-        // Инвариант «сложность задаётся явно»: RunAgentCommand без уровня
-        // невозможен — обязательный параметр конструктора даёт отказ на этапе
-        // конструирования DTO, до любой логики handler'а.
         $this->expectException(\ArgumentCountError::class);
 
         new RunAgentCommand(
