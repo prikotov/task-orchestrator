@@ -2,7 +2,7 @@
 
 **Роль:** Ревьювер Бэка Пуаро
 **Дата:** 2026-12-16
-**Объект:** ветка `task/research-paseo` — [`paseo-comparison.md`](../../../research/framework-comparisons/paseo-comparison.md) (новый), [`agent-frameworks-summary.md`](../../../research/agent-frameworks-summary.md) (строка #40, тренды, 19-й уровень), [`EPIC-research-agent-frameworks-comparison.todo.md`](../../../../todo/EPIC-research-agent-frameworks-comparison.todo.md), [`TASK-research-paseo.todo.md`](../../../../todo/TASK-research-paseo.todo.md), [отчёт аналитика](../system-analyst/2026-12-16_00-39_paseo-research.md)
+**Объект:** ветка `task/research-paseo` — [`paseo-comparison.md`](../../../research/framework-comparisons/paseo-comparison.md) (новый), [`agent-frameworks-summary.md`](../../../research/agent-frameworks-summary.md) (строка #40, тренды, 19-й уровень), [`EPIC-research-agent-frameworks-comparison.todo.md`](../../../../todo/EPIC-research-agent-frameworks-comparison.todo.md), [`TASK-research-paseo.todo.md`](../../../../todo/done/TASK-research-paseo.todo.md), [отчёт аналитика](../system-analyst/2026-12-16_00-39_paseo-research.md)
 **Задача:** TASK-research-paseo
 
 ---
@@ -97,7 +97,7 @@
 
 ### CR-1 (обязательное) — критерий «7 осей» не выполнен
 
-- **Где:** [`TASK-research-paseo.todo.md`, строка 75](../../../../todo/TASK-research-paseo.todo.md) (`Should Have`, чекбокс `[x]`) против [`paseo-comparison.md`, §13, строки 201–208](../../../research/framework-comparisons/paseo-comparison.md).
+- **Где:** [`TASK-research-paseo.todo.md`, строка 75](../../../../todo/done/TASK-research-paseo.todo.md) (`Should Have`, чекбокс `[x]`) против [`paseo-comparison.md`, §13, строки 201–208](../../../research/framework-comparisons/paseo-comparison.md).
 - **Что не так:** критерий декларирует «сравнительная таблица по 7 осям», фактически в таблице 6 строк-осей: Ядро, Автоматизация, Remote, Идемпотентность, Лицензия, Chain-level resilience. Чекбокс отмечен выполненным при невыполненном критерии.
 - **Что сделать (одно из двух):**
   1. добавить седьмую ось в таблицу §13 (напрашиваются State / Error handling / Extensibility — материал уже есть в §8–§11), либо

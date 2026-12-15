@@ -3,7 +3,7 @@ type: docs
 created: 2026-12-14 14:21:48 (1797258108)
 due: 
 started: 2026-12-15 17:33:04 (1797355984)
-completed: 
+completed: 2026-12-15 18:08:11 (1797358091)
 cancelled: 
 value: V3
 complexity: C3
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/research-paseo
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/580
+status: done
 ---
 
 # TASK-research-paseo: Ресёрч: Paseo — open source среда параллельной оркестрации coding-агентов (desktop + mobile)
