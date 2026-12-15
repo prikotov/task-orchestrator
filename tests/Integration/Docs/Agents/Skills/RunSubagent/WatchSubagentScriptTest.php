@@ -469,6 +469,52 @@ YAML);
     }
 
     #[Test]
+    public function resolvesDefaultC3WhenFieldIsOnlyInBody(): void
+    {
+        // Контракт парсинга (2026-12-15, TASK-fix-complexity-input-contract):
+        // поле complexity читается только из YAML front matter — строка в теле
+        // документа (цитата чужой шапки, пример) не читается, работает умолчание
+        // C3 (решение владельца 2026-12-06).
+        $taskId = 'TASK-body-only-field';
+
+        $this->runScriptWithConsumerTask(
+            $taskId,
+            "---\ntitle: No field in front matter\n---\nBody.\n\ncomplexity: C4\n",
+        );
+
+        $args = (string) file_get_contents($this->argsCaptureFile);
+        self::assertStringContainsString('--model mid-model', $args);
+
+        $runLog = $this->findLatestRunLog($this->consumerTaskDir($taskId) . '/var/log');
+        self::assertNotNull($runLog);
+        self::assertStringContainsString(
+            'complexity=C3 source=default task_id=' . $taskId,
+            (string) file_get_contents($runLog),
+        );
+    }
+
+    #[Test]
+    public function resolvesDefaultC3WhenTaskFileHasNoFrontMatter(): void
+    {
+        // Файл без front matter (нет разделителей ---): блок не определён,
+        // поле в теле не читается — тот же путь умолчания C3, что и у файла
+        // с пустым полем в шапке (симметрично отсутствию поля).
+        $taskId = 'TASK-no-front-matter';
+
+        $this->runScriptWithConsumerTask($taskId, "# Task without front matter\n\nBody.\n\ncomplexity: C4\n");
+
+        $args = (string) file_get_contents($this->argsCaptureFile);
+        self::assertStringContainsString('--model mid-model', $args);
+
+        $runLog = $this->findLatestRunLog($this->consumerTaskDir($taskId) . '/var/log');
+        self::assertNotNull($runLog);
+        self::assertStringContainsString(
+            'complexity=C3 source=default task_id=' . $taskId,
+            (string) file_get_contents($runLog),
+        );
+    }
+
+    #[Test]
     public function selectsTaskFileComplexityWhenFieldIsValid(): void
     {
         $taskId = 'TASK-valid-field';
@@ -523,6 +569,32 @@ YAML);
         self::assertNotSame(0, $process->getExitCode());
         self::assertStringContainsString(
             'Invalid complexity "abc" in task "' . $taskId . '".',
+            $process->getErrorOutput(),
+        );
+        self::assertFileDoesNotExist($this->runnerCaptureFile);
+    }
+
+    #[Test]
+    public function failsFastWhenFrontMatterFieldIsLowercase(): void
+    {
+        // Каноничный регистр (TASK-fix-complexity-input-contract, M4): строчное
+        // значение в шапке — отказ, симметрично PHP-командам (молчаливого
+        // исправления в C2 нет). Наблюдаемый код — 1: внутренний PHP-фрагмент
+        // завершается exit(2), но внешний скрипт нормализует любой отказ
+        // load_role_profile в 1 (`"$(load_role_profile ...)" || exit 1`) —
+        // та же семья кодов, что у остальных отказов уровня (файл не найден,
+        // не читается); коды существующих отказов не меняются (Won't Have).
+        $taskId = 'TASK-lowercase-field';
+
+        $process = $this->runScriptWithConsumerTask(
+            $taskId,
+            "---\ncomplexity: c2\n---\nBody.\n",
+            expectSuccess: false,
+        );
+
+        self::assertSame(1, $process->getExitCode());
+        self::assertStringContainsString(
+            'Invalid complexity "c2" in task "' . $taskId . '".',
             $process->getErrorOutput(),
         );
         self::assertFileDoesNotExist($this->runnerCaptureFile);

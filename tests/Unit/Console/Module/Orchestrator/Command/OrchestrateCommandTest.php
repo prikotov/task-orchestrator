@@ -11,6 +11,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\Store\FlockStore;
@@ -831,6 +832,56 @@ YAML);
             self::assertStringContainsString('Invalid complexity "urgent" in task "TASK-test-badcomplex".', $tester->getDisplay());
         } finally {
             $this->removeDirRecursive($baseDir);
+        }
+    }
+
+    #[Test]
+    public function executeWithLowercaseComplexityInTaskFileFailsWithInvalidConfig(): void
+    {
+        // Каноничный регистр (TASK-fix-complexity-input-contract): чтение файла
+        // строгое, симметрично явной опции — `c2` в шапке даёт отказ, а не C2.
+        $baseDir = $this->createTaskFile('TASK-test-lowercase', 'complexity: c2');
+
+        try {
+            $chain = $this->createStaticChainDefinition();
+            $this->loadChainHandler->method('__invoke')->willReturn(new LoadChainResult($chain));
+
+            $this->orchestrateHandler->expects(self::never())->method('__invoke');
+
+            $tester = $this->createCommandTester();
+            $tester->execute([
+                'task' => 'test',
+                '--task-id' => 'TASK-test-lowercase',
+                '--working-dir' => $baseDir,
+                '--report-format' => 'none',
+            ]);
+
+            self::assertSame(OrchestrateExitCodeEnum::invalidConfig->value, $tester->getStatusCode());
+            self::assertStringContainsString('Invalid complexity "c2" in task "TASK-test-lowercase".', $tester->getDisplay());
+        } finally {
+            $this->removeDirRecursive($baseDir);
+        }
+    }
+
+    #[Test]
+    public function executeWithTaskIdWithoutValueFailsWithInputParseError(): void
+    {
+        // Поведение не изменилось (опция уже была VALUE_REQUIRED): голая --task-id
+        // ловится на разборе ввода Symfony, до execute() — эталон объявления для
+        // выравнивания agent:run (TASK-fix-complexity-input-contract).
+        $this->orchestrateHandler->expects(self::never())->method('__invoke');
+
+        $tester = $this->createCommandTester();
+
+        try {
+            $tester->execute([
+                'task' => 'test',
+                '--task-id' => null,
+                '--report-format' => 'none',
+            ]);
+            self::fail('Expected input parse error for bare --task-id.');
+        } catch (InvalidOptionException $e) {
+            self::assertSame('The "--task-id" option requires a value.', $e->getMessage());
         }
     }
 

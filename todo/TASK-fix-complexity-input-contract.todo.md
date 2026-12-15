@@ -243,6 +243,29 @@ grep -rn "complexityResolver->resolve\|fromTaskFile(" apps/ src/ --include="*.ph
 
 **Неблокирующий — окончательная форма выравнивания регистра (M3).** Гэндальф (D3.1) делегировал решение «выравнивание чтения файла vs документирование каноничной формы» исполнителю с ревью. Постановка фиксирует рекомендуемый контракт: каноничный верхний `C0–C5`, оба входа строгие. Альтернатива «регистронезависимое нормализование в обоих входах» отклонена аналитиком: противоречит каноничной форме шаблонов задач и описаниям опций, делает строгую опцию мягче вместо выравнивания. Отклонение исполнителя — только с обоснованием в обратном брифинге и одобрением ревьювера.
 
+### Реализация: самопроверка и пробы (Бэкендер Тони, 2026-12-15, ветка task/complexity-input-contract)
+
+**Статус Must Have:** M1–M6 выполнены. Коммита нет — по указанию владельца (правки ожидают ревью в рабочем дереве).
+
+**S1 — приёмочные пробы живого CLI (раздел 5), фикстуры во временной директории через --working-dir:**
+
+1. `agent:run -r backend_developer_levsha -t "probe" --task-id` → код **1**, `The "--task-id" option requires a value.` + usage-подсказка; профиль и раннер не стартуют (M1).
+2. `agent:orchestrate "probe" --task-id --dry-run` → код **1**, тот же текст (поведение не изменилось, M1).
+3. Фикстура `complexity: c2` в шапке: orchestrate → код **5**, `Invalid complexity "c2" in task "TASK-probe-lowercase".`; run → код **1**, тот же текст (M3).
+4. Фикстура без поля в шапке, строка `complexity: C4` в теле: orchestrate → код **5**, `Missing complexity in task "TASK-probe-body-only": expected "complexity: C0-C5" or explicit --complexity.`; run → код **1**, тот же текст (M2).
+5. Фикстура с `complexity: C2` в шапке и `complexity: C5` в теле: orchestrate --dry-run → код **0**, строка `Complexity: C2` (шапка побеждает, тело игнорируется).
+6. Регрессии: CRLF-фикстура с `complexity: C2` → код **0**, `Complexity: C2`; пустое поле `complexity:` → код **5**, `Missing complexity…` (не «Invalid "---"»); файл без front matter → код **5**, `Missing complexity…`.
+
+**Отклонение от буквы постановки (M4/DoD, «exit 2»):** наблюдаемый код отказа обёртки при строчном поле — **1**, не 2. Причина: `exit(2)` — код внутреннего PHP-фрагмента `load_role_profile`; внешний скрипт нормализует любой его отказ в 1 (`profile_output="$(load_role_profile …)" || exit 1`), что подтверждает и README навыка («Отказы уровня сложности происходят до запуска раннера… код выхода скрипта `1`»). Изменять коды существующих отказов обёртки — нарушение Won't Have («коды выхода существующих сценариев сохраняются»); интеграционный тест `failsFastWhenFrontMatterFieldIsLowercase` утверждает код **1** + точный текст `Invalid complexity "c2" in task "<ID>."` и комментарий с объяснением. Просьба к ревьюверу (Пуаро): подтвердить трактовку.
+
+**S2 — покрытие изменённых строк резолвера (pcov, unit-тесты `TaskComplexityResolverServiceTest`, 30 тестов):** класс `TaskComplexityResolverService` — строки **97,29% (36/37)**; непокрыта единственная строка 102 — ветка «нечитаемый файл» (`file_get_contents` вернул false), **не менялась** задачей, в прецеденте TASK-fix-orchestrate-complexity-required (раздел 9, момент 1) зафиксирована как непроверяемая в unit-среде. Изменённые строки (извлечение front matter, BOM-срез, оба шаблона, throw-ы Invalid/Missing) покрыты полностью — 100% по изменённым участкам. Замер: `php -d pcov.enabled=1 -d pcov.directory=<apps/console/src> vendor/bin/phpunit … --coverage-clover` (стандартный `--coverage-text` даёт 0%: `<source>` phpunit.xml.dist включает только `src/`, резолвер — в `apps/console/src`; учтено для будущих замеров).
+
+**M6 — полнота документации:** помимо перечисленных в постановке (`docs/guide/cli.md`, `docs/guide/troubleshooting.md`, `docs/guide/roles.md` — обновлены; README.md/README.en.md/README.zh.md и SKILL.md навыка — поиск пуст, устаревших утверждений нет), обновлены три найденных расширенным поиском живых документа: `docs/agents/skills/task-orchestrator/README.md` (источник №2: front matter + строгий C0–C5), `docs/agents/skills/brainstorm/README.md` (убрано «читается без учёта регистра»), `docs/agents/skills/run-subagent/README.md` (--task-id из front matter, строчное значение — отказ, поле только в теле → умолчание C3). `CHANGELOG.md` — запись с пометкой о несовместимости входов. Исторические отчёты (`docs/agents/reports/*`) не переписывались. Остаток «без учёта регистра» в `docs/guide/agent-identity.md` — про булевы параметры GitIdentity, к контракту сложности отношения не имеет.
+
+**Проверки (все зелёные):** `vendor/bin/phpunit` — 2113 тестов, 7323 утверждения, 2 пропуска (предсуществующие средовые Phar-дымовые, к правкам не относятся); `vendor/bin/psalm` — `No errors found!`, код 0; `make deptrac` — Violations 0, Errors 0, Warnings 0 (Allowed 1867, Uncovered 216); `make phpcs` — OK; `php vendor/bin/todo-md validate TASK-fix-complexity-input-contract --strict` — 0 ошибок; `make validate-todo` — 0 ошибок (64 предупреждения — предсуществующие по всем 18 файлам); `make md-links` — зелёный.
+
+**Won't Have — проверено:** `git diff -- src/` пуст; `DEFAULT_TASK_COMPLEXITY = 3` в скрипте сохранён (строка 368); `fromOption()` не изменён; тексты ошибок (Missing/Invalid) и коды существующих сценариев прежние; новые зависимости не добавлены; потребители резолвера по поиску — только обе CLI-команды.
+
 ## История изменений (Change History)
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |

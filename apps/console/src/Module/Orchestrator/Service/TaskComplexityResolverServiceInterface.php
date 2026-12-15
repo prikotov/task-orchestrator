@@ -50,14 +50,18 @@ interface TaskComplexityResolverServiceInterface
     public function fromOption(string $complexityOption): int;
 
     /**
-     * Читает сложность из поля complexity файла todo/<taskId>.todo.md.
+     * Читает сложность из поля complexity YAML front matter файла
+     * todo/<taskId>.todo.md (блок от первой строки `---` до следующей `---`;
+     * строки в теле документа игнорируются, BOM в начале файла не мешает).
      *
      * Файл ищется ровно один в todo/, todo/done/, todo/backlog/, todo/cancelled/;
-     * поле complexity обязательно — его отсутствие означает ошибку, уровень
-     * не подставляется.
+     * поле complexity обязательно — его отсутствие (в том числе файл без
+     * front matter) означает ошибку, уровень не подставляется. Каноничная форма
+     * значения — верхний регистр C0–C5, строго, как явная опция --complexity.
      *
      * @throws InvalidArgumentException если файл не найден ровно один, нечитаем,
-     *         не содержит поля complexity или содержит невалидное значение
+     *         не содержит поля complexity в front matter или содержит
+     *         невалидное значение
      */
     public function fromTaskFile(string $taskId, null|string $workingDir): int;
 }

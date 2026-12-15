@@ -98,7 +98,7 @@ php vendor/bin/task-orchestrator agent:orchestrate "Ваша задача" --com
 Источники уровня — по приоритету:
 
 1. `--complexity C0–C5` — явная опция; принимает только строгие значения (`c2` — ошибка `Invalid complexity "c2": expected C0-C5.`).
-2. Поле `complexity` файла задачи из `--task-id TASK-*` — файл ищется ровно один в `todo/`, `todo/done/`, `todo/backlog/`, `todo/cancelled/`; значение читается из front matter без учёта регистра.
+2. Поле `complexity` файла задачи из `--task-id TASK-*` — файл ищется ровно один в `todo/`, `todo/done/`, `todo/backlog/`, `todo/cancelled/`; значение читается из YAML front matter (блок от первой строки `---` до следующей строки `---`; строки в теле документа игнорируются), форма строго `C0–C5` (`c2` — ошибка `Invalid complexity "c2" in task "<TASK-ID>".`).
 3. Источников нет — ошибка.
 
 Тексты ошибок и коды выхода (контракт общего резолвера уровня):

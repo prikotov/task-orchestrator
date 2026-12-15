@@ -57,9 +57,13 @@ final readonly class TaskComplexityResolverService implements TaskComplexityReso
     }
 
     /**
-     * Читает сложность из поля complexity файла todo/<taskId>.todo.md.
+     * Читает сложность из поля complexity YAML front matter файла
+     * todo/<taskId>.todo.md — блока от первой строки `---` до следующей строки
+     * `---`. Строки complexity в теле документа игнорируются: чужая шапка,
+     * цитата или пример в тексте задачи не влияет на уровень запуска.
      *
-     * Поле complexity обязательно: файл без него — ошибка, уровень не
+     * Поле complexity обязательно: файл без него (в том числе без front matter —
+     * нет открывающей или закрывающей строки `---`) — ошибка, уровень не
      * подставляется. Пустое поле (после двоеточия только пробелы или табуляция)
      * приравнивается к отсутствующему. Пробельные классы в шаблонах не пересекают
      * границу строки ([ \t], не \s): значение не может «переехать» со следующей
@@ -67,9 +71,17 @@ final readonly class TaskComplexityResolverService implements TaskComplexityReso
      * строки допускается явно (\r? в шаблонах), поэтому валидное поле в файле
      * с CRLF читается, а пустое поле в CRLF-файле — по-прежнему «Missing».
      *
+     * Каноничная форма значения — верхний регистр C0–C5, строго, как явная
+     * опция --complexity: `complexity: c2` — ошибка (молчаливого исправления
+     * регистра нет). Извлечение блока front matter — по правилу
+     * Parser::parseFrontMatter() пакета prikotov/todo-md (разделители — строки,
+     * обрезанные trim() до `---`; BOM в начале файла игнорируется, прецедент
+     * Parser::removeBom()); пакет подключается к парсеру задач как require-dev,
+     * поэтому здесь алгоритм воспроизведён без зависимости.
+     *
      * @throws InvalidArgumentException если файл не найден ровно один, нечитаем,
-     *         не содержит поля complexity (или содержит пустое) или содержит
-     *         невалидное значение
+     *         не содержит поля complexity в front matter (или содержит пустое)
+     *         или содержит невалидное значение
      */
     #[Override]
     public function fromTaskFile(string $taskId, null|string $workingDir): int
@@ -90,11 +102,15 @@ final readonly class TaskComplexityResolverService implements TaskComplexityReso
             throw new InvalidArgumentException(sprintf('Unable to read task file "%s".', $paths[0]));
         }
 
-        if (preg_match('/^complexity:[ \t]*(C[0-5])[ \t]*\r?$/mi', $content, $matches) === 1) {
+        // null (нет front matter) и пустой блок семантически равны: поле
+        // complexity не найдено — финальный throw ниже даёт «Missing complexity».
+        $frontMatter = $this->extractFrontMatter($content) ?? '';
+
+        if (preg_match('/^complexity:[ \t]*(C[0-5])[ \t]*\r?$/m', $frontMatter, $matches) === 1) {
             return (int) substr($matches[1], 1);
         }
 
-        if (preg_match('/^complexity:[ \t]*(\S+)[ \t]*\r?$/mi', $content, $matches) === 1) {
+        if (preg_match('/^complexity:[ \t]*(\S+)[ \t]*\r?$/m', $frontMatter, $matches) === 1) {
             throw new InvalidArgumentException(sprintf('Invalid complexity "%s" in task "%s".', $matches[1], $taskId));
         }
 
@@ -102,5 +118,41 @@ final readonly class TaskComplexityResolverService implements TaskComplexityReso
             'Missing complexity in task "%s": expected "complexity: C0-C5" or explicit --complexity.',
             $taskId,
         ));
+    }
+
+    /**
+     * Извлекает блок YAML front matter — строки между первой строкой `---` и
+     * следующей строкой `---`. BOM в начале файла игнорируется при определении
+     * первой строки (файл из Windows-редактора с BOM обязан читаться, прецедент
+     * регрессии CRLF: строгое «первая строка ---» без обработки BOM давало бы
+     * ложное «Missing complexity» на валидном файле). Возвращает null, если
+     * открывающей или закрывающей строки-разделителя нет (файл без front matter).
+     *
+     * Строки блока склеиваются через \n (платформо-независимо, 12-Factor);
+     * шаблоны fromTaskFile() по-прежнему line-safe ([ \t], \r?). Алгоритм —
+     * копия правила Parser::parseFrontMatter(), синхронно воспроизведён во
+     * встроенном парсере watch-subagent.sh (навык run-subagent).
+     */
+    private function extractFrontMatter(string $content): null|string
+    {
+        if (str_starts_with($content, "\xEF\xBB\xBF")) {
+            $content = substr($content, 3);
+        }
+
+        $lines = preg_split('/\r\n|\r|\n/', $content);
+
+        if ($lines === false || $lines === [] || trim($lines[0]) !== '---') {
+            return null;
+        }
+
+        $lineCount = count($lines);
+
+        for ($i = 1; $i < $lineCount; ++$i) {
+            if (trim($lines[$i]) === '---') {
+                return implode("\n", array_slice($lines, 1, $i - 1));
+            }
+        }
+
+        return null;
     }
 }

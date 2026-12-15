@@ -100,7 +100,7 @@ final class OrchestrateCommand extends Command
             ->addOption(self::OPT_VALIDATE_CONFIG, null, InputOption::VALUE_NONE, 'Проверить конфигурацию цепочки без запуска оркестрации')
             ->addOption(self::OPT_CONFIG, null, InputOption::VALUE_OPTIONAL, 'Путь к файлу chains.yaml (переопределяет путь по умолчанию)')
             ->addOption(self::OPT_MAX_TIME, null, InputOption::VALUE_OPTIONAL, 'Макс. время сессии в секундах (dynamic). Если не задан — из chain.max_time, иначе default 3600')
-            ->addOption(self::OPT_TASK_ID, null, InputOption::VALUE_REQUIRED, 'Идентификатор задачи TASK-*: сложность читается из обязательного поля complexity файла todo/<id>.todo.md (todo/, done/, backlog/, cancelled/); при --resume игнорируется — уровень берётся из session.json')
+            ->addOption(self::OPT_TASK_ID, null, InputOption::VALUE_REQUIRED, 'Идентификатор задачи TASK-*: сложность читается из поля complexity YAML front matter файла todo/<id>.todo.md (todo/, done/, backlog/, cancelled/), форма C0-C5; при --resume игнорируется — уровень берётся из session.json')
             ->addOption(self::OPT_COMPLEXITY, null, InputOption::VALUE_REQUIRED, 'Явная сложность задачи C0-C5 (приоритет над --task-id и сложностью из session.json при resume); без источника уровня запуск завершается ошибкой');
     }
 
