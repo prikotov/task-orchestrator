@@ -3,7 +3,7 @@ type: chore
 created: 2026-12-15 15:41:02 (1797349262)
 due: 
 started: 2026-12-15 15:41:02 (1797349262)
-completed: 
+completed: 2026-12-15 15:54:05 (1797350045)
 cancelled: 
 value: V2
 complexity: C2
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: 
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/579
+status: done
 ---
 
 # TASK-rebalance-providers-zai: Перенос части ролей с qwen на zai без пересечения антагонистов
@@ -75,3 +75,4 @@ php vendor/bin/todo-md validate
 | :--- | :--- | :--- |
 | 2026-12-15 15:41:02 (1797349262) | Тимлид Алекс (pi@glm-5.3-flash~high) | Создание задачи |
 | 2026-12-15 15:46:02 (1797349562) | Тимлид Алекс (pi@glm-5.3-flash~high) | Реализация: Шерлок → zai glm-5.3-flash (low/high/max), Пуаро → zai glm-5.4 (high/max, профиль glm_54_max), Левша C5 → kimi_high; профиль deepseek_flash_1017_max снят; Гэндальф и тимлид оставлены на qwen4-max (верификаторы, различие со всеми моделями сохранено); живые пробы glm-5.4 max и glm-5.3-flash low — OK |
+| 2026-12-15 15:54:05 (1797350045) | Тимлид Алекс (pi@glm-5.3-flash~high) | PR #577 готов: проверки зелёные (маркер, Phar-smoke, composer, scan, test); ждёт апрува владельца |
