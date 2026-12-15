@@ -2,8 +2,8 @@
 type: refactor
 created: 2026-12-05 12:04:56 (1796472296)
 due: 
-started: 2026-12-14 23:01:31 (1797264091)
-completed: 2026-12-14 17:51:26 (1797270686)
+started: 2026-12-15 05:03:31 (1797311011)
+completed: 2026-12-15 05:33:34 (1797312814)
 cancelled: 
 value: V2
 complexity: C3
@@ -19,7 +19,7 @@ reviewer: Ревьювер Бэка Пуаро (pi)
 approver: 
 informed: []
 branch: task/orchestration-complexity-invariants
-pr: '#575'
+pr: https://github.com/prikotov/task-orchestrator/pull/575
 status: done
 ---
 
@@ -113,6 +113,7 @@ status: done
 ## 4. План реализации (Implementation Plan)
 1. [x] Архитектор (Гэндальф): выбрать и зафиксировать форму инварианта (обязательный параметр vs тип; разделение контрактов старта и продолжения либо проверка связки уровня и resume на границе Application), актуализировать инвентарь раздела 2.
    > **Выполнено 2026-12-14 (Гэндальф).** Зафиксированная форма: обязательный `int $complexity` без default там, где resume не существует (`RunAgentCommand` — с переносом параметра после `$task`; Domain-интерфейсы и Integration-реализации мапперов/провайдеров; конструктор `DynamicLoopSessionStateVo` без дефолта и без константы `DEFAULT_COMPLEXITY`); для `OrchestrateChainCommand` сохраняется `?int $complexity = null` (null законен только для resume) + ранний отказ на границе Application в `OrchestrateChainCommandHandler::__invoke()` (новый запуск без уровня → новое `MissingComplexityException` до загрузки цепочки и запуска агента). Разделение контрактов Start/Resume отклонено (потребовало бы правок CLI — запрещено Won't Have). В стратегиях `?? 3`/`?? DEFAULT_COMPLEXITY` заменяются отказом `?? throw new LogicException(...)`; resume-источник `DynamicExecutionStrategy:125` не меняется; `ChainSessionWriter` — nullable-свойство + guard в `writeSessionJson()`. CLI-правки не требуются (уже передают уровень явно). Решение по находкам ревью CLI-границы — вынести отдельной задачей (раздел 9). Полный отчёт с обоснованием по конвенциям, актуализированным инвентарём (D2), планом для бэкендера и списком тестов (~86 точек, ~15 файлов): [отчёт проектирования](../../docs/agents/reports/system-architect-gandalf/2026-12-14_23-08_orchestration-complexity-invariants-design.md). Путь нового теста отказа: `tests/Unit/Common/Module/ChainExecution/Application/UseCase/Command/OrchestrateChain/OrchestrateChainCommandHandlerComplexityRequiredTest.php`.
+   > **Пересмотр (2026-12-15, Гэндальф, по директиве владельца).** Форма ниже границы Application изменена: `execute()` контракта `ExecutionStrategyInterface` получает обязательный `int $complexity` третьим параметром — уровень резолвится handler'ом один раз после guard'а; рантайм-защиты `?? throw new LogicException(...)` в трёх стратегиях и их guard-тесты (Should) удаляются — not-null гарантирует сам тип. Guard границы Application (`MissingComplexityException`), resume-путь (`?? $state->getComplexity()`), `ChainSessionWriter` и CLI не меняются; `?int` в `OrchestrateChainCommand` остаётся (resume передаёт null — неустранимо без правок CLI). Требуется дополнение ADR-006 (датированный блок по образцу ADR-012). Выбранная форма, отклонённые варианты, карта правок (R4) и обновлённый тест-план (R5) — раздел «Пересмотр D1.1 (2026-12-15, по директиве владельца)» отчёта: [отчёт проектирования](../../docs/agents/reports/system-architect-gandalf/2026-12-14_23-08_orchestration-complexity-invariants-design.md). Реализация пересмотра — за бэкендером, после неё обязательны повторные ревью (прежние APPROVE относились к доредакционной форме); статус задачи и судьбу PR #575 определяет тимлид.
 2. [x] Бэкендер: применить решение по инвентарю — от Domain-интерфейсов и [Value Object](../../docs/conventions/core-patterns/value-object.md) к Integration/Infrastructure и вызывающим сервисам; resume-путь не менять.
    > **Выполнено 2026-12-15 (Левша).** 15/15 точек D2; новый `MissingComplexityException`; guard первым действием handler'а; CLI/apps не тронуты; resume-источник не изменён. Самопроверка: исправлено 24 дефекта форматирования, новых нарушений стиля нет.
 3. [x] Тесты: отказ без уровня на раннем шаге + успешные сценарии с явным уровнем (по образцам из раздела 2).
@@ -190,3 +191,5 @@ make md-links
 | 2026-12-14 23:01:31 (1797264091) | Тимлид Алекс (pi@glm-5.3-flash) | Старт работ по подтверждению владельца: status in_progress, ветка task/orchestration-complexity-invariants |
 | 2026-12-14 23:08:00 (1797264480) | Архитектор Гэндальф (pi) | Проектирование (пункт 1 раздела 4) выполнено: форма инварианта зафиксирована (обязательный параметр + guard границы Application для resume-контракта), инвентарь раздела 2 перепроверен и актуализирован (строки DynamicLoopSessionStateVo :26,:39), решения по открытым вопросам раздела 9 (находки CLI-границы — отдельной задачей; legacy-сессии проверены; C3 оставлен). Отчёт: docs/agents/reports/system-architect-gandalf/2026-12-14_23-08_orchestration-complexity-invariants-design.md |
 | 2026-12-14 17:51:25 (1797270685) | Тимлид Алекс (pi) | Реализация завершена: 15/15 точек D2, новый MissingComplexityException, guard в OrchestrateChainCommandHandler, тесты по D4.2–D4.3; ревью Пуаро APPROVE (верификация 2026-12-15), архитектурное Гэндальф APPROVE; make check зелёный; PR #575 |
+| 2026-12-15 12:01:08 (1797310868) | Архитектор Гэндальф (pi) | Пересмотр формы по директиве владельца: обязательный int $complexity в execute() стратегий вместо рантайм-защит (not-null гарантирует тип); пометка в пункте 1 раздела 4, раздел «Пересмотр D1.1 (2026-12-15, по директиве владельца)» отчёта проектирования (R1–R7: форма, отклонённые варианты, дополнение ADR-006, карта правок, тест-план, Won't Have, дельта объёма) |
+| 2026-12-15 05:33:34 (1797312814) | Тимлид Алекс (pi) | Пересмотр D1.1 по директиве владельца (not null без лишнего кода): рантайм-защиты стратегий удалены, execute() получил обязательный int $complexity, ADR-006 дополнен; ревью пересмотра Пуаро APPROVE и Гэндальф APPROVE; PR #575 |
