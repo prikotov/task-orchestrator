@@ -15,6 +15,25 @@ command_profiles:
       - "@system-prompt"
       - --append-system-prompt
       - "@append-system-prompt"
+  glm_flash_medium:
+    # 2026-12-15, директива владельца (лесенка Шерлока): провайдер клампует
+    # medium до high (живая проба 2026-12-15, thinkingLevel=high) — поведение
+    # фактически как glm_flash_high; профиль оставлен по прямой директиве.
+    command:
+      - pi
+      - --mode
+      - json
+      - -p
+      - --provider
+      - zai
+      - --model
+      - glm-5.3-flash
+      - --thinking
+      - medium
+      - --system-prompt
+      - "@system-prompt"
+      - --append-system-prompt
+      - "@append-system-prompt"
   glm_flash_high:
     command:
       - pi
@@ -172,12 +191,15 @@ roles:
   system_analyst_sherlock:
     prompt_file: docs/agents/roles/team/system_analyst_sherlock.ru.md
     system_prompt_file: config/prompts/subagent/base_system.md
-    # 2026-12-13: аналитик переведён с mimo-pro на Qwen4 Max — та же лесенка,
-    # что у тимлида и архитектора (C0 `medium`, база `high`, C4+ `xhigh`).
-    command_profile: qwen4_max_high
+    # 2026-12-15, директива владельца — лесенка: C0 `glm_flash_medium`
+    # (провайдер поднимает до high), C1–C2 поднимаются до C3 `high`,
+    # C4 — qwen4_max_high, C5 — qwen4_max_xhigh.
+    command_profile: glm_flash_high
     commands_by_complexity:
-      C0: qwen4_max_medium
-      C4: qwen4_max_xhigh
+      C0: glm_flash_medium
+      C3: glm_flash_high
+      C4: qwen4_max_high
+      C5: qwen4_max_xhigh
 
   system_architect_gandalf:
     prompt_file: docs/agents/roles/team/system_architect_gandalf.ru.md
