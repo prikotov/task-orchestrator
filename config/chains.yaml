@@ -1,5 +1,24 @@
 command_profiles:
-  glm_flash_low:
+  deepseek_flash_1017_max:
+    command:
+      - pi
+      - --mode
+      - json
+      - -p
+      - --provider
+      - qwen-token-plan-individual
+      - --model
+      - deepseek-v4.1-flash-1017
+      - --thinking
+      - max
+      - --system-prompt
+      - "@system-prompt"
+      - --append-system-prompt
+      - "@append-system-prompt"
+  glm_flash_medium:
+    # 2026-12-15, директива владельца (лесенка Шерлока): провайдер клампует
+    # medium до high (живая проба 2026-12-15, thinkingLevel=high) — поведение
+    # фактически как glm_flash_high; профиль оставлен по прямой директиве.
     command:
       - pi
       - --mode
@@ -10,7 +29,7 @@ command_profiles:
       - --model
       - glm-5.3-flash
       - --thinking
-      - low
+      - medium
       - --system-prompt
       - "@system-prompt"
       - --append-system-prompt
@@ -172,13 +191,15 @@ roles:
   system_analyst_sherlock:
     prompt_file: docs/agents/roles/team/system_analyst_sherlock.ru.md
     system_prompt_file: config/prompts/subagent/base_system.md
-    # 2026-12-15: аналитик на zai glm-5.3-flash (разгрузка qwen-лимитов);
-    # аналитик не проверяльщик — пересечений моделей с антагонистами нет.
-    # Лесенка: C0 `low`, база `high`, C4+ `max` (уровни GLM: low/high/max).
+    # 2026-12-15, директива владельца — лесенка: C0 `glm_flash_medium`
+    # (провайдер поднимает до high), C1–C2 поднимаются до C3 `high`,
+    # C4 — qwen4_max_high, C5 — qwen4_max_xhigh.
     command_profile: glm_flash_high
     commands_by_complexity:
-      C0: glm_flash_low
-      C4: glm_flash_max
+      C0: glm_flash_medium
+      C3: glm_flash_high
+      C4: qwen4_max_high
+      C5: qwen4_max_xhigh
 
   system_architect_gandalf:
     prompt_file: docs/agents/roles/team/system_architect_gandalf.ru.md
@@ -207,10 +228,10 @@ roles:
     system_prompt_file: config/prompts/subagent/base_system.md
     command_profile: glm_flash_max
     commands_by_complexity:
-      # Мелкие правки (C0) — flash `high`; экстремальная логика (C5) — Kimi
-      # `high` (2026-12-15: qwen-лимит; симметрично Тони).
+      # Мелкие правки (C0) — flash `high`; экстремальная логика (C5) — Qwen4
+      # Max `xhigh` (разгрузка Kimi, решение 2026-12-12).
       C0: glm_flash_high
-      C5: kimi_high
+      C5: qwen4_max_xhigh
 
   backend_developer_tony:
     prompt_file: docs/agents/roles/team/backend_developer_tony.ru.md
@@ -228,13 +249,11 @@ roles:
   code_reviewer_backend_puaro:
     prompt_file: docs/agents/roles/team/code_reviewer_backend_puaro.ru.md
     system_prompt_file: config/prompts/subagent/base_system.md
-    # 2026-12-15: zai glm-5.3-flash `max` (директива владельца — только
-    # 5.3-flash, уход с перегруженного qwen; deepseek-профиль снят).
-    command_profile: glm_flash_max
+    command_profile: deepseek_flash_1017_max
     commands_by_complexity:
       C0: glm_flash_high
-      C4: glm_flash_max
-      C5: glm_flash_max
+      C4: qwen4_max_medium
+      C5: qwen4_max_xhigh
 
   qa_backend_house:
     prompt_file: docs/agents/roles/team/qa_backend_house.ru.md
