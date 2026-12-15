@@ -120,6 +120,7 @@ final class StaticChainIntegrationTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'static_simple',
             task: 'Implement feature X',
+            complexity: 3,
         ));
 
         // Assert
@@ -169,6 +170,7 @@ final class StaticChainIntegrationTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'static_with_fix_iterations',
             task: 'Implement and review',
+            complexity: 3,
         ));
 
         // Assert: 5 step results (1 analyst + 2 iterations × (implement + review))
@@ -213,6 +215,7 @@ final class StaticChainIntegrationTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'static_error_scenario',
             task: 'This will fail',
+            complexity: 3,
         ));
 
         // Assert
@@ -257,6 +260,7 @@ final class StaticChainIntegrationTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'static_simple',
             task: 'Check metrics',
+            complexity: 3,
         ));
 
         // Assert

@@ -131,6 +131,7 @@ final class DynamicChainIntegrationTest extends TestCase
             chainName: 'dynamic_simple',
             task: 'Discuss feature X',
             topic: 'Feature X architecture',
+            complexity: 3,
         ));
 
         // Assert
@@ -183,6 +184,7 @@ final class DynamicChainIntegrationTest extends TestCase
         ($this->handler)(new OrchestrateChainCommand(
             chainName: 'dynamic_multi_participant',
             task: 'Multi-participant brainstorm',
+            complexity: 3,
         ));
 
         // Assert
@@ -220,6 +222,7 @@ final class DynamicChainIntegrationTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'dynamic_simple',
             task: 'Hit max rounds',
+            complexity: 3,
         ));
 
         // Assert
@@ -251,6 +254,7 @@ final class DynamicChainIntegrationTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'dynamic_simple',
             task: 'Will be interrupted',
+            complexity: 3,
         ));
 
         // Assert

@@ -12,20 +12,6 @@ namespace TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject;
 final readonly class DynamicLoopSessionStateVo
 {
     /**
-     * Технический дефолт уровня сложности внутри DynamicLoop (исторически C3).
-     *
-     * Дефолта уровня на CLI-границе нет: без источника уровня (--complexity или
-     * поле complexity файла --task-id) команды agent:orchestrate/agent:run
-     * завершаются ошибкой валидации. Сессия без обязательного поля complexity
-     * в session.json отклоняется при resume (ChainSessionWriter::resumeSession()).
-     *
-     * @techdebt 2026-12-05 — скрытый дефолт C3 в Domain: устраняется в рамках
-     *           TASK-refactor-orchestration-complexity-invariants (вне объёма
-     *           TASK-fix-orchestrate-complexity-required, здесь правится только ложный PHPDoc).
-     */
-    public const int DEFAULT_COMPLEXITY = 3;
-
-    /**
      * @param list<string> $participants
      */
     public function __construct(
@@ -36,7 +22,7 @@ final readonly class DynamicLoopSessionStateVo
         private int $completedRounds,
         private string $discussionHistory,
         private string $facilitatorJournal,
-        private int $complexity = self::DEFAULT_COMPLEXITY,
+        private int $complexity,
     ) {
     }
 

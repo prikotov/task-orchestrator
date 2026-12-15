@@ -34,7 +34,7 @@ final readonly class DynamicLoopDefinitionMapperService implements DynamicLoopCo
     }
 
     #[Override]
-    public function loadDynamicChainConfig(string $chainName, int $complexity = 3): DynamicLoopConfigVo
+    public function loadDynamicChainConfig(string $chainName, int $complexity): DynamicLoopConfigVo
     {
         $chain = $this->queryBus->query(new LoadRawChainQuery($chainName));
         assert($chain instanceof DynamicChainDefinitionVo);
@@ -46,7 +46,7 @@ final readonly class DynamicLoopDefinitionMapperService implements DynamicLoopCo
      * Маппит DynamicChainDefinitionVo → DynamicLoopConfigVo.
      */
     #[Override]
-    public function map(DynamicChainDefinitionVo $chain, int $complexity = 3): DynamicLoopConfigVo
+    public function map(DynamicChainDefinitionVo $chain, int $complexity): DynamicLoopConfigVo
     {
         $shared = $chain->getSharedDefinition();
         $promptConfig = $chain->getPromptConfiguration();

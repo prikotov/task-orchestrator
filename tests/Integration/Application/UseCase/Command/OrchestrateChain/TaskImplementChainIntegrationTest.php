@@ -264,6 +264,7 @@ final class TaskImplementChainIntegrationTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'task-implement',
             task: 'Implement feature X',
+            complexity: 3,
         ));
 
         // Assert: 9 agent steps (3 iterations × 3) + 1 quality_gate = 10 results
@@ -321,6 +322,7 @@ final class TaskImplementChainIntegrationTest extends TestCase
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'task-implement',
             task: 'Implement feature X',
+            complexity: 3,
         ));
 
         // Assert: chain stops after error on self-review

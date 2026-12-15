@@ -88,8 +88,6 @@ final class ConditionalExecutionStrategyTest extends TestCase
 
     public function testExecutePassesCommandComplexityToProvider(): void
     {
-        // Сложность из OrchestrateChainCommand доходит до провайдера: отклонения
-        // commands_by_complexity применяются при маппинге, до запуска агента.
         $chainInfo = new ExecutionChainInfoVo('test-chain', ChainExecutionTypeEnum::conditionalType);
         $config = $this->createConfigFromSteps([]);
 
@@ -104,7 +102,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
             complexity: 2,
         );
 
-        $this->strategy->execute($chainInfo, $command);
+        $this->strategy->execute($chainInfo, $command, 2);
     }
 
     // ─── execute() — no conditions ────────────────────────────────────
@@ -143,7 +141,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
                 );
             });
 
-        $result = $this->strategy->execute($chainInfo, $command);
+        $result = $this->strategy->execute($chainInfo, $command, 3);
 
         $this->assertCount(2, $result->stepResults);
         $this->assertFalse($result->stepResults[0]->skipped);
@@ -195,7 +193,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
                 );
             });
 
-        $result = $this->strategy->execute($chainInfo, $command);
+        $result = $this->strategy->execute($chainInfo, $command, 3);
 
         $this->assertCount(2, $result->stepResults);
         $this->assertFalse($result->stepResults[0]->skipped);
@@ -241,7 +239,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
         // Логируем skipped
         $this->logger->expects($this->once())->method('info');
 
-        $result = $this->strategy->execute($chainInfo, $command);
+        $result = $this->strategy->execute($chainInfo, $command, 3);
 
         $this->assertCount(2, $result->stepResults);
         $this->assertFalse($result->stepResults[0]->skipped);
@@ -303,7 +301,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
                 );
             });
 
-        $result = $this->strategy->execute($chainInfo, $command);
+        $result = $this->strategy->execute($chainInfo, $command, 3);
 
         $this->assertCount(4, $result->stepResults);
         $this->assertFalse($result->stepResults[0]->skipped);  // lint — unconditional
@@ -353,7 +351,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
                 exitCode: 0,
             ));
 
-        $this->strategy->execute($chainInfo, $command);
+        $this->strategy->execute($chainInfo, $command, 3);
 
         $this->assertNotNull($capturedContext);
         $this->assertArrayHasKey('lint', $capturedContext);
@@ -398,7 +396,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
                 exitCode: 1,
             ));
 
-        $result = $this->strategy->execute($chainInfo, $command);
+        $result = $this->strategy->execute($chainInfo, $command, 3);
 
         $this->assertCount(2, $result->stepResults);
         $this->assertFalse($result->stepResults[0]->skipped);
@@ -437,7 +435,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
                 isError: false,
             ));
 
-        $result = $this->strategy->execute($chainInfo, $command);
+        $result = $this->strategy->execute($chainInfo, $command, 3);
 
         $this->assertCount(1, $result->stepResults);
         $this->assertFalse($result->stepResults[0]->skipped);
@@ -474,7 +472,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
                 timedOut: true,
             ));
 
-        $result = $this->strategy->execute($chainInfo, $command);
+        $result = $this->strategy->execute($chainInfo, $command, 3);
 
         $this->assertTrue($result->timedOut);
         $this->assertTrue($result->stepResults[0]->timedOut);
@@ -489,6 +487,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
             chainName: 'test-chain',
             task: 'test task',
             timeout: 600,
+            complexity: 3,
         );
 
         $config = $this->createConfigFromSteps([
@@ -517,7 +516,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
                 );
             });
 
-        $this->strategy->execute($chainInfo, $command);
+        $this->strategy->execute($chainInfo, $command, 3);
 
         $this->assertSame(600, $capturedTimeout);
     }
@@ -568,6 +567,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
         return new OrchestrateChainCommand(
             chainName: 'test-chain',
             task: 'test task',
+            complexity: 3,
         );
     }
 }

@@ -42,13 +42,14 @@ final readonly class ConditionalExecutionStrategyService implements ConditionalE
     }
 
     #[Override]
-    public function execute(ExecutionChainInfoVo $chainInfo, OrchestrateChainCommand $command): OrchestrateChainResultDto
-    {
+    public function execute(
+        ExecutionChainInfoVo $chainInfo,
+        OrchestrateChainCommand $command,
+        int $complexity,
+    ): OrchestrateChainResultDto {
         $config = $this->chainProvider->loadConditionalChainConfig(
             $chainInfo->getName(),
-            // C3 — дефолтная сложность (единый контракт с навыком run-subagent);
-            // совпадает с int $complexity = 3 в ChainDefinitionProviderInterface.
-            $command->complexity ?? 3,
+            $complexity,
         );
         $steps = $config->getSteps();
         $timeout = $command->timeout ?? $config->getTimeout() ?? self::DEFAULT_CONDITIONAL_TIMEOUT;

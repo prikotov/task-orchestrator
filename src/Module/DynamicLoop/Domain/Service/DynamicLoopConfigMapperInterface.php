@@ -18,9 +18,8 @@ interface DynamicLoopConfigMapperInterface
     /**
      * Маппит DynamicChainDefinitionVo → DynamicLoopConfigVo.
      *
-     * @param int $complexity готовая сложность задачи уровнем 0–5 (C0–C5):
-     *        отклонения commands_by_complexity применяются к командам ролей при маппинге
-     *        (по умолчанию C3; дефолт подставляет CLI-граница agent:orchestrate).
+     * @param int $complexity уровень сложности 0–5 (C0–C5):
+     *        отклонения commands_by_complexity применяются к командам ролей при маппинге.
      */
-    public function map(DynamicChainDefinitionVo $chain, int $complexity = 3): DynamicLoopConfigVo;
+    public function map(DynamicChainDefinitionVo $chain, int $complexity): DynamicLoopConfigVo;
 }

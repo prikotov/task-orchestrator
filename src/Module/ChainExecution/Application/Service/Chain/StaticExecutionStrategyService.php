@@ -38,13 +38,14 @@ final readonly class StaticExecutionStrategyService implements StaticExecutionSt
     }
 
     #[Override]
-    public function execute(ExecutionChainInfoVo $chainInfo, OrchestrateChainCommand $command): OrchestrateChainResultDto
-    {
+    public function execute(
+        ExecutionChainInfoVo $chainInfo,
+        OrchestrateChainCommand $command,
+        int $complexity,
+    ): OrchestrateChainResultDto {
         $config = $this->chainProvider->loadStaticChainConfig(
             $chainInfo->getName(),
-            // C3 — дефолтная сложность (единый контракт с навыком run-subagent);
-            // совпадает с int $complexity = 3 в ChainDefinitionProviderInterface.
-            $command->complexity ?? 3,
+            $complexity,
         );
 
         $result = $this->staticChainExecutor->execute(
