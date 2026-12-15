@@ -1,16 +1,16 @@
 command_profiles:
-  deepseek_flash_1017_max:
+  glm_flash_low:
     command:
       - pi
       - --mode
       - json
       - -p
       - --provider
-      - qwen-token-plan-individual
+      - zai
       - --model
-      - deepseek-v4.1-flash-1017
+      - glm-5.3-flash
       - --thinking
-      - max
+      - low
       - --system-prompt
       - "@system-prompt"
       - --append-system-prompt
@@ -41,6 +41,38 @@ command_profiles:
       - zai
       - --model
       - glm-5.3-flash
+      - --thinking
+      - max
+      - --system-prompt
+      - "@system-prompt"
+      - --append-system-prompt
+      - "@append-system-prompt"
+  glm_54_high:
+    command:
+      - pi
+      - --mode
+      - json
+      - -p
+      - --provider
+      - zai
+      - --model
+      - glm-5.4
+      - --thinking
+      - high
+      - --system-prompt
+      - "@system-prompt"
+      - --append-system-prompt
+      - "@append-system-prompt"
+  glm_54_max:
+    command:
+      - pi
+      - --mode
+      - json
+      - -p
+      - --provider
+      - zai
+      - --model
+      - glm-5.4
       - --thinking
       - max
       - --system-prompt
@@ -172,12 +204,13 @@ roles:
   system_analyst_sherlock:
     prompt_file: docs/agents/roles/team/system_analyst_sherlock.ru.md
     system_prompt_file: config/prompts/subagent/base_system.md
-    # 2026-12-13: аналитик переведён с mimo-pro на Qwen4 Max — та же лесенка,
-    # что у тимлида и архитектора (C0 `medium`, база `high`, C4+ `xhigh`).
-    command_profile: qwen4_max_high
+    # 2026-12-15: аналитик на zai glm-5.3-flash (разгрузка qwen-лимитов);
+    # аналитик не проверяльщик — пересечений моделей с антагонистами нет.
+    # Лесенка: C0 `low`, база `high`, C4+ `max` (уровни GLM: low/high/max).
+    command_profile: glm_flash_high
     commands_by_complexity:
-      C0: qwen4_max_medium
-      C4: qwen4_max_xhigh
+      C0: glm_flash_low
+      C4: glm_flash_max
 
   system_architect_gandalf:
     prompt_file: docs/agents/roles/team/system_architect_gandalf.ru.md
@@ -206,10 +239,10 @@ roles:
     system_prompt_file: config/prompts/subagent/base_system.md
     command_profile: glm_flash_max
     commands_by_complexity:
-      # Мелкие правки (C0) — flash `high`; экстремальная логика (C5) — Qwen4
-      # Max `xhigh` (разгрузка Kimi, решение 2026-12-12).
+      # Мелкие правки (C0) — flash `high`; экстремальная логика (C5) — Kimi
+      # `high` (2026-12-15: qwen-лимит; симметрично Тони).
       C0: glm_flash_high
-      C5: qwen4_max_xhigh
+      C5: kimi_high
 
   backend_developer_tony:
     prompt_file: docs/agents/roles/team/backend_developer_tony.ru.md
@@ -227,11 +260,14 @@ roles:
   code_reviewer_backend_puaro:
     prompt_file: docs/agents/roles/team/code_reviewer_backend_puaro.ru.md
     system_prompt_file: config/prompts/subagent/base_system.md
-    command_profile: deepseek_flash_1017_max
+    # 2026-12-15: zai glm-5.4 (максимальные размышления, контекст 1M) —
+    # уход с перегруженного qwen; модель отлична от исполнителей
+    # (glm-5.3-flash) и от архитектора-верификатора Гэндальфа (qwen4-max).
+    command_profile: glm_54_max
     commands_by_complexity:
       C0: glm_flash_high
-      C4: qwen4_max_medium
-      C5: qwen4_max_xhigh
+      C4: glm_54_high
+      C5: glm_54_max
 
   qa_backend_house:
     prompt_file: docs/agents/roles/team/qa_backend_house.ru.md

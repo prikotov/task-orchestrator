@@ -1,0 +1,77 @@
+---
+type: chore
+created: 2026-12-15 15:41:02 (1797349262)
+due: 
+started: 2026-12-15 15:41:02 (1797349262)
+completed: 
+cancelled: 
+value: V2
+complexity: C2
+priority: P2
+cost_plan: 
+cost_fact: 
+depends_on: 
+epic: 
+author: Тимлид Алекс (pi@glm-5.3-flash~high)
+assignee: Тимлид Алекс (pi@glm-5.3-flash~high)
+consultants: []
+reviewer: 
+approver: 
+informed: []
+branch: 
+pr: 
+status: in_progress
+---
+
+# TASK-rebalance-providers-zai: Перенос части ролей с qwen на zai без пересечения антагонистов
+
+## 0. Простое описание (Human Brief)
+
+### Проблема простыми словами (Problem)
+- (заполнить)
+
+### Варианты или путь решения (Solution Sketch)
+- (заполнить)
+
+### Ожидаемый результат (Expected Result)
+- (заполнить)
+
+## 1. Концепция и Цель (Concept and Goal)
+
+### История (User Story)
+> (заполнить)
+
+### Цель по SMART (Goal)
+- (заполнить)
+
+## 2. Контекст и Границы (Context and Scope)
+
+## 3. Требования, MoSCoW (Requirements)
+### 🔴 Обязательно (Must Have)
+- [ ] (заполнить)
+### ⚫ Won't Have (Не будем делать)
+- (заполнить)
+
+## 4. План реализации (Implementation Plan)
+1. [ ] (заполнить)
+
+## 5. Критерии приёмки (Definition of Done)
+- [ ] (заполнить)
+
+## 6. Самопроверка (Verification)
+```bash
+php vendor/bin/todo-md validate
+```
+
+## 7. Риски и зависимости (Risks and Dependencies)
+- (заполнить)
+
+## 8. Источники (Sources)
+
+## 9. Комментарии (Comments)
+
+## История изменений (Change History)
+| Дата | Автор | Изменение |
+| :--- | :--- | :--- |
+| 2026-12-15 15:41:02 (1797349262) | Тимлид Алекс (pi@glm-5.3-flash~high) | Создание задачи |
+| 2026-12-15 15:46:02 (1797349562) | Тимлид Алекс (pi@glm-5.3-flash~high) | Реализация: Шерлок → zai glm-5.3-flash (low/high/max), Пуаро → zai glm-5.4 (high/max, профиль glm_54_max), Левша C5 → kimi_high; профиль deepseek_flash_1017_max снят; Гэндальф и тимлид оставлены на qwen4-max (верификаторы, различие со всеми моделями сохранено); живые пробы glm-5.4 max и glm-5.3-flash low — OK |
