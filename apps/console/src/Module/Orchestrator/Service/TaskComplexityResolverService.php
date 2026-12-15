@@ -8,25 +8,11 @@ use InvalidArgumentException;
 use Override;
 
 /**
- * Резолвит сложность задачи (C0–C5) на CLI-границе — общий сервис команд
- * agent:run и agent:orchestrate (единый контракт с навыком run-subagent).
- *
- * Приоритет: явная --complexity > поле complexity файла задачи --task-id >
- * InvalidArgumentException (источника уровня по умолчанию нет: команды
- * переводят исключение в свои коды выхода — 5 и 1).
- * Сложность выбирает команду роли из отклонений commands_by_complexity
- * (см. RoleConfigVo::resolveCommandByComplexity()); отклонения применяются
- * при маппинге цепочки/профиля, до запуска любого агента.
- *
- * База поиска файла задачи — рабочая директория (--working-dir), иначе текущая
- * директория процесса.
+ * Резолвит уровень сложности задачи (C0–C5) на CLI-границе — общий сервис
+ * команд agent:run и agent:orchestrate. Контракт: {@see TaskComplexityResolverServiceInterface}.
  */
 final readonly class TaskComplexityResolverService implements TaskComplexityResolverServiceInterface
 {
-    /**
-     * Обязательный источник уровня отсутствует: нет ни явной --complexity,
-     * ни файла задачи --task-id. Формат общий для agent:orchestrate и agent:run.
-     */
     private const string REQUIRED_MESSAGE = 'Complexity is required: pass --complexity C0-C5 or --task-id TASK-* with a complexity field.';
 
     #[Override]
@@ -57,19 +43,15 @@ final readonly class TaskComplexityResolverService implements TaskComplexityReso
     }
 
     /**
-     * Читает сложность из поля complexity файла todo/<taskId>.todo.md.
-     *
-     * Поле complexity обязательно: файл без него — ошибка, уровень не
-     * подставляется. Пустое поле (после двоеточия только пробелы или табуляция)
-     * приравнивается к отсутствующему. Пробельные классы в шаблонах не пересекают
-     * границу строки ([ \t], не \s): значение не может «переехать» со следующей
-     * строки frontmatter. Переводы строк CRLF поддерживаются: \r перед концом
-     * строки допускается явно (\r? в шаблонах), поэтому валидное поле в файле
-     * с CRLF читается, а пустое поле в CRLF-файле — по-прежнему «Missing».
+     * Читает поле complexity из YAML front matter файла задачи и возвращает
+     * уровень 0–5; строки complexity в теле документа игнорируются. Каноничная
+     * форма — строгий верхний регистр C0–C5, как у явной опции --complexity.
+     * Пробельные классы в шаблонах — [ \t] и \r?, не \s: сознательно, чтобы
+     * значение не пересекало границу строки.
      *
      * @throws InvalidArgumentException если файл не найден ровно один, нечитаем,
-     *         не содержит поля complexity (или содержит пустое) или содержит
-     *         невалидное значение
+     *         не содержит поля complexity в front matter (или содержит пустое)
+     *         или содержит невалидное значение
      */
     #[Override]
     public function fromTaskFile(string $taskId, null|string $workingDir): int
@@ -90,11 +72,13 @@ final readonly class TaskComplexityResolverService implements TaskComplexityReso
             throw new InvalidArgumentException(sprintf('Unable to read task file "%s".', $paths[0]));
         }
 
-        if (preg_match('/^complexity:[ \t]*(C[0-5])[ \t]*\r?$/mi', $content, $matches) === 1) {
+        $frontMatter = $this->extractFrontMatter($content) ?? '';
+
+        if (preg_match('/^complexity:[ \t]*(C[0-5])[ \t]*\r?$/m', $frontMatter, $matches) === 1) {
             return (int) substr($matches[1], 1);
         }
 
-        if (preg_match('/^complexity:[ \t]*(\S+)[ \t]*\r?$/mi', $content, $matches) === 1) {
+        if (preg_match('/^complexity:[ \t]*(\S+)[ \t]*\r?$/m', $frontMatter, $matches) === 1) {
             throw new InvalidArgumentException(sprintf('Invalid complexity "%s" in task "%s".', $matches[1], $taskId));
         }
 
@@ -102,5 +86,38 @@ final readonly class TaskComplexityResolverService implements TaskComplexityReso
             'Missing complexity in task "%s": expected "complexity: C0-C5" or explicit --complexity.',
             $taskId,
         ));
+    }
+
+    /**
+     * Извлекает блок YAML front matter — строки между первой строкой `---` и
+     * следующей строкой `---`. BOM в начале файла игнорируется: валидный файл
+     * из Windows-редактора не должен давать ложное «Missing complexity».
+     * null — если строки-разделителя `---` нет (файл без front matter).
+     *
+     * Алгоритм — копия Parser::parseFrontMatter() пакета prikotov/todo-md
+     * (подключён как require-dev, поэтому воспроизведён без зависимости),
+     * синхронно с встроенным парсером watch-subagent.sh.
+     */
+    private function extractFrontMatter(string $content): null|string
+    {
+        if (str_starts_with($content, "\xEF\xBB\xBF")) {
+            $content = substr($content, 3);
+        }
+
+        $lines = preg_split('/\r\n|\r|\n/', $content);
+
+        if ($lines === false || $lines === [] || trim($lines[0]) !== '---') {
+            return null;
+        }
+
+        $lineCount = count($lines);
+
+        for ($i = 1; $i < $lineCount; ++$i) {
+            if (trim($lines[$i]) === '---') {
+                return implode("\n", array_slice($lines, 1, $i - 1));
+            }
+        }
+
+        return null;
     }
 }

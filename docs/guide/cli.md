@@ -40,10 +40,10 @@ php vendor/bin/task-orchestrator agent:orchestrate <task> [options]
 | `--no-context-files` | — | Не загружать AGENTS.md/CLAUDE.md | — |
 | `--validate-config` | — | Проверить конфигурацию без запуска | — |
 | `--config` | — | Путь к файлу `chains.yaml` (переопределяет путь по умолчанию) | — |
-| `--task-id` | — | Идентификатор задачи `TASK-*`: сложность читается из обязательного поля `complexity` файла `todo/<id>.todo.md` (ищется ровно один в `todo/`, `todo/done/`, `todo/backlog/`, `todo/cancelled/`); при `--resume` игнорируется | — |
+| `--task-id` | — | Идентификатор задачи `TASK-*`: сложность читается из поля `complexity` YAML front matter файла `todo/<id>.todo.md` (ищется ровно один в `todo/`, `todo/done/`, `todo/backlog/`, `todo/cancelled/`); форма `C0–C5`; при `--resume` игнорируется | — |
 | `--complexity` | — | Явная сложность задачи `C0–C5` (приоритет над `--task-id` и уровнем `session.json` при `--resume`). Выбирает команду роли из отклонений `commands_by_complexity` | — (обязателен `--complexity` или `--task-id`)
 
-**Уровень сложности обязателен.** Запуск без `--complexity` и без `--task-id` (включая `--dry-run`) — ошибка валидации `Complexity is required: pass --complexity C0-C5 or --task-id TASK-* with a complexity field.` с кодом `5` (`invalidConfig`); план и запуск не выполняются. Файл задачи без поля `complexity` (или с пустым полем) — ошибка `Missing complexity in task "<TASK-ID>": expected "complexity: C0-C5" or explicit --complexity.` (тот же код `5`). Исключения: `--validate-config` (уровень не используется) и `--resume` (уровень — из `session.json`, `--task-id` игнорируется, явный `--complexity` — переопределение). Валидация уровня срабатывает раньше поиска цепочки: без уровня `--chain=<несуществующая>` даёт код `5` «Complexity is required…», с уровнем — код `3` (`chainNotFound`). Вывод `--dry-run` содержит строку выбранного уровня `Complexity: C<n>`. Явная опция `--complexity` принимает только строгие `C0`–`C5` (`c2` — ошибка `Invalid complexity "c2": expected C0-C5.`); поле `complexity` файла задачи читается без учёта регистра.
+**Уровень сложности обязателен.** Запуск без `--complexity` и без `--task-id` (включая `--dry-run`) — ошибка валидации `Complexity is required: pass --complexity C0-C5 or --task-id TASK-* with a complexity field.` с кодом `5` (`invalidConfig`); план и запуск не выполняются. Файл задачи без поля `complexity` (или с пустым полем) — ошибка `Missing complexity in task "<TASK-ID>": expected "complexity: C0-C5" or explicit --complexity.` (тот же код `5`). Исключения: `--validate-config` (уровень не используется) и `--resume` (уровень — из `session.json`, `--task-id` игнорируется, явный `--complexity` — переопределение). Валидация уровня срабатывает раньше поиска цепочки: без уровня `--chain=<несуществующая>` даёт код `5` «Complexity is required…», с уровнем — код `3` (`chainNotFound`). Вывод `--dry-run` содержит строку выбранного уровня `Complexity: C<n>`. Каноничная форма уровня — строгий верхний регистр `C0–C5` в обоих источниках, как и у опции: `--complexity c2` — ошибка `Invalid complexity "c2": expected C0-C5.`, поле `complexity: c2` в файле — ошибка `Invalid complexity "c2" in task "<TASK-ID>".` (молчаливого исправления регистра нет). Поле читается только из YAML front matter — блока от первой строки `---` до следующей строки `---` (BOM в начале файла игнорируется): строка `complexity: …` в теле документа (цитата чужой шапки, пример) уровень задачи не задаёт.
 
 **Примеры:**
 
@@ -156,7 +156,7 @@ php vendor/bin/task-orchestrator agent:run --role=<role> --task=<task> [options]
 | `--role` | `-r` | Роль агента (например, `system_analyst_sherlock`) | — (обязательный) |
 | `--task` | `-t` | Задача для агента | — (обязательный) |
 | `--complexity` | — | Явная сложность задачи C0–C5 (приоритет над `--task-id`): выбирает команду роли из `commands_by_complexity` | — (обязателен `--complexity` или `--task-id`) |
-| `--task-id` | — | Идентификатор задачи `TASK-*`: сложность читается из обязательного поля `complexity` файла `todo/<id>.todo.md` (приоритет ниже `--complexity`) | — |
+| `--task-id` | — | Идентификатор задачи `TASK-*`: сложность читается из поля `complexity` YAML front matter файла `todo/<id>.todo.md` (приоритет ниже `--complexity`); форма `C0–C5` | — (опция требует значения: голый `--task-id` — ошибка разбора ввода) |
 | `--runner` | — | Проверка согласованности: движок командного профиля роли; совпал — no-op, отличается — ошибка запуска | — |
 | `--model` | `-m` | Проверка согласованности: модель командного профиля роли; совпала — no-op, отличается или в профиле не задана — ошибка запуска | — |
 | `--tools` | — | Список инструментов | — |
@@ -175,7 +175,7 @@ php vendor/bin/task-orchestrator agent:run --role=<role> --task=<task> [options]
 
 **Примеры:**
 
-Запуск без источника уровня невозможен: без `--complexity` и без `--task-id` команда завершается ошибкой `Complexity is required: pass --complexity C0-C5 or --task-id TASK-* with a complexity field.` (код `1`) до старта профиля и раннера.
+Запуск без источника уровня невозможен: без `--complexity` и без `--task-id` команда завершается ошибкой `Complexity is required: pass --complexity C0-C5 or --task-id TASK-* with a complexity field.` (код `1`) до старта профиля и раннера. Опция `--task-id` объявлена «значение обязательно» (как `--complexity`): забытый аргумент после `--task-id` ловится на разборе ввода — `The "--task-id" option requires a value.` (код `1`), а не подсказкой про сложность. Поле файла — только YAML front matter, форма строго `C0–C5` (см. раздел «Уровень сложности обязателен» команды `agent:orchestrate` выше).
 
 ```bash
 # Запуск аналитика (команда — из командного профиля роли)

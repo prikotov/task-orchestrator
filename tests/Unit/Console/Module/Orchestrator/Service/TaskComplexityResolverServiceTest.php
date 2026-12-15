@@ -18,6 +18,10 @@ use TaskOrchestrator\Console\Module\Orchestrator\Service\TaskComplexityResolverS
  * приоритет explicit --complexity > поле complexity файла --task-id > ошибка.
  * Уровня по умолчанию нет ни в одном случае — фолбэк C3 запрещён.
  *
+ * Контракт входа TASK-fix-complexity-input-contract: поле читается только из
+ * YAML front matter (тело документа игнорируется), значение — строго верхний
+ * регистр C0–C5 (как fromOption), BOM в начале файла игнорируется.
+ *
  * Осознанный выбор: тест работает с реальной файловой системой во временном
  * каталоге sys_get_temp_dir() (виртуальной ФС в зависимостях проекта нет;
  * прецедент — OrchestrateCommandTest); очистка фикстур — в tearDown().
@@ -272,6 +276,114 @@ final class TaskComplexityResolverServiceTest extends TestCase
         $this->service->fromTaskFile('TASK-crlf-empty', $baseDir);
     }
 
+    // ──── fromTaskFile(): разбор только из YAML front matter ─────────────
+
+    #[Test]
+    public function fromTaskFileIgnoresComplexityLineInBody(): void
+    {
+        // Поле только в теле документа (цитата чужой шапки, пример в тексте):
+        // шаблоны применяются к front matter — строка в теле не читается,
+        // итог — «Missing», а не C4.
+        $baseDir = $this->createTaskFile('TASK-body-only', null, bodyComplexityLine: 'complexity: C4');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Missing complexity in task "TASK-body-only": expected "complexity: C0-C5" or explicit --complexity.');
+
+        $this->service->fromTaskFile('TASK-body-only', $baseDir);
+    }
+
+    #[Test]
+    public function fromTaskFilePrefersFrontMatterFieldOverBodyLine(): void
+    {
+        // Шапка побеждает: валидное C2 в front matter + чужая строка C5 в теле —
+        // уровень из шапки, тело игнорируется.
+        $baseDir = $this->createTaskFile('TASK-header-wins', 'complexity: C2', bodyComplexityLine: 'complexity: C5');
+
+        self::assertSame(2, $this->service->fromTaskFile('TASK-header-wins', $baseDir));
+    }
+
+    #[Test]
+    public function fromTaskFileTreatsFileWithoutFrontMatterAsMissingField(): void
+    {
+        // Файл без front matter (нет открывающего/закрывающего ---): поле из
+        // тела не читается — «Missing», а не значение из тела.
+        $baseDir = $this->createTaskFile('TASK-no-front-matter', null, withFrontMatter: false, bodyComplexityLine: 'complexity: C4');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Missing complexity in task "TASK-no-front-matter": expected "complexity: C0-C5" or explicit --complexity.');
+
+        $this->service->fromTaskFile('TASK-no-front-matter', $baseDir);
+    }
+
+    #[Test]
+    public function fromTaskFileTreatsUnfinishedFrontMatterAsMissingField(): void
+    {
+        // Есть открывающий ---, но нет закрывающего: блок front matter не
+        // определён — «Missing» (то же правило, что у Parser::parseFrontMatter()).
+        $baseDir = sys_get_temp_dir() . '/complexity_resolver_' . uniqid();
+        mkdir($baseDir . '/todo', 0777, true);
+        file_put_contents($baseDir . '/todo/TASK-open-fm.todo.md', "---\ntype: feature\ncomplexity: C2\n\n# Body\n");
+
+        try {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('Missing complexity in task "TASK-open-fm": expected "complexity: C0-C5" or explicit --complexity.');
+
+            $this->service->fromTaskFile('TASK-open-fm', $baseDir);
+        } finally {
+            $this->removeDirRecursive($baseDir);
+        }
+    }
+
+    // ──── fromTaskFile(): каноничный верхний регистр значения ────────────
+
+    #[Test]
+    public function fromTaskFileRejectsLowercaseValue(): void
+    {
+        // Строгое чтение, симметрично fromOption(): `c2` больше не «исправляется»
+        // молча — тот же отказ, что для `--complexity=c2`, но с текстом файла.
+        $baseDir = $this->createTaskFile('TASK-lowercase', 'complexity: c2');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid complexity "c2" in task "TASK-lowercase".');
+
+        $this->service->fromTaskFile('TASK-lowercase', $baseDir);
+    }
+
+    #[Test]
+    public function fromTaskFileRejectsLowercaseValueInCrlfFile(): void
+    {
+        // Строгость регистра не зависит от переводов строк: c2 в CRLF-файле —
+        // отказ (флаг i удалён из обоих шаблонов).
+        $baseDir = $this->createTaskFile('TASK-lowercase-crlf', 'complexity: c4', crlf: true);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid complexity "c4" in task "TASK-lowercase-crlf".');
+
+        $this->service->fromTaskFile('TASK-lowercase-crlf', $baseDir);
+    }
+
+    // ──── fromTaskFile(): BOM в начале файла ──────────────────────────────
+
+    #[Test]
+    public function fromTaskFileReadsFieldAfterBom(): void
+    {
+        // Файл с BOM (Windows-редактор): BOM игнорируется при определении первой
+        // строки, иначе валидный файл давал бы ложное «Missing complexity».
+        $baseDir = $this->createTaskFile('TASK-bom', 'complexity: C2', bom: true);
+
+        self::assertSame(2, $this->service->fromTaskFile('TASK-bom', $baseDir));
+    }
+
+    #[Test]
+    public function fromTaskFileReadsFieldAfterBomInCrlfFile(): void
+    {
+        // Редкое сочетание (BOM + CRLF + валидное поле) — файл из Windows-редактора
+        // целиком: BOM срезан, строки разбиты по \r\n, поле читается.
+        $baseDir = $this->createTaskFile('TASK-bom-crlf', 'complexity: C3', crlf: true, bom: true);
+
+        self::assertSame(3, $this->service->fromTaskFile('TASK-bom-crlf', $baseDir));
+    }
+
     // ──── Helpers ────────────────────────────────────────────────────────
 
     /**
@@ -281,23 +393,44 @@ final class TaskComplexityResolverServiceTest extends TestCase
      * @param string|null $complexityLine строка frontmatter сложности (null — поле не добавляется)
      * @param string $subdir подкаталог todo/ для файла (пустая строка — прямо в todo/)
      * @param bool $crlf переводы строк CRLF вместо LF (эмуляция файла из Windows-редактора)
+     * @param string|null $bodyComplexityLine строка complexity в теле документа (null — не добавляется)
+     * @param bool $bom добавить BOM в начало файла (эмуляция файла из Windows-редактора)
+     * @param bool $withFrontMatter создать ли front matter (false — файл без блока ---)
      *
      * @return string базовая директория (значение для --working-dir)
      */
-    private function createTaskFile(string $taskId, null|string $complexityLine, string $subdir = '', bool $crlf = false): string
-    {
+    private function createTaskFile(
+        string $taskId,
+        null|string $complexityLine,
+        string $subdir = '',
+        bool $crlf = false,
+        null|string $bodyComplexityLine = null,
+        bool $bom = false,
+        bool $withFrontMatter = true,
+    ): string {
         $baseDir = sys_get_temp_dir() . '/complexity_resolver_' . uniqid();
         mkdir($baseDir . '/todo/' . $subdir, 0777, true);
 
         $eol = $crlf ? "\r\n" : "\n";
-        $frontmatter = "---{$eol}type: feature{$eol}";
+        $content = $bom ? "\xEF\xBB\xBF" : '';
 
-        if ($complexityLine !== null) {
-            $frontmatter .= $complexityLine . $eol;
+        if ($withFrontMatter) {
+            $content .= "---{$eol}type: feature{$eol}";
+
+            if ($complexityLine !== null) {
+                $content .= $complexityLine . $eol;
+            }
+
+            $content .= "---{$eol}";
         }
 
-        $frontmatter .= "---{$eol}{$eol}# " . $taskId . $eol;
-        file_put_contents($baseDir . '/todo/' . $subdir . '/' . $taskId . '.todo.md', $frontmatter);
+        $content .= "{$eol}# " . $taskId . $eol;
+
+        if ($bodyComplexityLine !== null) {
+            $content .= $bodyComplexityLine . $eol;
+        }
+
+        file_put_contents($baseDir . '/todo/' . $subdir . '/' . $taskId . '.todo.md', $content);
 
         return $baseDir;
     }
