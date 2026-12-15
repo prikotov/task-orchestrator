@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Tester\CommandTester;
 use TaskOrchestrator\Common\Module\ChainExecution\Application\UseCase\Command\RunAgent\RunAgentCommand;
 use TaskOrchestrator\Common\Module\ChainExecution\Application\UseCase\Command\RunAgent\RunAgentCommandHandler;
@@ -232,6 +233,56 @@ final class RunCommandTest extends TestCase
             $output,
         );
         self::assertNull($this->capturedRequest, 'профиль и раннер не запускаются без уровня');
+    }
+
+    #[Test]
+    public function taskIdWithoutValueFailsWithInputParseError(): void
+    {
+        // Выравнивание с agent:orchestrate (TASK-fix-complexity-input-contract):
+        // --task-id объявлен VALUE_REQUIRED — голая опция ловится на разборе
+        // ввода Symfony с точной подсказкой, до execute() и резолва сложности.
+        $tester = $this->createCommandTester();
+
+        try {
+            $tester->execute([
+                '--role' => 'dev',
+                '--task' => 'task',
+                '--task-id' => null,
+            ]);
+            self::fail('Expected input parse error for bare --task-id.');
+        } catch (InvalidOptionException $e) {
+            self::assertSame('The "--task-id" option requires a value.', $e->getMessage());
+        }
+
+        self::assertNull($this->capturedRequest, 'профиль и раннер не стартуют при ошибке разбора ввода');
+    }
+
+    #[Test]
+    public function taskIdWithLowercaseComplexityFieldFails(): void
+    {
+        // Каноничный регистр (TASK-fix-complexity-input-contract): строчное
+        // значение поля файла — отказ с существующим текстом и кодом.
+        $baseDir = sys_get_temp_dir() . '/agent-run-task-' . bin2hex(random_bytes(4));
+        mkdir($baseDir . '/todo', 0777, true);
+        file_put_contents($baseDir . '/todo/TASK-run-lowercase.todo.md', "---\ncomplexity: c2\n---\n\n# Task\n");
+
+        try {
+            $tester = $this->createCommandTester();
+            $tester->execute([
+                '--role' => 'dev',
+                '--task' => 'task',
+                '--task-id' => 'TASK-run-lowercase',
+                '--working-dir' => $baseDir,
+            ]);
+
+            $output = (string) preg_replace('/\s+/', ' ', $tester->getDisplay());
+
+            self::assertSame(1, $tester->getStatusCode());
+            self::assertStringContainsString('Invalid complexity "c2" in task "TASK-run-lowercase".', $output);
+            self::assertNull($this->capturedRequest);
+        } finally {
+            $this->removeTaskFixture($baseDir, 'TASK-run-lowercase');
+        }
     }
 
     #[Test]

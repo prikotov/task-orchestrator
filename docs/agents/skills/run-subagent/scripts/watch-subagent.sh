@@ -387,20 +387,44 @@ if ($complexityOption !== '') {
         fwrite(STDERR, sprintf('Unable to read task "%s".\n', $taskId));
         exit(2);
     }
-    // Оба шаблона line-safe и дословно совпадают с эталонным парсером
-    // PHP-команд TaskComplexityResolverService::fromTaskFile(): классы [ \t]
-    // и \r? не пересекают границу строки. Следствия (симметричны для обоих
-    // шаблонов): пустое поле приравнено к отсутствующему — прежний
-    // `Invalid complexity "---"` за разделителем front matter исчез, а
-    // значение на следующей строке за пустым полем больше не читается (раньше
-    // `\s*` первого шаблона принимало `C2` со следующей строки как task-file,
-    // а `abc` в том же углу давало отказ) — в обоих углах остаёмся на
-    // DEFAULT_TASK_COMPLEXITY, источник — default. Невалидное непустое
-    // значение в строке поля — прежний отказ.
-    if (preg_match('/^complexity:[ \t]*(C[0-5])[ \t]*\r?$/mi', $content, $matches) === 1) {
+    // Контракт парсинга (2026-12-15, TASK-fix-complexity-input-contract): поле
+    // complexity читается только из YAML front matter — блока от первой строки
+    // --- до следующей строки --- (строки в теле документа игнорируются), BOM
+    // в начале файла игнорируется, значение — строго верхний регистр C0–C5
+    // (`c2` — отказ). Оба шаблона line-safe и дословно совпадают с эталонным
+    // парсером PHP-команд TaskComplexityResolverService::fromTaskFile(), как и
+    // извлечение блока (алгоритм Parser::parseFrontMatter()/removeBom():
+    // разделители — строки, обрезанные trim() до ---; склейка строк через \n).
+    // Классы [ \t] и \r? не пересекают границу строки. Следствия (симметричны
+    // для обоих шаблонов): пустое поле приравнено к отсутствующему — прежний
+    // `Invalid complexity "---"` за разделителем front matter исчез, а значение
+    // на следующей строке за пустым полем больше не читается (раньше `\s*`
+    // первого шаблона принимало `C2` со следующей строки как task-file, а `abc`
+    // в том же углу давало отказ) — в обоих углах остаёмся на
+    // DEFAULT_TASK_COMPLEXITY, источник — default. Невалидное непустое значение
+    // в строке поля front matter — прежний отказ; поле только в теле —
+    // умолчание (не читается).
+    $extractFrontMatter = static function (string $content): ?string {
+        if (str_starts_with($content, "\xEF\xBB\xBF")) {
+            $content = substr($content, 3);
+        }
+        $lines = preg_split('/\r\n|\r|\n/', $content);
+        if ($lines === false || $lines === [] || trim($lines[0]) !== '---') {
+            return null;
+        }
+        $lineCount = count($lines);
+        for ($i = 1; $i < $lineCount; ++$i) {
+            if (trim($lines[$i]) === '---') {
+                return implode("\n", array_slice($lines, 1, $i - 1));
+            }
+        }
+        return null;
+    };
+    $frontMatter = $extractFrontMatter($content) ?? '';
+    if (preg_match('/^complexity:[ \t]*(C[0-5])[ \t]*\r?$/m', $frontMatter, $matches) === 1) {
         $complexity = (int) substr($matches[1], 1);
         $complexitySource = 'task-file';
-    } elseif (preg_match('/^complexity:[ \t]*(\S+)[ \t]*\r?$/mi', $content, $matches) === 1) {
+    } elseif (preg_match('/^complexity:[ \t]*(\S+)[ \t]*\r?$/m', $frontMatter, $matches) === 1) {
         fwrite(STDERR, sprintf('Invalid complexity "%s" in task "%s".\n', $matches[1], $taskId));
         exit(2);
     }
