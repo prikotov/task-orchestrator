@@ -2,7 +2,7 @@
 type: docs
 created: 2026-12-14 14:21:48 (1797258108)
 due: 
-started: 
+started: 2026-12-15 17:33:04 (1797355984)
 completed: 
 cancelled: 
 value: V3
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: EPIC-research-agent-frameworks-comparison
 author: Тимлид Алекс (pi@glm-5.3-flash~high)
-assignee: 
+assignee: Аналитик Шерлок (pi@glm-5.3-flash~high)
 consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
+branch: task/research-paseo
 pr: 
-status: todo
+status: in_progress
 ---
 
 # TASK-research-paseo: Ресёрч: Paseo — open source среда параллельной оркестрации coding-агентов (desktop + mobile)
