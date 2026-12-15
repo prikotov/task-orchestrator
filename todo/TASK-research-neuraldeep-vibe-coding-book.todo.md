@@ -2,7 +2,7 @@
 type: docs
 created: 2026-12-14 14:21:48 (1797258108)
 due: 
-started: 
+started: 2026-12-15 18:11:03 (1797358263)
 completed: 
 cancelled: 
 value: V3
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: EPIC-research-approaches-comparison
 author: Тимлид Алекс (pi@glm-5.3-flash~high)
-assignee: 
+assignee: Аналитик Шерлок (pi@glm-5.3-flash~high)
 consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
+branch: task/research-neuraldeep-book
 pr: 
-status: todo
+status: in_progress
 ---
 
 # TASK-research-neuraldeep-vibe-coding-book: Ресёрч: курс «Агенты и вайб-кодинг» (Neuraldeep) — практическая методология работы с AI-агентами
