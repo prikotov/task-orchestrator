@@ -26,9 +26,6 @@ use InvalidArgumentException;
 interface TaskComplexityResolverServiceInterface
 {
     /**
-     * Резолвит сложность по приоритету: явная --complexity > --task-id >
-     * InvalidArgumentException.
-     *
      * @param string|null $complexityOption значение опции --complexity (null/'' — не передана)
      * @param string|null $taskId значение опции --task-id (null/'' — не передана)
      * @param string|null $workingDir рабочая директория (база поиска файла задачи)
