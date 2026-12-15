@@ -38,6 +38,10 @@ final readonly class OrchestrateChainCommand
          * отклоняется ChainSessionWriter::resumeSession()). Явная --complexity
          * приоритетнее session.json.
          *
+         * В execute()-пути стратегии получают уровень явным int-параметром от
+         * handler'а; поле команды остаётся транспортом CLI и источником
+         * resume-override. Ниже границы Application not-null гарантирует тип.
+         *
          * Диапазон валидирует CLI-граница; повторный guard — в
          * RoleConfigVo::resolveCommandByComplexity(). Применяется к отклонениям
          * commands_by_complexity при выборе команд ролей на ACL-границе

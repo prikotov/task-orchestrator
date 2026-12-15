@@ -23,8 +23,15 @@ interface ExecutionStrategyInterface
 {
     /**
      * Выполняет цепочку с нуля.
+     *
+     * $complexity — уровень, резолвнутый OrchestrateChainCommandHandler'ом
+     * после guard'а границы Application; ниже границы not-null гарантирует тип.
      */
-    public function execute(ExecutionChainInfoVo $chainInfo, OrchestrateChainCommand $command): OrchestrateChainResultDto;
+    public function execute(
+        ExecutionChainInfoVo $chainInfo,
+        OrchestrateChainCommand $command,
+        int $complexity,
+    ): OrchestrateChainResultDto;
 
     /**
      * Возобновляет прерванную цепочку.

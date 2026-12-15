@@ -5,6 +5,8 @@
 **Объект:** контракты Application/Domain/Integration/Infrastructure модулей ChainExecution и DynamicLoop (инвентарь задачи), вызывающие CLI-команды (только чтение), тесты
 **Задача:** TASK-refactor-orchestration-complexity-invariants
 
+> **Пересмотр (2026-12-15, по директиве владельца):** форма инварианта ниже границы Application изменена — обязательный `int $complexity` в `execute()` стратегий вместо рантайм-защит. Актуальная редакция — раздел [«Пересмотр D1.1 (2026-12-15, по директиве владельца)»](#пересмотр-d11-2026-12-15-по-директиве-владельца) в конце отчёта. Пункты D1.1/D2/D4 с пометкой «пересмотрено 2026-12-15» читать в редакции раздела пересмотра; остальное (граница Application, `RunAgentCommand`, Domain/Integration-сигнатуры, resume, `ChainSessionWriter`) без изменений.
+
 ---
 
 ## Итог
@@ -33,14 +35,14 @@
 | Domain-интерфейсы мапперов/провайдеров (4 файла) | Обязательный `int $complexity`, без default | Ошибка типов при вызове без уровня |
 | `DynamicLoopSessionStateVo` (Domain) | Обязательный `int $complexity` в конструкторе; константа `DEFAULT_COMPLEXITY` удаляется | Ошибка типов при конструировании без уровня |
 | `ChainSessionWriter` (Infrastructure) | `private ?int $complexity = null;` + guard в `writeSessionJson()` | `RuntimeException` при попытке записи session.json без установленного уровня (недостижим после startSession/resumeSession — оба устанавливают уровень) |
-| Стратегии, путь `execute()` | `?? 3` / `?? DEFAULT_COMPLEXITY` → `?? throw new LogicException(...)` | Ранний отказ-инвариант (защита прямых вызовов стратегий мимо handler); это отказ, а не запасной вариант |
+| Стратегии, путь `execute()` | ~~`?? 3` / `?? DEFAULT_COMPLEXITY` → `?? throw new LogicException(...)`~~ **Пересмотрено 2026-12-15:** обязательный `int $complexity` параметр `execute()`, рантайм-защиты удалены (R1) | Тип гарантирует not-null ниже границы Application; прямой вызов без уровня невозможен (`\ArgumentCountError`/`\TypeError`) |
 
 **Тексты отказов (фиксируются для тестов):**
 
 - Новое исключение `MissingComplexityException` (граница Application):
   `Complexity is required for a new chain start: expected integer 0-5 (C0-C5); null is allowed only for resume.`
-- Guard стратегий (`LogicException`):
-  `Complexity is not set for a new chain start; OrchestrateChainCommandHandler must reject it before execution.`
+- ~~Guard стратегий (`LogicException`):~~ **Пересмотрено 2026-12-15 — текст и защиты удалены** (R1/R4):
+  ~~`Complexity is not set for a new chain start; OrchestrateChainCommandHandler must reject it before execution.`~~
 - Guard `ChainSessionWriter::writeSessionJson()` — существующий стиль слоя:
   `No active session. Call startSession() first.` (как в `assertActiveSession()`).
 
@@ -91,8 +93,8 @@
 | 6 | `src/Module/ChainExecution/Application/UseCase/Command/RunAgent/RunAgentCommand.php:27` | `public int $complexity` без default, перенести после `public string $task`; PHPDoc :22–26 — убрать «по умолчанию C3», зафиксировать обязательность |
 | 7 | `src/Module/ChainExecution/Application/UseCase/Command/OrchestrateChain/OrchestrateChainCommandHandler.php` | guard первым действием в `__invoke()`: `resumeDir === null && complexity === null` → `MissingComplexityException`; `@throws` в PHPDoc |
 | 8 | `src/Module/ChainExecution/Application/Exception/MissingComplexityException.php` | **новый файл** (D1.1) |
-| 9 | `src/Module/ChainExecution/Application/Service/Chain/StaticExecutionStrategyService.php:45–47` | удалить оправдывающий комментарий; `$command->complexity ?? 3` → `?? throw new LogicException(...)` |
-| 10 | `src/Module/ChainExecution/Application/Service/Chain/ConditionalExecutionStrategyService.php:49–51` | аналогично |
+| 9 | `src/Module/ChainExecution/Application/Service/Chain/StaticExecutionStrategyService.php:45–47` | ~~удалить оправдывающий комментарий; `$command->complexity ?? 3` → `?? throw new LogicException(...)`~~ **Пересмотрено 2026-12-15** — R4.1 |
+| 10 | `src/Module/ChainExecution/Application/Service/Chain/ConditionalExecutionStrategyService.php:49–51` | ~~аналогично~~ **Пересмотрено 2026-12-15** — R4.2 |
 | 11 | `src/Module/ChainExecution/Application/UseCase/Command/OrchestrateChain/OrchestrateChainCommand.php` (PHPDoc поля `complexity`) | дополнить: связка охраняется handler (отказ до загрузки цепочки); `null` — только resume. Сигнатуру не менять |
 
 **Integration / Infrastructure:**
@@ -101,7 +103,7 @@
 | :--- | :--- | :--- |
 | 12 | `src/Module/ChainExecution/Integration/Service/ChainDefinition/ChainExecutionDefinitionMapperService.php:68,77,89,108` | убрать `= 3` (4 сигнатуры) |
 | 13 | `src/Module/DynamicLoop/Integration/Service/ChainDefinition/DynamicLoopDefinitionMapperService.php:37,49` | убрать `= 3` (2 сигнатуры) |
-| 14 | `src/Module/DynamicLoop/Integration/Service/ChainExecution/DynamicExecutionStrategy.php:59` | `?? DynamicLoopSessionStateVo::DEFAULT_COMPLEXITY` → `?? throw new LogicException(...)`; **:125 (resume) не трогать** |
+| 14 | `src/Module/DynamicLoop/Integration/Service/ChainExecution/DynamicExecutionStrategy.php:59` | ~~`?? DynamicLoopSessionStateVo::DEFAULT_COMPLEXITY` → `?? throw new LogicException(...)`~~ **Пересмотрено 2026-12-15** — R4.3; **resume-источник (ныне :126) не трогать** |
 | 15 | `src/Module/DynamicLoop/Infrastructure/Service/ChainSessionWriter.php:37` | `private ?int $complexity = null;`; в `writeSessionJson()` — guard на `null` (`RuntimeException`, текст D1.1). `startSession()`/`resumeSession()` уже устанавливают уровень; инвариант «currentSessionDir ≠ null ⇒ уровень установлен» сохраняется |
 
 **Вызывающие сервисы — правок не требуется (проверено):**
@@ -143,6 +145,8 @@
 
 ## D4. План реализации для бэкендера
 
+> **Пересмотр 2026-12-15:** пункты D4.1–D4.3, касающиеся отказов стратегий и guard-тестов, заменены картой правок R4 и тест-планом R5 раздела пересмотра. Остальной план (Domain, `RunAgentCommand`, guard границы, тесты на явный уровень) действует.
+
 ### D4.1. Порядок правок
 
 1. **Domain:** точки 1–5 (D2) — интерфейсы мапперов/провайдеров обоих модулей, `DynamicLoopSessionStateVo` (удалить константу и дефолт, снять `@techdebt`).
@@ -163,7 +167,7 @@
    - `resumeWithoutComplexityDelegatesToResume` — `resumeDir` задан, уровень `null` → делегирование в `resume()` (законный источник — сессия);
    - `newStartWithExplicitComplexityDelegatesToExecute` — явный уровень → делегирование в `execute()`.
 2. **Переписывание `complexityDefaultsToC3`** (`tests/Unit/Application/UseCase/Command/RunAgent/RunAgentCommandHandlerTest.php:343`) → тест отказа `complexityIsRequired`: `expectException(\ArgumentCountError::class)`; конструирование `new RunAgentCommand(role: 'test', task: 'task')` без уровня. Успешный сценарий с явным уровнем уже есть — `complexityIsPassedToRoleProfileProvider` (:314), его ожидания не менять.
-3. **Should (защита прямых вызовов стратегий):** по одному тесту отказа `execute()` с `null`-уровнем → `LogicException` в `StaticExecutionStrategyTest`, `DynamicExecutionStrategyTest` и `ConditionalExecutionStrategyTest` (tests/Unit/Module/ChainDefinition/...).
+3. ~~**Should (защита прямых вызовов стратегий):** по одному тесту отказа `execute()` с `null`-уровнем → `LogicException` в `StaticExecutionStrategyTest`, `DynamicExecutionStrategyTest` и `ConditionalExecutionStrategyTest`~~ **Пересмотрено 2026-12-15: пункт отменён** — защиты и их тесты удаляются, not-null гарантирует тип параметра (R1, R5).
 
 ### D4.3. Тесты на переписывание (явный уровень вместо неявного дефолта)
 
@@ -281,3 +285,243 @@
 - Смежные задачи-кандидаты (стандартизация категорий исключений; находки CLI-границы D3.1; R-2/R-6) заводятся тимлидом отдельно — в объём этой задачи не входят.
 
 **Итог: APPROVE.** Реализация соответствует проекту D1–D4, Конвенциям и границам слоёв; инвариант «сложность задаётся явно» теперь проверяем средствами языка и ранними отказами, а не договорённостью.
+
+---
+
+## Пересмотр D1.1 (2026-12-15, по директиве владельца)
+
+**Роль:** Архитектор Гэндальф
+**Дата:** 2026-12-15 12:01
+**Объект:** текущая реализация в ветке `task/orchestration-complexity-invariants` (HEAD `091b7004`, PR https://github.com/prikotov/task-orchestrator/pull/575, не слит); строки ниже указаны для этого HEAD.
+**Директива владельца (дословный смысл):** «для гарантии "уровень задан" нужно выставить поле not null и не городить лишний код». Рантайм-защиты `?? throw new LogicException(...)` в трёх стратегиях — лишний код: если контракт ниже границы Application типизирован `int`, защиты не нужны, тип гарантирует сам.
+
+Нумерация R1–R7 — подразделы настоящего пересмотра (не находки ревью Пуаро «R-1/R-2/…»). Раздел замещает помеченные пункты D1.1/D2/D4; архитектурное ревью реализации от 2026-12-15 (выше) относилось к доредакционной форме и после пересмотра требует повторного прохода по новой реализации. Повторный проход выполнен — раздел [«Архитектурное ревью пересмотра (2026-12-15)»](#архитектурное-ревью-пересмотра-2026-12-15) в конце отчёта (вердикт APPROVE).
+
+### R1. Выбранная форма: обязательный not-null параметр `execute()`
+
+В PHP «выставить not null» для контракта ниже границы Application выражается **обязательным параметром без default и без nullable**: `int $complexity` в `ExecutionStrategyInterface::execute()`. Уровень резолвится один раз в handler'е (после guard'а) и передаётся стратегиям типизированным аргументом. Рантайм-защиты в стратегиях исчезают: вызов без уровня невозможен (`\ArgumentCountError`), вызов с `null` невозможен (`\TypeError`) — гарантия уровня языка, как у `RunAgentCommand` (D1.1, без изменений).
+
+**Контракт (ChainExecution/Application/Contract):**
+
+```php
+interface ExecutionStrategyInterface
+{
+    /**
+     * Выполняет цепочку с нуля.
+     *
+     * $complexity — уровень, резолвнутый OrchestrateChainCommandHandler'ом
+     * после guard'а границы Application; ниже границы not-null гарантирует тип.
+     */
+    public function execute(ExecutionChainInfoVo $chainInfo, OrchestrateChainCommand $command, int $complexity): OrchestrateChainResultDto;
+
+    // resume() и supports() — без изменений.
+}
+```
+
+Позиция параметра — третья (дописывание в конец): все параметры обязательные, deprecation-путей PHP 8.4 нет; дифф минимален. Пустые наследники `StaticExecutionStrategyServiceInterface`/`ConditionalExecutionStrategyServiceInterface` собственных объявлений не содержат — правятся только реализации.
+
+**Handler — guard остаётся первым действием, диспетчеризация передаёт уровень:**
+
+```php
+if ($command->resumeDir === null && $command->complexity === null) {
+    throw new MissingComplexityException(
+        'Complexity is required for a new chain start: expected integer 0-5 (C0-C5); null is allowed only for resume.',
+    );
+}
+
+$chainInfo = $this->chainProvider->loadChainInfo($command->chainName);
+$strategy = $this->resolveStrategy($chainInfo);
+
+return $command->resumeDir !== null
+    ? $strategy->resume($chainInfo, $command)
+    : $strategy->execute($chainInfo, $command, $command->complexity);
+```
+
+Guard и текст `MissingComplexityException` — без изменений (владелец подтвердил: «Application слой требует уровень»). В execute-ветке `$command->complexity` доказуемо `int`: guard отклонил связку `resumeDir === null && complexity === null`, а ветка выбирается при `resumeDir === null`. Дополнительного рантайм-кода (assert/повторный if) не нужно.
+
+**Проверка анализатором (выполнена, без правок кода проекта):** точная реплика формы (final readonly DTO, guard первым действием, `loadChainInfo()` + приватный `resolveStrategy()` между guard'ом и диспетчеризацией, тернарник) прогнана проектным Psalm 6.21.4 на черновом стенде во временном каталоге — **ошибок nullable-аргумента нет**: Psalm сохраняет сужение readonly-свойства через вызовы и корректно согласует отрицание конъюнкции guard'а с условием ветки. Запасная форма (захват `$complexity = $command->complexity;` в локальную переменную до guard'а) также проверена и проходит — она не добавляет рантайм-кода и применяется, только если будущая версия Psalm потеряет сужение. Рантайм-корректность от анализатора не зависит: даже при потере сужения передача `null` в `int`-параметр невозможна физически (TypeError на границе вызова).
+
+**Стратегии — используют параметр, защит нет:**
+
+- `StaticExecutionStrategyService::execute()` / `ConditionalExecutionStrategyService::execute()`: в вызове провайдера `$command->complexity ?? throw new LogicException(...)` → `$complexity` (параметр).
+- `DynamicExecutionStrategy::execute()`: локальное присваивание `$complexity = $command->complexity ?? throw ...` удаляется целиком — параметр `$complexity` используется напрямую (`loadDynamicChainConfig`, `startSession`).
+- `use LogicException;` во всех трёх остаётся: законные отказы resume-путей (`Static chain does not support resume.`, `Conditional chain does not support resume.`, `Failed to resume session from: ...`) не затрагиваются.
+- **resume() не меняется:** сигнатура двухпараметрическая, `DynamicExecutionStrategy`resume-источник `$command->complexity ?? $state->getComplexity()` (ныне :126, после удаления guard'а сместится на ~:123) — законный источник по критерию приёмки раздела 5 задачи.
+
+**ChainSessionWriter — без изменений (проверен по тому же принципу владельца).** `?int $complexity = null` + guard в `writeSessionJson()` (:396) здесь **оправдан**: writer — stateful Infrastructure-сервис с легитимным временным состоянием «сессия ещё не начата»; `null` — не «не задано для нового запуска», а фаза жизненного цикла, как `currentSessionDir === null` в существующем `assertActiveSession()` (:303). Оба установщика уровня — `startSession()` (:70) и `resumeSession()` (:237) — вызываются до любой записи session.json; guard недостижим в штатных путях и закрывает теоретическую дыру resume-ошибки (каталог установлен, уровень — нет), то есть является lifecycle-проверкой в стиле слоя, а не избыточной инвариант-защитой. Выразить not-null без усложнения нельзя: неинициализированное typed-свойство даёт `PropertyNotSetInConstructor` (psalm.xml подавляет его только для `*Model.php`) и неконтролируемый `\Error` при доступе; сентинел (`-1`) — замаскированный запасной вариант, запрещён инвариантом задачи. Оставляем как реализовано.
+
+### R2. Отклонённые варианты (по Конвенциям; практика существующего кода — не аргумент, решение владельца)
+
+1. **Оставить `?? throw new LogicException(...)` (текущая реализация).** Отклонено директивой: при типизированном not-null контракте защита — лишний код. Дополнительно исчезает дубль текста отказа в трёх файлах (риск расхождения текстов, находка Пуаро R-2 доредакционного ревью). Голые `LogicException` в других местах кода (отказы resume, «no strategy») — не прецедент для инвариант-защит: это отказы неподдерживаемых операций и диспетчеризации, они остаются.
+2. **Убрать защиты без смены сигнатуры** (стратегии читают `$command->complexity` напрямую). Невозможно без ослабления проверок: провайдеры требуют `int`, Psalm даст `PossiblyNullArgument` (стратегия не знает о guard'е handler'а); suppress запрещён. `assert()` — всё равно рантайм-код, директиве не соответствует.
+3. **Тип-обёртка (VO/enum) для уровня.** Отклонено конвенцией DTO (публичные Application DTO не содержат доменные VO; enum потянул бы CLI-резолвер — правки CLI запрещены Won't Have). Без изменений относительно D1.3.
+4. **Разделение контрактов Start/Resume (два DTO).** Отклонено: правки CLI запрещены Won't Have; внутреннее разделение переписало бы контракт стратегий и десятки тестов непропорционально инварианту. Без изменений относительно D1.3.
+5. **Перенос guard'а после `loadChainInfo()` ради «естественного» сужения типа.** Нарушает Must Have задачи (отказ до загрузки конфигурации цепочки и до запуска агента). Не требуется: сужение проверено анализатором (R1).
+6. **Параметр вторым (перед `$command`).** Допустимо типами, но увеличивает дифф позиционных вызовов в тестах без выгоды; выбрано дописывание в конец.
+
+### R3. ADR-006: дополнение к контракту (обязательно)
+
+ADR-006 фиксирует контракт `execute(ChainDefinitionVo $chain, OrchestrateChainCommand $command)` — пересмотр меняет сигнатуру, оставлять ADR без правки нельзя (расхождение документа и контракта). Применяется принятая в проекте практика дополнений (образец — ADR-012 «Принято (дополнено 2026-06-25…)»):
+
+- строка «Статус»: `Принято (дополнено 2026-12-15: обязательный int $complexity в execute())`;
+- датированный блок «Дополнение (2026-12-15)» с актуальной сигнатурой (R1) и мотивировкой: инвариант «новый запуск ⇒ уровень задан» охраняется guard'ом границы Application, ниже границы not-null гарантирует тип; рантайм-защиты стратегий удалены по директиве владельца; resume-контракт не менялся (уровень из состояния сессии — законный источник);
+- исходный сниппет контракта сохраняется как история; в дополнении зафиксировано фактическое имя `ExecutionChainInfoVo` (переименование при реализации, de facto уже расходилось с текстом ADR).
+
+Паттерн «Стратегия + Композиция», диспетчеризация через `supports()`, симметрия resume — не меняются; новый ADR не требуется (направление решения то же, уточняется контракт). `docs/guide/architecture.md` сигнатуру `execute()` не приводит (проверено поиском) — правок не требует.
+
+### R4. Обновлённая карта правок (файл:строка → действие; HEAD `091b7004`)
+
+Замещает точки 9, 10, 14 инвентаря D2 и соответствующие шаги D4.1. Остальные точки D2 (1–8, 11–13, 15) уже реализованы и не меняются.
+
+**Код:**
+
+| # | Файл:строка | Действие |
+| :--- | :--- | :--- |
+| R4.1 | `src/Module/ChainExecution/Application/Contract/Chain/ExecutionStrategyInterface.php:27` | добавить `int $complexity` третьим параметром `execute()`; PHPDoc (:24–26) — уровень резолвится handler'ом, not-null гарантирует тип |
+| R4.2 | `src/Module/ChainExecution/Application/UseCase/Command/OrchestrateChain/OrchestrateChainCommandHandler.php:54` | `$strategy->execute($chainInfo, $command)` → `$strategy->execute($chainInfo, $command, $command->complexity)`; PHPDoc (:32–38) — дополнить: уровень передаётся в execute() типизированным аргументом. Guard (:43–47) и текст исключения — без изменений |
+| R4.3 | `src/Module/ChainExecution/Application/Service/Chain/StaticExecutionStrategyService.php:41,45–47` | сигнатура `execute(..., int $complexity)`; в вызове `loadStaticChainConfig` — `$complexity` вместо `$command->complexity ?? throw ...` |
+| R4.4 | `src/Module/ChainExecution/Application/Service/Chain/ConditionalExecutionStrategyService.php:45,49–51` | аналогично R4.3 (`loadConditionalChainConfig`) |
+| R4.5 | `src/Module/DynamicLoop/Integration/Service/ChainExecution/DynamicExecutionStrategy.php:56,58–60` | сигнатура `execute(..., int $complexity)`; удалить присваивание `$complexity = $command->complexity ?? throw ...` — параметр используется напрямую. **resume() и источник :126 не трогать** (после правки сместится на ~:123) |
+| R4.6 | `src/Module/ChainExecution/Application/UseCase/Command/OrchestrateChain/OrchestrateChainCommand.php` (PHPDoc поля `complexity`) | дополнить: в execute()-пути стратегии получают уровень явным `int`-параметром от handler'а; поле команды остаётся транспортом CLI и источником resume-override. Сигнатуру не менять |
+| R4.7 | `docs/adr/006-execution-strategy-composition.md` | дополнение по R3 (статус + датированный блок) |
+
+**Не меняется:** guard границы и `MissingComplexityException`; `RunAgentCommand` и Domain/Integration-сигнатуры мапперов/провайдеров; `DynamicLoopSessionStateVo`; `ChainSessionWriter` (R1); все CLI-файлы (`apps/`); resume-пути и формат session.json.
+
+**Тесты (удаляется):**
+
+| # | Файл:строка | Действие |
+| :--- | :--- | :--- |
+| R4.8 | `tests/Unit/Application/Service/Chain/StaticExecutionStrategyTest.php:245–260` | удалить тест `executeWithoutComplexityThrowsBeforeProviderCall` (вместе с `#[Test]`) |
+| R4.9 | `tests/Unit/Application/Service/Chain/DynamicExecutionStrategyTest.php:721–739` | удалить тест `executeWithoutComplexityThrowsBeforeProviderCall` (вместе с `#[Test]`) |
+| R4.10 | `tests/Unit/Module/ChainDefinition/Application/Service/Chain/ConditionalExecutionStrategyTest.php:483–499` | удалить тест `testExecuteWithoutComplexityThrowsBeforeProviderCall` вместе с заголовком секции «execute() — complexity invariant» |
+
+Импорты `use LogicException;` в этих тестах остаются — используются resume-тестами отказов (проверено).
+
+**Тесты (правится):** третий аргумент `complexity:` во все вызовы `$this->strategy->execute(...)` — **31 точка**; значение равно уровню в команде этого же теста (обычно `3`; `4` — где тест проверяет передачу 4; `2` — Conditional :107). Вызовы через handler/CLI (интеграционные тесты, `OrchestrateChainCommandHandlerTest`, `OrchestrateChainCommandHandlerComplexityRequiredTest`) сигнатурно не затрагиваются: PHPUnit-моки `ExecutionStrategyInterface` генерируются под новую сигнатуру автоматически, `method('execute')` без `with()` продолжает работать.
+
+| Файл | Точки вызова execute() | Аргумент |
+| :--- | :--- | :--- |
+| `tests/Unit/Application/Service/Chain/StaticExecutionStrategyTest.php` | :83, :122, :159, :197, :238 (5) | `3`, кроме :238 → `4` |
+| `tests/Unit/Application/Service/Chain/DynamicExecutionStrategyTest.php` | :112, :158, :204, :247, :286, :322, :369, :411, :454, :498, :543, :589, :640, :680, :711, :924 (16) | `3`, кроме :711 → `4` |
+| `tests/Unit/Module/ChainDefinition/Application/Service/Chain/ConditionalExecutionStrategyTest.php` | :107, :146, :198, :244, :306, :356, :401, :440, :477, :539 (10) | `3`, кроме :107 → `2` |
+
+### R5. Обновлённый тест-план (замещает D4.2.3; D4.2.1–D4.2.2 и D4.3 действуют)
+
+1. **Тест границы (Must Have) — остаётся**, путь без изменений: `tests/Unit/Common/Module/ChainExecution/Application/UseCase/Command/OrchestrateChain/OrchestrateChainCommandHandlerComplexityRequiredTest.php`. Три сценария действуют; сценарий `newStartWithExplicitComplexityDelegatesToExecute` (:80–97) **усилить**: ожидание `execute()` задать с `with()` по третьему аргументу — уровню `3` (например `->with(self::isInstanceOf(ExecutionChainInfoVo::class), self::isInstanceOf(OrchestrateChainCommand::class), 3)`). Это заменяет удалённые guard-тесты стратегий проверкой «стратегия получает резолвнутый not-null уровень от handler'а» — инвариант тестируется на границе, где он и живёт.
+2. **Guard-тесты стратегий (Should) — удаляются** (R4.8–R4.10): защита прямых вызовов теперь уровня языка (`\ArgumentCountError`/`\TypeError`), тестировать гарантию компилятора не нужно — тот же принцип, что у `RunAgentCommand` (тест `complexityIsRequired` проверяет отказ конструирования DTO, а не работу защит).
+3. **Успешные сценарии стратегий** — ожидания не менять; добавить третий аргумент по таблице R4. Провайдерские ожидания `->with(name, level)` уже проверяют доставку уровня — после правки они сторожат передачу параметра, а не поля команды.
+4. **D4.3 (явный уровень в конструированиях DTO/VO) — без изменений**: все конструирования уже несут явный уровень после первой реализации; resume-конструирования сохраняют законный `null`.
+5. **Регрессия:** полный PHPUnit, Psalm, Deptrac — обязательны перед повторным ревью (изменение публичного контракта Application).
+
+### R6. Проверка Won't Have и критериев приёмки
+
+- **CLI не трогаем:** `?int $complexity = null` в `OrchestrateChainCommand` остаётся — для resume CLI передаёт `null`, неустранимо без правок CLI (запрещено). CLI конструирует только команду и не вызывает стратегии напрямую — новый параметр `execute()` его не касается. `apps/` — ноль правок. ✔
+- **Resume не меняется:** сигнатура `resume()` двухпараметрическая; `?? $state->getComplexity()` остаётся единственным законным `??` (критерий приёмки раздела 5; строка сместится :126 → ~:123 — поисковый критерий по образцу, не по номеру строки). ✔
+- **Формат session.json и `ChainSessionWriter` не меняются.** ✔
+- **Внешнее поведение успешных сценариев не меняется:** провайдеры получают тот же int, что и раньше (резолв handler'а совпадает с полем команды для новых запусков); коды выхода и тексты CLI не затрагиваются. ✔
+- **Поиск запасных значений (раздел 6 задачи):** после правки по-прежнему 0 подстановок; удалённые защиты не были подстановками и их удаление критерий не нарушает. ✔
+- **Массовых перемещений/переименований нет.** ✔
+
+### R7. Дельта объёма, риски, процесс
+
+**Дельта относительно текущей реализации ветки:**
+
+- **Удаляется:** 3 рантайм-защиты `?? throw new LogicException(...)` (Static :45–47, Conditional :49–51, Dynamic :58–60) вместе с дублем текста отказа; 3 guard-теста стратегий (~50 строк).
+- **Добавляется:** обязательный `int $complexity` в 4 сигнатурах (интерфейс + 3 стратегии); передача аргумента в handler'е (1 строка); третий аргумент в 31 тестовом вызове; усиление `with()` в тесте границы; PHPDoc-уточнения (интерфейс, handler, команда); дополнение ADR-006.
+- **Не меняется:** guard границы + `MissingComplexityException`, `RunAgentCommand`, Domain/Integration-сигнатуры мапперов/провайдеров, VO, `ChainSessionWriter`, resume, CLI.
+- **Итог:** исполняемого кода становится меньше (защиты и их тесты уходят, добавляется только тип в контракте); инвариант ниже границы становится проверяемым средствами языка — ровно директива владельца. Оценка сложности задачи C3 не пересматривается (объём пересмотра меньше первичной реализации).
+
+**Риски:**
+
+- Сужение readonly-свойства в handler'е — поведение Psalm, проверенное на точной реплике (6.21.4); при будущей потере сужения запасная форма — захват в локальную переменную до guard'а (R1), без рантайм-кода. Рантайм-гарантия от анализатора не зависит.
+- Смена публичного контракта Application (`ExecutionStrategyInterface`) — все реализации в репозитории перечислены (3 стратегии, проверено поиском `implements ExecutionStrategyInterface`); внешних потребителей библиотеки контракт касается как любой refactor сигнатур — фиксируется в CHANGELOG при релизе.
+- Тестовые вызовы позиционные — пропуск третьего аргумента даст `\ArgumentCountError` на прогоне (быстро обнаруживается), тихих путей нет.
+
+**Процесс (блокеров нет, решение за тимлидом):** задача уже переведена в `done` и перенесена в `todo/done/`, PR https://github.com/prikotov/task-orchestrator/pull/575 не слит. Пересмотр — новая реализация поверх текущей ветки: тимлиду решить, переоткрывать эту задачу или оформить доработку в рамках того же PR до апрува; после правок бэкендера обязательны повторные функциональное и архитектурное ревью (прежние APPROVE относились к доредакционной форме). Код в рамках настоящего пересмотра не менялся, коммитов нет.
+
+**Проверки этапа пересмотра:** поиск реализаций/вызовов `execute()` и guard-тестов по `src/`, `apps/`, `tests/` — выполнен (карта R4); форма handler'а верифицирована проектным Psalm 6.21.4 на черновом стенде вне репозитория (ошибок nullable-аргумента нет). PHPUnit/Psalm/Deptrac по проекту не запускались: изменения только в документации (исключение AGENTS.md); прогонит бэкендер после реализации пересмотра.
+
+---
+
+## Архитектурное ревью пересмотра (2026-12-15)
+
+**Роль:** Архитектор Гэндальф
+**Дата:** 2026-12-15 12:31
+**Объект:** ветка `task/orchestration-complexity-invariants`, незакоммиченные изменения рабочей копии поверх HEAD `091b7004` — реализация пересмотра R1–R7 (6 файлов `src/`: контракт `ExecutionStrategyInterface`, handler, команда, Static/Conditional-стратегии, `DynamicExecutionStrategy`; 4 тестовых файла; дополнение ADR-006; переоткрытие задачи `todo/done/` → `todo/`).
+**Задача:** TASK-refactor-orchestration-complexity-invariants
+**PR:** https://github.com/prikotov/task-orchestrator/pull/575 (не слит)
+**Функциональное ревью пересмотра:** Пуаро APPROVE — `docs/agents/reports/code-reviewer-backend/2026-12-15_12-22_orchestration-complexity-invariants-review-revision.md`. Его проверки (PHPUnit 2098/2098, Psalm 0, PHPStan 0, PHPMD 0, PHPCS, md-links, validate-todo) не дублировались; настоящий проход отвечает на вопрос «соответствует ли реализация пересмотра проекту» по пяти фокусам задания.
+**Метод:** чтение полного диффа `src/` и ADR-006, сверка с R1–R7 и полными текстами контракта/handler'а/стратегий; независимый прогон Deptrac; перегенерация дельты метрик (`vendor/bin/coding-standard-metrics-review --base=HEAD`); поиск запасных значений, новых подавлений, реализаций контракта и путей вызова `execute()`; проверка DI-обвязки стратегий (`src/Kernel.php`, module `Resource/config/services.yaml`); чтение применимых Конвенций (Application/Integration-слои, DTO, Service) и ADR-006/008/010.
+
+### Вердикт: ✅ APPROVE
+
+Реализация буквально воспроизводит пересмотр R1–R7: not-null ниже границы Application гарантируется типом, guard границы — единственный, рантайм-защит нет; контракт ADR-006 эволюционировал согласованно с дополнением; границы слоёв и модулей не нарушены, новых зависимостей нет; общая форма инварианта непротиворечива; Won't Have соблюдён. Блокирующих и обязательных замечаний нет. Код ревью не менял (запрет задания соблюдён): в рабочем дереве добавлен только настоящий раздел отчёта и навигационная ссылка на него в шапке раздела пересмотра.
+
+### Фокус 1. Соответствие форме R1 — подтверждено
+
+- **Контракт:** `ExecutionStrategyInterface::execute()` — третий параметр `int $complexity`, обязательный, без default, без nullable; PHPDoc фиксирует источник («резолвнутый handler'ом после guard'а») и границу гарантии («ниже границы not-null гарантирует тип»). Позиция — дописывание в конец, все параметры обязательные: deprecation-путей PHP 8.4 нет. Пустые наследники `StaticExecutionStrategyServiceInterface`/`ConditionalExecutionStrategyServiceInterface` собственных объявлений не содержат (прочитаны полностью) — «второго контракта», который мог бы разъехаться, нет.
+- **Guard-единственный на границе:** первое действие `OrchestrateChainCommandHandler::__invoke()` — предикат `resumeDir === null && complexity === null` и текст `MissingComplexityException` дословно прежние, отказ до `loadChainInfo()` и `resolveStrategy()`. Ниже границы рантайм-защит нет: `grep "complexity ?? throw" src/ apps/` — 0; `DEFAULT_COMPLEXITY` — 0; поисковый критерий приёмки раздела 6 задачи (`complexity = 3|complexity ?? 3|?? DEFAULT_COMPLEXITY`) — 0. Три стратегии используют параметр напрямую: Static/Conditional — в вызове провайдера, Dynamic — в `loadDynamicChainConfig()` и `startSession()`; локальное присваивание с защитой удалено целиком.
+- **Окно между guard'ом и вызовом невозможно:** команда `final readonly`, мутировать `complexity` нельзя; предикат guard'а — точное отрицание условия resume-ветки, execute-ветка достижима только с `int`. Дополнительного рантайм-кода (assert/повторный if) в handler'е нет — как и решено R1. Psalm-сужение подтверждено функциональным ревью (0 ошибок, без suppress); запасная форма R1 (локальная переменная) не понадобилась.
+- **`use LogicException;` сохранён обоснованно:** во всех трёх стратегиях остались законные отказы resume-путей и диспетчеризации («no strategy») — это отказы неподдерживаемых операций, не инвариант-защиты (разграничение R2.1 соблюдено).
+- **`ChainSessionWriter` не тронут** (файла нет в диффе): `?int $complexity = null` + guard `writeSessionJson()` — lifecycle-проверка stateful Infrastructure-сервиса, оправданная R1; не является рантайм-защитой инварианта нового запуска.
+
+### Фокус 2. Контракт ADR-006 и будущие потребители — согласовано
+
+- **Дополнение ADR-006 выполнено по принятой практике** (образец ADR-012): строка «Статус» и «Дата» с пометкой дополнения, датированный блок в «Обосновании» с якорем, отдельный раздел «Дополнение 2026-12-15» (контекст, актуальный контракт, мотивировка). Актуальная сигнатура в сниппете совпадает с кодом один в один (включая `resume()`/`supports()`); фактическое имя `ExecutionChainInfoVo` зафиксировано, исходный сниппет с `ChainDefinitionVo` сохранён как история. Паттерн «Стратегия + Композиция», диспетчеризация через `supports()`, симметрия resume — не менялись; новый ADR не требуется (уточнение контракта в рамках того же решения). `docs/guide/architecture.md` приводит `execute()` без сигнатуры (:138) — правок не требует; иные упоминания контракта в `docs/` — исторические отчёты/исследования, не живые контракты.
+- **Плагинные стратегии (будущие потребители):** обвязка проверена — `Kernel::registerForAutoconfiguration(ExecutionStrategyInterface::class)` навешивает тег `orchestrator.execution_strategy`, handler получает `!tagged_iterator orchestrator.execution_strategy` (`ChainExecution/Resource/config/services.yaml`). Новая реализация контракта автоматически обнаруживается и получает уровень от handler'а типизированным аргументом; несоответствие сигнатуре реализации — ошибка наследования PHP на этапе загрузки контейнера, тихих путей нет. DI-конфигурация в диффе не менялась (ADR-012 не затронут).
+- **Скрытых связей нет:** execute-путь стратегий больше не читает `$command->complexity` — единственная точка доставки уровня в стратегию теперь параметр `execute()`; поле команды осталось транспортом CLI и источником resume-override (законное `??` только в `DynamicExecutionStrategy::resume()` :126). Зависимость «стратегия знает о guard'е handler'а» (текст отказа ссылался на handler) удалена вместе с защитами — контракт стал чище. Реализаций контракта в репозитории ровно 3 (поиск `implements`), наследников handler'а нет, динамических вызовов (`call_user_func`/Reflection по `execute`) нет — подтверждено независимо, совпадает с §8 Пуаро.
+- **ADR-008 (общее ядро):** принцип «новая стратегия = дочерний интерфейс + реализация, нулевые изменения существующих интерфейсов» относится к контракту данных цепочки (`ChainDefinitionInterface`), а не к сигнатуре `execute()`; разовая эволюция контракта стратегии зафиксирована дополнением ADR-006 — расхождения нет.
+- **Внешняя совместимость:** смена сигнатуры публичного Application-контракта — breaking для внешних реализаций; осознанное решение R7, фиксируется в CHANGELOG при релизе (практика проекта — `docs/git-workflow/release.md`: CHANGELOG обновляется в `release/x.y.z`). Остаточное обязательство релиза, не блокер PR; в текущем `CHANGELOG.md` записи этой задачи нет и не должно быть до релиза.
+
+### Фокус 3. Границы слоёв после переноса — соблюдены
+
+- **Дифф не касается Domain и Infrastructure:** изменены только Application (ChainExecution) и Integration (DynamicLoop) файлы `src/`. Зависимостей «вверх» не появилось: handler (`ApplicationCommandHandler`) → контракт/исключение своего Application — разрешено правилами `depfile.yaml`; стратегии Application → `DomainContract` (провайдеры) — вниз; `DynamicExecutionStrategy` (Integration DynamicLoop) → контракт ChainExecution Application — разрешено (`Integration → Application`) и предсуществующее.
+- **Расположение контракта корректно:** `Application/Contract/Chain/` — не `Service\`, поэтому `ServiceContractDependencyRule` (проверен по коду правила: считает сервисами только интерфейсы под `Service\`) не трактует межмодульную реализацию как cross-module сервис; docblock интерфейса это объясняет. Переездов не было.
+- **Deptrac прогнан независимо:** `Violations 0, Skipped 0, Errors 0, Warnings 0, Allowed 1867, Uncovered 216` — совпадает с функциональным ревью. Новых рёбер между слоями/модулями нет; сигнатурное изменение не добавляет импортов (тип `int` — скаляр).
+- **Ослаблений проверок нет:** в диффе нет новых `@psalm-suppress`/`@phpstan-ignore`/`phpcs:ignore`/`@`/baseline; `psalm.xml`, `phpmd.baseline.xml`, `depfile.yaml`, `composer.json` не менялись. Существующий `phpcs:ignore` в handler'е (CommandHandlerReturnType) — предсуществующий, с ссылкой на техдолг-задачу, в дифф не входит.
+
+### Фокус 4. Целостность общей формы инварианта — единая непротиворечивая система
+
+- **`RunAgentCommand` (resume не существует):** `public int $complexity` без default, сразу после `string $task` и до первого необязательного параметра — отказ гарантирует язык (`\ArgumentCountError`), тест `complexityIsRequired` пиннит отсутствие default. Без изменений относительно D1.1.
+- **`OrchestrateChainCommand` (resume законен):** `?int $complexity = null` сохранён; `null` законен только при resume; guard handler'а — ранний отказ до любого I/O. PHPDoc поля дополнен абзацем про execute-путь (уровень идёт `int`-параметром, поле остаётся транспортом CLI и источником resume-override) — противоречий с PHPDoc handler'а, контракта и ADR-006 нет, формулировки взаимно согласованы.
+- **Типизированный поток ниже границы:** обязательный `int` в `execute()` → обязательные `int`-сигнатуры провайдеров/мапперов Domain/Integration (все 35 объявлений `int $complexity` в `src/` обязательные и не-nullable, подтверждено поиском независимо; единственные два `?int` — lifecycle-свойство writer'а и транспорт команды). Различие форм (обязательный параметр DTO vs nullable + guard) обосновано наличием/отсутствием resume — система непротиворечива: «не задано» физически не может пройти ниже границы Application ни в одном из трёх путей (новый запуск цепочки, resume, запуск одного агента).
+- **Наблюдения Пуаро O-1/O-2** (тесты стратегий не различают параметр и поле команды; отсутствие default в `execute()` не закреплено reflection-пином) — архитектурно принимаю как остаточные риски, не отклонения: контракт типизирован, регресс «вернуть default» отлавливается ревью и статическим анализом использования, а не тестами. Reflection-пин (параметр без default и не nullable) — дешёвое будущее усиление без правок исполняемого кода; решение о заведении — за тимлидом. Наблюдения O-3/O-4 (inline-указатель в историческом сниппете ADR; формулировка «резолвнутый guard'ом») — точность документации, не влияют на контракт; поддерживаю как необязательные.
+
+### Фокус 5. Won't Have — соблюдён
+
+- `git diff --stat -- apps/ config/ bin/` — пусто: CLI-команды, опции, коды выхода, конфигурация не тронуты.
+- **Resume не тронут:** сигнатура `resume()` двухпараметрическая во всех стратегиях; единственный дифф-хунк `DynamicExecutionStrategy` — только `execute()`; resume-источник `$command->complexity ?? $state->getComplexity()` (:126) без изменений (прогноз смещения на ~:123 не реализовался — удаление присваивания компенсировано многострочной сигнатурой; критерий приёмки по образцу, не по номеру строки, выполнен).
+- **`ChainSessionWriter` не тронут**, формат session.json не менялся (Infrastructure-файлов в диффе нет).
+- Массовых перемещений/переименований в `src/` нет; перенос файла задачи `todo/done/` → `todo/` — процессное переоткрытие (R7, P-2 Пуаро), не архитектурное изменение.
+
+### Дельта метрик качества
+
+Перегенерирована для текущего рабочего дерева (`--base=HEAD`, дельта только пересмотра; прежняя дельта от 00:37 относилась к доредакционной форме). Картина соответствует замыслу:
+
+- **Формальные «регрессии» — цена оформления, не усложнения:** 10 изменений, все — физический `loc` (+1…+7): многострочные сигнатуры `execute()` (интерфейс +7, Static/Conditional +1 каждая) и PHPDoc (команда +4, handler +3). Метрики сложности (`cc`, `wmc`) и связности (`ce`, `ca`, lcom) не изменились ни у одного класса/метода; новых зависимостей нет. `DynamicExecutionStrategy::execute` — `loc` без изменений (−3 строки защиты компенсированы +4 строками сигнатуры). Исполняемой логики стало меньше (три `?? throw` и локальное присваивание удалены), физические строки слегка выросли за счёт формата и документации — расхождения с R7 нет.
+- **Оговорка по покрытию:** дельта `coverage.lines.percent −0.03` не показательна — сборщик метрик прогнал частичный набор в своём worktree (1758 тестов, 90 предупреждений «not a valid target for code coverage» для Console-тестов, «PHPUnit failed, using coverage from completed tests»); авторитетный полный прогон — у Пуаро (2098/2098, OK). На вердикт не влияет.
+- Пороги не задеты; подавлений и baseline-роста нет.
+
+### Чек-лист архитектурного ревью
+
+- [x] Применимые Конвенции, ADR и архитектурные правила прочитаны (Application/Integration-слои, DTO, Service; ADR-006 с дополнением, ADR-008, ADR-010; правила `depfile.yaml` и `ServiceContractDependencyRule` по коду)
+- [x] Логика и зависимости в границах своих слоёв и модулей (Deptrac 0 независимо + проверка смысла глазами)
+- [x] Доменное поведение на своём месте (Domain не затронут; валидация связки — на границе Application, ниже границы — гарантия типа)
+- [x] Контракты и обратная совместимость: изменение `execute()` осознанное, зафиксировано дополнением ADR-006; внешним реализациям — breaking, обязательство CHANGELOG при релизе (R7); CLI/resume/session.json не тронуты
+- [x] Ослаблений проверок качества нет
+- [x] Дельта метрик изучена (перегенерирована; оговорка по покрытию выше)
+- [x] DI и конфигурация не затрагивались (ADR-012 не применим; обвязка тегов проверена чтением)
+- [x] Надёжность (повторы, бюджеты, транзакции) не затрагивалась
+- [x] Внешние зависимости в допустимом слое (новых нет)
+- [x] Секреты через границы не протекают (не затрагивалось)
+- [x] Новое архитектурное решение записано: эволюция контракта — дополнение ADR-006 (новый ADR не требуется)
+
+### Допущения и остаток
+
+- Ревью проведено по **незакоммиченной** рабочей копии поверх HEAD `091b7004`; после кодового коммита дифф должен остаться идентичным (при отсутствии новых правок повторный проход не требуется).
+- Функциональные проверки приняты по отчёту Пуаро от 2026-12-15 12:22 (APPROVE, все команды зелёные); независимо повторены только архитектурные: Deptrac и дельта метрик.
+- Процессные условия до merge остаются за исполнителем/тимлидом: P-1 (маркер `.make-check.json` на новом кодовом коммите), P-2 (задача в `done`, файл в `todo/done/`, полный URL в поле `pr`) — по отчёту Пуаро §10; переоткрытие задачи в `todo/` согласуется с процессным решением R7.
+- Наблюдения O-1…O-5 Пуаро и остаточные кандидаты прошлых проходов (стандартизация категорий исключений, находки CLI-границы D3.1, тестовый хелпер с дефолтом) — заводятся тимлидом отдельно, в объём этой задачи не входят; ни одно не блокирует.
+- Обязательство релиза: запись о смене сигнатуры `ExecutionStrategyInterface::execute()` (breaking для внешних реализаций) в CHANGELOG и плане релиза — при подготовке `release/x.y.z`.
+
+**Итог: APPROVE.** Реализация пересмотра соответствует проекту R1–R7, Конвенциям и границам слоёв; инвариант «сложность задаётся явно» ниже границы Application гарантируется типом, на границе — единственным guard'ом, рантайм-защиты удалены без потери проверяемости.

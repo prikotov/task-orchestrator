@@ -116,6 +116,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 task: 'Design a new system',
                 complexity: 3,
             ),
+            3,
         );
 
         self::assertCount(3, $result->roundResults);
@@ -164,6 +165,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 maxRounds: 2,
                 complexity: 3,
             ),
+            3,
         );
 
         self::assertSame('Quick summary', $result->synthesis);
@@ -209,6 +211,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 topic: 'Custom topic',
                 complexity: 3,
             ),
+            3,
         );
 
         self::assertSame('Custom topic', $capturedTopic);
@@ -251,6 +254,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 task: 'Test',
                 complexity: 3,
             ),
+            3,
         );
 
         self::assertTrue($startSessionCalled);
@@ -290,6 +294,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 task: 'Test',
                 complexity: 3,
             ),
+            3,
         );
 
         self::assertTrue($interruptCalled);
@@ -327,6 +332,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 timeout: 60,
                 complexity: 3,
             ),
+            3,
         );
 
         self::assertNotNull($logCapture);
@@ -373,6 +379,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 task: 'Test',
                 complexity: 3,
             ),
+            3,
         );
 
         self::assertSame(600, $capturedTimeout);
@@ -416,6 +423,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 timeout: 300,
                 complexity: 3,
             ),
+            3,
         );
 
         self::assertSame(300, $capturedTimeout);
@@ -458,6 +466,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 task: 'Test',
                 complexity: 3,
             ),
+            3,
         );
 
         self::assertSame(600, $capturedTimeout);
@@ -502,6 +511,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 task: 'Test',
                 complexity: 3,
             ),
+            3,
         );
 
         // Assert: chain.max_time применяется, CLI default его не затирает.
@@ -548,6 +558,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 maxTime: 900,
                 complexity: 3,
             ),
+            3,
         );
 
         // Assert: явный CLI maxTime побеждает chain config.
@@ -593,6 +604,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 task: 'Test',
                 complexity: 3,
             ),
+            3,
         );
 
         // Assert: hard default 3600.
@@ -644,6 +656,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 task: 'Test',
                 complexity: 3,
             ),
+            3,
         );
 
         self::assertSame($auditLogger, $capturedLogger);
@@ -685,6 +698,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 noAuditLog: true,
                 complexity: 3,
             ),
+            3,
         );
 
         self::assertNull($capturedLogger);
@@ -693,8 +707,9 @@ final class DynamicExecutionStrategyTest extends TestCase
     #[Test]
     public function executePassesCommandComplexityToProvider(): void
     {
-        // Сложность из OrchestrateChainCommand доходит до провайдера: отклонения
-        // commands_by_complexity применяются при маппинге, до запуска агента.
+        // Уровень, переданный параметром execute(), доходит до провайдера:
+        // отклонения commands_by_complexity применяются при маппинге,
+        // до запуска агента.
         $this->setUpDynamicConfig('complexity-aware', complexity: 4);
 
         $this->dynamicLoopRunner->method('execute')
@@ -715,26 +730,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 task: 'Test',
                 complexity: 4,
             ),
-        );
-    }
-
-    #[Test]
-    public function executeWithoutComplexityThrowsBeforeProviderCall(): void
-    {
-        // Инвариант «сложность задаётся явно»: прямой вызов стратегии без уровня
-        // отклоняется, подстановка дефолта запрещена — сессия не стартует,
-        // провайдер не вызывается.
-        $this->chainProvider->expects(self::never())->method('loadDynamicChainConfig');
-
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('Complexity is not set for a new chain start; OrchestrateChainCommandHandler must reject it before execution.');
-
-        $this->strategy->execute(
-            new ExecutionChainInfoVo('brainstorm', ChainExecutionTypeEnum::dynamicType),
-            new OrchestrateChainCommand(
-                chainName: 'brainstorm',
-                task: 'Design a new system',
-            ),
+            4,
         );
     }
 
@@ -928,6 +924,7 @@ final class DynamicExecutionStrategyTest extends TestCase
                 task: 'Design a new system',
                 complexity: 3,
             ),
+            3,
         );
 
         // При обычном запуске task уже является темой — дополнения нет.

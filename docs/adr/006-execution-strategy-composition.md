@@ -2,8 +2,8 @@
 
 | Поле        | Значение                                             |
 |-------------|------------------------------------------------------|
-| Статус      | Принято (реализация отложена до conditional branching) |
-| Дата        | 2026-04-29                                           |
+| Статус      | Принято (дополнено 2026-12-15: обязательный `int $complexity` в `execute()`) |
+| Дата        | 2026-04-29 (дополнено 2026-12-15)                                          |
 | Автор       | Архитектор (Гэндальф)                                |
 | Участники   | Гэндальф, Локи, Левша, Шерлок                       |
 | Источник    | Brainstorm-сессия: декомпозиция модуля Orchestrator   |
@@ -64,6 +64,16 @@ protected function handle(OrchestrateChainCommand $command): OrchestrateChainRes
 
 ## Обоснование
 
+> **Дополнение (2026-12-15):** контракт `execute()` изменён — добавлен обязательный
+> параметр `int $complexity` (не nullable, без default): уровень резолвится
+> `OrchestrateChainCommandHandler`'ом после guard'а границы Application и передаётся
+> стратегиям типизированным аргументом; ниже границы Application not-null гарантирует
+> сам тип, рантайм-защиты стратегий удалены по директиве владельца. Контракт `resume()`
+> не менялся (уровень из состояния сессии — законный источник). Фактическое имя VO
+> идентификации цепочки — `ExecutionChainInfoVo` (переименование при реализации;
+> сниппет ниже сохранён как история). Детали — раздел
+> [«Дополнение 2026-12-15: обязательный int $complexity в execute()»](#дополнение-2026-12-15-обязательный-int-complexity-в-execute).
+
 | Критерий                      | Текущее состояние                        | После ExecutionStrategy                |
 |-------------------------------|------------------------------------------|----------------------------------------|
 | Switch-точки                  | 5 проверок `isDynamic()`                 | 0 (стратегия определяется через `supports()`) |
@@ -99,3 +109,38 @@ protected function handle(OrchestrateChainCommand $command): OrchestrateChainRes
 3. **«Ждать 3-ю стратегию»:** не рефакторить до появления conditional branching. Отвергнуто — «ловушка отложенного рефакторинга» (Шерлок, раунд 18): при 3 стратегиях стоимость выше из-за большего радиуса последствий (blast radius). ADR фиксирует направление сейчас, реализация — по триггеру.
 
 4. **Полностью плагинная архитектура (full plugin architecture):** реестр стратегий с конфигурацией, хуками событий и промежуточными слоями (event hooks, middleware). Отвергнуто — избыточное усложнение (overengineering) для текущих потребностей, нет потребителя.
+
+## Дополнение 2026-12-15: обязательный `int $complexity` в `execute()`
+
+### Контекст дополнения
+
+Исходный контракт фиксировал `execute(ChainDefinitionVo $chain, OrchestrateChainCommand $command)` — без параметра уровня. При реализации инварианта «новый запуск ⇒ уровень задан» (2026-12-15, задача TASK-refactor-orchestration-complexity-invariants) в стратегиях появились рантайм-защиты `?? throw new LogicException(...)` на чтении `$command->complexity`. По директиве владельца «not null и не городить лишний код» защита ниже границы Application избыточна: если контракт типизирован `int`, гарантию выставляет сам язык (`\ArgumentCountError` при пропуске, `\TypeError` при `null`).
+
+### Актуальный контракт
+
+```php
+interface ExecutionStrategyInterface
+{
+    /**
+     * $complexity — уровень, резолвнутый OrchestrateChainCommandHandler'ом
+     * после guard'а границы Application; ниже границы not-null гарантирует тип.
+     */
+    public function execute(
+        ExecutionChainInfoVo $chainInfo,
+        OrchestrateChainCommand $command,
+        int $complexity,
+    ): OrchestrateChainResultDto;
+
+    public function resume(ExecutionChainInfoVo $chainInfo, OrchestrateChainCommand $command): OrchestrateChainResultDto;
+    public function supports(ExecutionChainInfoVo $chainInfo): bool;
+}
+```
+
+Уровень резолвится в handler'е один раз: guard (`MissingComplexityException`) первым действием отклоняет связку «новый запуск без уровня», после чего `execute()`-ветка передаёт `$command->complexity` типизированным аргументом. Дополнительный рантайм-код (assert, повторный if) не нужен.
+
+### Мотивировка
+
+- Инвариант «новый запуск ⇒ уровень задан» охраняется на границе Application guard'ом; ниже границы not-null гарантирует тип — проверки уровня языка не тестируются (тот же принцип, что у `RunAgentCommand`).
+- Рантайм-защиты трёх стратегий удалены вместе с дублированным текстом отказа (риск расхождения копий).
+- Контракт `resume()` не менялся: двухпараметрическая сигнатура, уровень берётся из состояния сессии (`$command->complexity ?? $state->getComplexity()` в `DynamicExecutionStrategy`) — законный источник, не запасной вариант.
+- Фактическое имя VO идентификации цепочки — `ExecutionChainInfoVo`; имя `ChainDefinitionVo` в исходном сниппете выше сохранено как история документа.

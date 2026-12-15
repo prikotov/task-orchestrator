@@ -53,11 +53,11 @@ final readonly class DynamicExecutionStrategy implements ExecutionStrategyInterf
     }
 
     #[Override]
-    public function execute(ExecutionChainInfoVo $chainInfo, OrchestrateChainCommand $command): OrchestrateChainResultDto
-    {
-        $complexity = $command->complexity ?? throw new LogicException(
-            'Complexity is not set for a new chain start; OrchestrateChainCommandHandler must reject it before execution.',
-        );
+    public function execute(
+        ExecutionChainInfoVo $chainInfo,
+        OrchestrateChainCommand $command,
+        int $complexity,
+    ): OrchestrateChainResultDto {
         $config = $this->chainProvider->loadDynamicChainConfig($chainInfo->getName(), $complexity);
 
         $facilitatorRole = $command->facilitator ?? $config->getFacilitator();

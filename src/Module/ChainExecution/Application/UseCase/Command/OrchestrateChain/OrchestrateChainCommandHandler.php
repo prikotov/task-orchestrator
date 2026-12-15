@@ -34,6 +34,9 @@ class OrchestrateChainCommandHandler
      * Новый запуск (resumeDir === null) без уровня сложности отклоняется первым
      * действием — до загрузки идентификации цепочки и диспетчеризации стратегии:
      * null допустим только при resume (уровень берётся из session.json).
+     * В execute()-ветке уровень уже гарантированно int: резолвнутый guard'ом,
+     * передаётся стратегии типизированным аргументом; ниже границы Application
+     * not-null гарантирует сам тип (обязательный параметр execute()).
      *
      * @throws MissingComplexityException новый запуск без уровня сложности
      */
@@ -51,7 +54,7 @@ class OrchestrateChainCommandHandler
 
         return $command->resumeDir !== null
             ? $strategy->resume($chainInfo, $command)
-            : $strategy->execute($chainInfo, $command);
+            : $strategy->execute($chainInfo, $command, $command->complexity);
     }
 
     /**

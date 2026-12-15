@@ -21,6 +21,11 @@ use TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject\ExecutionCh
  * без уровня и без resumeDir отклоняется первым действием handler'а
  * (MissingComplexityException) — до загрузки цепочки и запуска любого агента.
  * null законен только при resume: уровень берётся из session.json.
+ *
+ * Ниже границы Application not-null гарантирует тип: обязательный параметр
+ * int $complexity в ExecutionStrategyInterface::execute(); рантайм-защиты
+ * в стратегиях отсутствуют. Здесь проверяется, что стратегия получает
+ * именно резолвнутый уровень от handler'а (третий аргумент execute()).
  */
 #[CoversClass(OrchestrateChainCommandHandler::class)]
 #[CoversClass(OrchestrateChainCommand::class)]
@@ -82,7 +87,13 @@ final class OrchestrateChainCommandHandlerComplexityRequiredTest extends TestCas
         $this->chainProvider->expects(self::once())->method('loadChainInfo')->with('test')->willReturn($chainInfo);
 
         $executeResult = new OrchestrateChainResultDto(synthesis: 'done');
-        $this->strategy->expects(self::once())->method('execute')->willReturn($executeResult);
+        // Стратегия получает именно резолвнутый guard'ом уровень — третьим
+        // аргументом execute(); передача null невозможна по типу контракта.
+        $this->strategy->expects(self::once())->method('execute')->with(
+            self::isInstanceOf(ExecutionChainInfoVo::class),
+            self::isInstanceOf(OrchestrateChainCommand::class),
+            3,
+        )->willReturn($executeResult);
 
         $result = ($this->handler)(new OrchestrateChainCommand(
             chainName: 'test',

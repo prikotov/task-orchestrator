@@ -38,13 +38,14 @@ final readonly class StaticExecutionStrategyService implements StaticExecutionSt
     }
 
     #[Override]
-    public function execute(ExecutionChainInfoVo $chainInfo, OrchestrateChainCommand $command): OrchestrateChainResultDto
-    {
+    public function execute(
+        ExecutionChainInfoVo $chainInfo,
+        OrchestrateChainCommand $command,
+        int $complexity,
+    ): OrchestrateChainResultDto {
         $config = $this->chainProvider->loadStaticChainConfig(
             $chainInfo->getName(),
-            $command->complexity ?? throw new LogicException(
-                'Complexity is not set for a new chain start; OrchestrateChainCommandHandler must reject it before execution.',
-            ),
+            $complexity,
         );
 
         $result = $this->staticChainExecutor->execute(
