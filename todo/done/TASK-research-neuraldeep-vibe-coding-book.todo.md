@@ -19,7 +19,7 @@ reviewer:
 approver: 
 informed: []
 branch: task/research-neuraldeep-book
-pr: 
+pr: https://github.com/prikotov/task-orchestrator/pull/581
 status: done
 ---
 
