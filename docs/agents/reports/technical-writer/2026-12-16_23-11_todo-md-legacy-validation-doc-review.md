@@ -3,7 +3,7 @@
 **Роль:** Технический писатель Гермиона
 **Дата:** 2026-12-16 23:11
 **Объект ревью:** изменения ветки `task/todo-md-legacy-validation` — приведение активных файлов `todo/` к валидному состоянию todo-md (13 файлов: 11 правок + перемещение самой задачи + правка ссылки в ретро-документе)
-**Задача:** [TASK-chore-todo-md-legacy-validation](../../../../todo/TASK-chore-todo-md-legacy-validation.todo.md)
+**Задача:** [TASK-chore-todo-md-legacy-validation](../../../../todo/done/TASK-chore-todo-md-legacy-validation.todo.md)
 **Отчёт самопроверки исполнителя:** [2026-12-16_22-59_todo-md-legacy-validation-selfcheck.md](../system-analyst/2026-12-16_22-59_todo-md-legacy-validation-selfcheck.md)
 
 ---

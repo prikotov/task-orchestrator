@@ -3,7 +3,7 @@ type: chore
 created: 2026-11-28 04:28:23 (1795840103)
 due: 
 started: 2026-12-16 15:49:27 (1797436167)
-completed: 
+completed: 2026-12-16 16:18:38 (1797437918)
 cancelled: 
 value: V1
 complexity: C1
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/todo-md-legacy-validation
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/585
+status: done
 ---
 
 # TASK-chore-todo-md-legacy-validation: Привести старые файлы задач и эпиков todo/ к валидному состоянию
@@ -89,8 +89,8 @@ php vendor/bin/todo-md validate
 - Битая ссылка в TASK-chore-packagist-register (`../docs/...` из backlog/) — исправляется на корректный относительный путь `../../docs/...` без смены цели ссылки.
 
 ## 8. Источники (Sources)
-- [todo/AGENTS.md](AGENTS.md) — правила оформления задач.
-- [.todo-md.php](../.todo-md.php) — канонические роли/агенты, `exclude` архива.
+- [todo/AGENTS.md](../AGENTS.md) — правила оформления задач.
+- [.todo-md.php](../../.todo-md.php) — канонические роли/агенты, `exclude` архива.
 - Вывод `php vendor/bin/todo-md validate` — точный список ошибок/предупреждений по файлам.
 
 ## 9. Комментарии (Comments)
