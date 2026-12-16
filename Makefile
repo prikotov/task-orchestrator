@@ -129,3 +129,7 @@ check: ## Запустить все проверки (phpstan + deptrac + psalm 
 .PHONY: local-check-proof
 local-check-proof: ## CI: верифицировать маркер локального make check (BASE_SHA=<sha базы PR>)
 	@bin/local-check-proof "$(BASE_SHA)"
+
+.PHONY: gate
+gate: ## Локальная заслонка перед пушем: те же проверки, что CI (BASE_SHA=<sha>, GATE_ARGS=--verbose)
+	@bin/local-gate $(if $(BASE_SHA),"$(BASE_SHA)") $(GATE_ARGS)

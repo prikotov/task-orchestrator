@@ -4,7 +4,8 @@
 # local-check-proof на PR с правками кода: маркер .make-check.json, записанный
 # make check при успехе, должен ссылаться на последний кодовый коммит ветки
 # (родитель HEAD; маркер коммитится последним коммитом PR). Для docs/todo-only
-# PR make check не требуется (исключение документационных правок из AGENTS.md).
+# PR make check не требуется — такие изменения проверяет локальная заслонка
+# bin/local-gate (validate-todo + md-links), TASK-build-local-push-gate.
 # Проверка по SHA — устойчива к скачкам часов; время в маркере CI не читается.
 # TASK-build-doc-checks-ci.
 set -eu
