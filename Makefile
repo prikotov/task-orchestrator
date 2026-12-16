@@ -129,3 +129,55 @@ check: ## Запустить все проверки (phpstan + deptrac + psalm 
 .PHONY: local-check-proof
 local-check-proof: ## CI: верифицировать маркер локального make check (BASE_SHA=<sha базы PR>)
 	@bin/local-check-proof "$(BASE_SHA)"
+
+########
+# Хуки  #
+########
+
+# pre-push хук (установка: make hooks-install): вызывает bin/local-check-proof
+# с базой сравнения merge-base HEAD origin/main — та же проверка, что CI-джоба
+# local-check, только до пуша. Маркер «# task-orchestrator
+# local-check-proof:pre-push» — признак нашего хука: повторная установка
+# обновляет хук с маркером, чужой хук (без маркера) не перезаписывается.
+# $$ внутри define — литеральный $ после раскрытия make: значение передаётся
+# хуку как есть.
+define PRE_PUSH_HOOK
+#!/bin/sh
+# task-orchestrator local-check-proof:pre-push
+set -eu
+root=$$(git rev-parse --show-toplevel 2>/dev/null) || {
+    echo "pre-push: не git-репозиторий — хук работает только из проекта task-orchestrator." >&2
+    exit 2
+}
+base=$$(git merge-base HEAD origin/main 2>/dev/null) || {
+    echo "pre-push: не удалось определить базу сравнения (merge-base HEAD origin/main)." >&2
+    echo "pre-push: выполни git fetch origin main или запусти проверку явно: make local-check-proof BASE_SHA=<sha>." >&2
+    exit 2
+}
+exec "$$root/bin/local-check-proof" "$$base"
+endef
+export PRE_PUSH_HOOK
+
+.PHONY: hooks-install
+hooks-install: ## Установить pre-push хук локальной проверки (идемпотентно; чужой хук не перезаписывается)
+	@set -e; \
+	hooks_dir=$$(git rev-parse --git-path hooks 2>/dev/null) || { echo "hooks-install: запусти из git-репозитория проекта." >&2; exit 2; }; \
+	if [ "$$hooks_dir" = "/dev/null" ]; then \
+		echo "hooks-install: хуки git отключены (core.hooksPath=/dev/null — рецепт пуша бота, docs/guide/agent-identity.md); проверку вызывай явно: make local-check-proof BASE_SHA=<sha>" >&2; \
+		exit 2; \
+	fi; \
+	mkdir -p "$$hooks_dir"; \
+	hook="$$hooks_dir/pre-push"; \
+	marker="# task-orchestrator local-check-proof:pre-push"; \
+	if [ -f "$$hook" ] && ! grep -Fq "$$marker" "$$hook"; then \
+		echo "hooks-install: $$hook существует без нашего маркера — не перезаписан; проверку пуша выполняй вручную: make local-check-proof BASE_SHA=<sha>" >&2; \
+		exit 0; \
+	fi; \
+	if [ -f "$$hook" ]; then \
+		action="обновлён"; \
+	else \
+		action="создан"; \
+	fi; \
+	printf '%s\n' "$$PRE_PUSH_HOOK" > "$$hook"; \
+	chmod +x "$$hook"; \
+	echo "hooks-install: pre-push хук $$action: $$hook"
