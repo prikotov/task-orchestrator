@@ -2,8 +2,8 @@
 type: docs
 created: 2026-12-14 14:21:48 (1797258108)
 due: 
-started: 
-completed: 
+started: 2026-12-15 17:33:04 (1797355984)
+completed: 2026-12-15 18:08:11 (1797358091)
 cancelled: 
 value: V3
 complexity: C3
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: EPIC-research-agent-frameworks-comparison
 author: Тимлид Алекс (pi@glm-5.3-flash~high)
-assignee: 
+assignee: Аналитик Шерлок (pi@glm-5.3-flash~high)
 consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
-pr: 
-status: todo
+branch: task/research-paseo
+pr: https://github.com/prikotov/task-orchestrator/pull/580
+status: done
 ---
 
 # TASK-research-paseo: Ресёрч: Paseo — open source среда параллельной оркестрации coding-агентов (desktop + mobile)
@@ -63,46 +63,45 @@ status: todo
 
 ## 3. Требования, MoSCoW (Requirements)
 ### 🔴 Обязательно (Must Have)
-- [ ] Исследование по единой методологии эпика: модель оркестрации, state management, error handling, extensibility, применимость для task-orchestrator
-- [ ] Отчёт `docs/research/paseo-comparison.md` в формате существующих comparison-документов, с датой обращения и версией snapshot
-- [ ] Строка в `docs/research/agent-frameworks-summary.md` с классификацией и чётким вердиктом: заимствовать паттерны / dependency / не подходит
-- [ ] Явная классификация по прецедентам эпика (ожидаемо: control surface / ADE над внешними агентами; ближайшие аналоги qm #32, omnigent #33, Herdr #34, Orca ADE #30, bb #36, T3 Code #37)
-- [ ] Зафиксированный факт по лицензии: реальный текст (GitHub: `NOASSERTION`) и что он разрешает; расхождение с заявлением сайта «open source» отмечено явно
-- [ ] Разбор remote-модели: роль E2EE-релея, что проходит через него, безоблачная ли архитектура (self-hosted против SaaS-зависимостей)
+- [x] Исследование по единой методологии эпика: модель оркестрации, state management, error handling, extensibility, применимость для task-orchestrator
+- [x] Отчёт в формате существующих comparison-документов, с датой обращения и версией snapshot (`docs/research/framework-comparisons/paseo-comparison.md`; все comparison-документы трека живут в `framework-comparisons/`)
+- [x] Строка в `docs/research/agent-frameworks-summary.md` с классификацией и чётким вердиктом: заимствовать паттерны / dependency / не подходит
+- [x] Явная классификация по прецедентам эпика: `multi-device ADE / control surface + event-driven automation layer over external coding agents`; ближайшие аналоги Orca ADE #30, qm #32, omnigent #33, Herdr #34, bb #36, T3 Code #37
+- [x] Зафиксированный факт по лицензии: LICENSE = полный текст Apache-2.0 с преамбулой о третьих компонентах; `NOASSERTION` — артефакт детектора; заявление сайта «open source» истинно
+- [x] Разбор remote-модели: E2EE-релей (Noise NK, outbound, zero-knowledge, replay protection по умолчанию, самохостинг; production — отдельный Elixir-сервис), Hub — отдельное исходящее соединение мимо релея
 ### 🟡 Желательно (Should Have)
-- [ ] Разбор schedules / release radar: какая автоматизация возможна без человека и как это соотносится с нашими chain/dynamic loop
-- [ ] Потребление артефактов агентов (skills, dotfiles, AGENTS.md) — по прецеденту qm/omnigent
-- [ ] Кросс-ссылки на аналоги трека в отчёте (что Paseo берёт/даёт против qm, omnigent, Herdr, bb)
+- [x] Разбор schedules / release radar: schedules/heartbeats/PR-watches реальны; «Release Radar» — маркетинговый макет без документированной реализации
+- [x] Потребление артефактов агентов: Paseo — producer orchestration skills (SKILL.md); AGENTS.md не управляется; dotfiles через `.worktreeinclude`
+- [x] Кросс-ссылки на аналоги трека в отчёте (qm, omnigent, Herdr, bb, Orca, T3 Code — сравнительная таблица по 7 осям)
 ### 🟢 Опционально (Could Have)
-- [ ] Mermaid-диаграмма архитектуры (desktop app ↔ relay ↔ mobile ↔ agents)
+- [x] Mermaid-диаграмма архитектуры (клиенты ↔ daemon ↔ релей/Hub ↔ провайдеры ↔ агенты)
 ### ⚫ Не будем делать (Won't Have)
-- [ ] Код интеграции, развёртывание продукта, performance-бенчмарки, покупка/установка мобильных приложений
+- [x] Код интеграции, развёртывание продукта, performance-бенчмарки, покупка/установка мобильных приложений
 
 ## 4. План реализации (Implementation Plan)
-1. [ ] Добыть материал: https://paseo.sh/ (главная, docs, blog, changelog), репозиторий https://github.com/getpaseo/paseo (README, LICENSE, исходники ключевых модулей, релиз `v0.21.3`); зафиксировать дату обращения и версию snapshot
-2. [ ] Проверить лицензию: скачать LICENSE из репозитория, определить реальный тип и ограничения; сопоставить с заявлением «open source» на сайте
-3. [ ] Оценить 5 осей методологии эпика; классифицировать по прецедентам трека (аналоги #30/#32/#33/#34/#36/#37)
-4. [ ] Разобрать remote-модель (E2EE-релей) и автоматизацию (schedules, release radar) — что применимо к task-orchestrator
-5. [ ] Написать `docs/research/paseo-comparison.md` с маппингом паттернов на модули task-orchestrator (AgentRunner, ChainExecution, DynamicLoop, ChainDefinition, GitIdentity) и вердиктом
-6. [ ] Добавить строку в `docs/research/agent-frameworks-summary.md`; аналитический отчёт в `docs/agents/reports/system-analyst/`; обновить change history эпика; `php vendor/bin/todo-md validate`
+1. [x] Добыть материал: paseo.sh (главная, docs, changelog), репозиторий getpaseo/paseo (README, LICENSE, docs/, public-docs/, packages/workflows, релизы v0.21.3/v0.21.4); дата обращения 2026-12-15, snapshot main (push 2026-12-15)
+2. [x] Проверить лицензию: LICENSE (sha 2f590314…) = Apache-2.0 с преамбулой; GitHub NOASSERTION — артефакт детектора
+3. [x] Оценить 5 осей методологии эпика; классифицировать по прецедентам трека (новый 19-й уровень; аналоги #30/#32/#33/#34/#36/#37)
+4. [x] Разобрать remote-модель (E2EE-релей Noise NK + Hub) и автоматизацию (schedules/heartbeats/watches/Hub/workflows DSL)
+5. [x] Написать `docs/research/framework-comparisons/paseo-comparison.md` с маппингом паттернов на модули task-orchestrator (ChainExecution, AgentRunner, DynamicLoop, ChainDefinition, GitIdentity) и вердиктом
+6. [x] Добавить строку #40 в `docs/research/agent-frameworks-summary.md` (тренды: agent loop 20/40, SKILL.md 31/40, MCP 22/40, compression 15/40, sub-agents 27/40; 19-й уровень); аналитический отчёт в `docs/agents/reports/system-analyst/`; обновлена change history эпика; `php vendor/bin/todo-md validate TASK-research-paseo` — зелёный
 
 ## 5. Критерии приёмки (Definition of Done)
-- [ ] Отчёт создан: все 5 осей методологии оценены, версия snapshot и дата обращения зафиксированы
-- [ ] Лицензия верифицирована по тексту LICENSE, вывод зафиксирован в отчёте и строке таблицы
-- [ ] Классификация и вердикт (заимствовать / dependency / не подходит) — с обоснованием и ссылками на аналоги трека
-- [ ] Строка добавлена в `docs/research/agent-frameworks-summary.md`; аналитический отчёт создан
-- [ ] `php vendor/bin/todo-md validate TASK-research-paseo` — зелёный
+- [x] Отчёт создан: все 5 осей методологии оценены, версия snapshot и дата обращения зафиксированы (`docs/research/framework-comparisons/paseo-comparison.md`, snapshot main 2026-12-15)
+- [x] Лицензия верифицирована по тексту LICENSE, вывод зафиксирован в отчёте и строке таблицы (Apache-2.0; NOASSERTION — артефакт детектора)
+- [x] Классификация и вердикт (заимствовать / dependency / не подходит) — с обоснованием и ссылками на аналоги трека
+- [x] Строка добавлена в `docs/research/agent-frameworks-summary.md` (#40); аналитический отчёт создан (`docs/agents/reports/system-analyst/2026-12-16_00-39_paseo-research.md`)
+- [x] `php vendor/bin/todo-md validate TASK-research-paseo` — зелёный (0 ошибок, 0 предупреждений)
 
 ## 6. Самопроверка (Verification)
 ```bash
 php vendor/bin/todo-md validate TASK-research-paseo
-```
-- Ожидаемый вывод: валидация без ошибок; фактический вывод на момент постановки: артефактов ещё нет (задача в `todo`), проверка исполнителем после реализации.
-- После выполнения задачи (прогоняет исполнитель):
-```bash
-ls docs/research/paseo-comparison.md
+ls docs/research/framework-comparisons/paseo-comparison.md
 grep -in "paseo" docs/research/agent-frameworks-summary.md | head
+make md-links
 ```
+- Фактический вывод исполнителя (2026-12-16): validate — «Validated 1 file(s): 0 error(s), 0 warning(s)»; `make md-links` — «All internal links valid»; отчёт и строка #40 на месте.
+- Примечание: comparison-документы трека живут в `docs/research/framework-comparisons/`, поэтому путь из исходной проверки `ls docs/research/paseo-comparison.md` заменён на фактический.
 
 ## 7. Риски и зависимости (Risks and Dependencies)
 - **Лицензия.** GitHub API отдаёт `license: NOASSERTION` («Other») при заявлении сайта «open source»: вероятно, кастомная/_source-available лицензия. До верификации текста лицензии не считать продукт «открытым» в строгом смысле; вердикт по dependency дополнительно проверять через призму лицензии.
@@ -120,9 +119,13 @@ grep -in "paseo" docs/research/agent-frameworks-summary.md | head
 
 - Задача добавлена по находке владельца (2026-12-14) в evergreen-трек `EPIC-research-agent-frameworks-comparison` как этап 1s.
 - Исполнитель по умолчанию для трека — Аналитик Шерлок; перед стартом — Reverse Briefing (подтверждение плана).
+- 2026-12-16: research-артефакты готовы (`framework-comparisons/paseo-comparison.md`, строка #40, сводка 40/40); задача остаётся `in_progress` до review и процессной приёмки (прецедент стадий 1o/1p/1q); коммит не выполнялся — по поручению владельца.
+- 2026-12-16 01:01: доработка по ревью `code-reviewer-backend/2026-12-16_00-54_paseo-research-review.md` (1 обязательное + 4 мелких замечания), все пять закрыты: **CR-1** — критерий «7 осей» выполнен добавлением оси Extensibility в таблицу §13 (выбор осознанный: материал §11 + колонка extensibility сводной таблицы, критерий сохранён, а не ослаблен переформулировкой под 6 осей); **CR-2** — снимок привязан к SHA `9b3fbfe577679e34e991d52f9f05fba40e21ebb4` (подтверждён по журналу сессии анализа 17:33–17:45 UTC и цепочке коммитов GitHub API: прямой родитель `0296c561` от 17:49 UTC, без промежуточных) — в шапке отчёта и §16; **CR-3** — калька «многосюрфейсная» заменена на «многоповерхностная (multi-surface)»/«с нескольких поверхностей» в трёх файлах; **CR-4** — подсчёт исправлен: 40 comparison-документов + 1 review-файл; **CR-5** — формулировка про `paseo-loop` смягчена до «выведен из обращения (#12475)». Проверки: `make md-links`, `todo-md validate`, `make validate-todo` — зелёные. Коммит не выполняется — по поручению владельца.
 
 ## История изменений (Change History)
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-14 14:21:48 (1797258108) | Тимлид Алекс (pi@glm-5.3-flash~high) | Создание задачи |
 | 2026-12-14 | Тимлид Алекс (pi@glm-5.3-flash~high) | Наполнение постановки: Human Brief, границы, MoSCoW, план, DoD, риски (лицензия NOASSERTION, snapshot v0.21.3) |
+| 2026-12-16 00:44:38 (1797356678) | Аналитик Шерлок (pi@glm-5.3-flash~high) | Исследование выполнено по snapshot main 2026-12-15 (релизы v0.21.3/v0.21.4): отчёт `framework-comparisons/paseo-comparison.md`, строка #40 (сводка 40/40), тренды пересчитаны (agent loop 20/40, SKILL.md 31/40, MCP 22/40, compression 15/40, sub-agents 27/40), 19-й уровень абстракции, отчёт агента. Гипотезы: лицензия Apache-2.0 (NOASSERTION — артефакт детектора) — риск опровергнут; оркестрация — три слоя; «Release Radar» — маркетинг; remote — Noise NK релей. Verdict: 🟡 паттерны / 🔴 не dependency / 🟢 optional manual environment. Отклонение: файл размещён в `framework-comparisons/` по конвенции трека. Задача оставлена in_progress до review; проверок кода (PHPUnit/Psalm) нет — изменения только документационные. Коммит не выполнялся (поручение владельца). |
+| 2026-12-16 01:01:50 (1797357710) | Аналитик Шерлок (pi@glm-5.3-flash~high) | Устранение замечаний ревью `code-reviewer-backend/2026-12-16_00-54_paseo-research-review.md`. CR-1 (обяз.): добавлена 7-я ось Extensibility в таблицу §13 (материал §11 отчёта + верифицированные данные сводной таблицы), критерий «7 осей» выполнен без переформулировки. CR-2: snapshot зафиксирован SHA `9b3fbfe577679e34e991d52f9f05fba40e21ebb4` в шапке и §16 отчёта (подтверждение: журнал сессии анализа + цепочка коммитов GitHub API). CR-3: «многосюрфейсная» → «многоповерхностная (multi-surface)»/«с нескольких поверхностей» (8 вхождений, 3 файла). CR-4: «41 существующих comparison-документа» → «40 + 1 review-файл». CR-5: «paseo-loop заменён heartbeats» → «выведен из обращения (#12475)». Проверки зелёные; коммит не выполнялся (поручение владельца). |
