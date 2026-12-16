@@ -53,7 +53,7 @@ status: in_progress
 
 ## 2. Контекст и Границы (Context and Scope)
 *   **Где делаем:** `tests/Integration/Infrastructure/Service/AgentRunner/Codex/HttpsProxyBridgeIntegrationTest.php` — метод ~строки 448–470 (`startBridgeProcessInFallbackMode`, `forkBulkPayloadHandler`, `BACKPRESSURE_READ_BUDGET_SECS`, `readExact`), `bulkPayload()`.
-*   **Код моста (только если причина там):** `bin/bridge.php` / `src/Module/AgentRunner/…/Codex/…` — по итогам TASK-fix-proxy-bridge-concurrent-connections (PR #547).
+*   **Код моста (только если причина там):** `bin/bridge.php` / `src/Module/AgentRunner/…/Codex/…` — по итогам TASK-fix-proxy-bridge-concurrent-connections ([PR #547](https://github.com/prikotov/task-orchestrator/pull/547)).
 *   **Границы (Out of Scope):** поведение моста в проде (если тест корректен и мост теряет данные — отдельная `fix`); другие сетевые тесты.
 
 ## 3. Требования, MoSCoW (Requirements)
@@ -67,15 +67,15 @@ status: in_progress
 - Не менять код моста, если причина в тесте; если причина в мосте — остановиться и переквалифицировать задачу в `fix`.
 
 ## 4. План реализации (Implementation Plan)
-1. [ ] Воспроизвести: цикл из ≥5 полных прогонов / прогон файла под нагрузкой (параллельный `phpunit`), зафиксировать тайминги.
-2. [ ] Локализовать: лог частичных записей в fallback-режиме, бюджет чтения, момент `sleep(2)`.
-3. [ ] Детерминизация теста (готовность читателя вместо `sleep`, чтение до объёма в бюджете) — или эскалация при дефекте моста.
-4. [ ] 3 полных прогона; `make check`.
+1. [x] Воспроизвести: цикл из ≥5 полных прогонов / прогон файла под нагрузкой (параллельный `phpunit`), зафиксировать тайминги. — Кампания 2026-12-16 (Хаус): 10 прогонов / 29 выполнений целевого теста, 0 отказов; тайминги в отчёте §2.
+2. [x] Локализовать: лог частичных записей в fallback-режиме, бюджет чтения, момент `sleep(2)`. — Причина: гонка харнесса `openTunnel()` (потеря хвоста 8192 − 39 = 8153 байт), устранена в [PR #562](https://github.com/prikotov/task-orchestrator/pull/562); фактическое потребление бюджета чтения ≤ ~1.1% (≤ ~0.8 с из 75; время выполнения теста под нагрузкой — до 2.63 с), `sleep(2)` — триггер backpressure, не синхронизация. Отчёт §3.
+3. [x] Детерминизация теста (готовность читателя вместо `sleep`, чтение до объёма в бюджете) — или эскалация при дефекте моста. — Детерминизация уже в [PR #562](https://github.com/prikotov/task-orchestrator/pull/562): карта остатков `tunnelResidualData` + `readExact()` «до объёма в бюджете»; дефект моста не подтверждён (копия моста со счётчиками: прочитано=записано=все байты) — эскалация не требуется; в этой задаче тест и продукт не менялись.
+4. [x] 3 полных прогона; `make check`. — 3 последовательных полных `vendor/bin/phpunit` зелёные (235/291/234 с, второй — под нагрузкой 12 ядер + стресс ×3); финальный `make check` выполнен тимлидом 2026-12-16 на итоговом дереве ветки (2117 тестов / 7358 утверждений / 2 skipped, все проверки успешны), маркер `.make-check.json` закоммичен последним коммитом PR.
 
 ## 5. Критерии приёмки (Definition of Done)
-- [ ] 3 последовательных `vendor/bin/phpunit` зелёные (вывод приложен к PR).
-- [ ] Причина описана в задаче/PR; assertion полноты сохранён.
-- [ ] `vendor/bin/psalm` зелёный.
+- [x] 3 последовательных `vendor/bin/phpunit` зелёные (вывод приложен к PR). — 2026-12-16: OK ×3 (2115/2117/2115 тестов, 2 предсуществующих skipped — Phar-смоуки); вывод в отчёте §2.
+- [x] Причина описана в задаче/PR; assertion полноты сохранён. — Гонка харнесса (8153 = 8192 − 39), переатрибуция и механика — [PR #562](https://github.com/prikotov/task-orchestrator/pull/562) и отчёт §3–§4; assertion полноты и sha1-контроль не менялись.
+- [x] `vendor/bin/psalm` зелёный. — `No errors found!`, вывод типов 98.9402% (2026-12-16).
 
 ## 6. Самопроверка (Verification)
 ```bash
@@ -86,7 +86,7 @@ vendor/bin/psalm
 
 ## 7. Риски и зависимости (Risks and dependencies)
 - Риск: «лечение» таймингами скроет реальную потерю данных мостом под backpressure — поэтому сначала данные, и при подозрении на мост — эскалация, а не правка теста.
-- Связано: TASK-fix-proxy-bridge-concurrent-connections (PR #547), PR #556 (QA-отчёт, наблюдение 1).
+- Связано: TASK-fix-proxy-bridge-concurrent-connections ([PR #547](https://github.com/prikotov/task-orchestrator/pull/547)), [PR #556](https://github.com/prikotov/task-orchestrator/pull/556) (QA-отчёт, наблюдение 1).
 
 ## 8. Источники (Sources)
 - `docs/agents/reports/qa-backend/2026-12-06_15-42_watch-subagent-task-file-default-c3-acceptance.md` — наблюдение 1 (1 падение из 2 прогонов).
@@ -94,8 +94,10 @@ vendor/bin/psalm
 
 ## 9. Комментарии (Comments)
 - Предлагаемый исполнитель — Тестировщик Бэка Хаус (тип `test`); заведена тимлидом в PR #556 по указанию владельца (2026-12-06).
+- 2026-12-16 (Хаус): верификационная кампания — 29 выполнений целевого теста / 0 отказов (включая под нагрузкой 12 ядер со стрессом ×5), причина — гонка харнесса, устранена в [PR #562](https://github.com/prikotov/task-orchestrator/pull/562) до этой задачи; правки теста и продукта не потребовались. Отчёт: `docs/agents/reports/qa-backend/2026-12-16_13-43_https-proxy-bridge-flaky-slow-reader-verification.md`.
 
 ## История изменений (Change History)
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-06 10:32:30 (1796553150) | Тимлид Алекс (pi@glm-5.4~high) | Создание задачи |
+| 2026-12-16 13:50:00 (1797403800) | Тестировщик Бэка Хаус (pi) | Верификация: кампания 10 прогонов / 29 выполнений / 0 отказов, причина = гонка харнесса ([PR #562](https://github.com/prikotov/task-orchestrator/pull/562)), чекбоксы плана и DoD, отчёт в `docs/agents/reports/qa-backend/` |
