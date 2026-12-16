@@ -7,7 +7,7 @@ complexity: C2
 priority: P3
 depends_on: TASK-chore-composer-library-type
 epic: EPIC-feat-standalone-cli
-author: Тимлид (Алекс)
+author: Тимлид Алекс (pi)
 assignee:
 branch:
 pr:
@@ -15,6 +15,17 @@ status: backlog
 ---
 
 # TASK-chore-packagist-register: Регистрация пакета на Packagist
+
+## 0. Простое описание (Human Brief)
+
+### Проблема простыми словами (Problem)
+Пакет недоступен через Composer: установить task-orchestrator командой `composer require prikotov/task-orchestrator` нельзя.
+
+### Варианты или путь решения (Solution Sketch)
+Зарегистрировать пакет `prikotov/task-orchestrator` на packagist.org по URL GitHub-репозитория, настроить webhook auto-update и добавить Packagist API token в GitHub Secrets.
+
+### Ожидаемый результат (Expected Result)
+`composer require prikotov/task-orchestrator` работает в чистом проекте, `vendor/bin/task-orchestrator --version` выводит версию, Packagist показывает актуальную версию.
 
 ## 1. Concept and Goal (Концепция и Цель)
 ### Story (User Story)
@@ -40,6 +51,10 @@ status: backlog
 ### 🟡 Should Have
 - [ ] Integration test: `composer require` в чистом окружении → `vendor/bin/task-orchestrator --version`
 
+### ⚫ Won't Have (Не будем делать)
+- Настройка CI pipeline (отдельная задача).
+- Настройка Phar publishing.
+
 ## 4. Implementation Plan
 1. Зарегистрироваться/залогиниться на packagist.org
 2. Submit package URL: `https://github.com/prikotov/task-orchestrator`
@@ -64,9 +79,10 @@ vendor/bin/task-orchestrator --version
 
 ## 8. Sources
 - [Packagist](https://packagist.org/)
-- [RFC: cli-distribution-rfc.md](../docs/research/rfc/cli-distribution-rfc.md)
+- [RFC: cli-distribution-rfc.md](../../docs/research/rfc/cli-distribution-rfc.md)
 
 ## Change History
 | Дата | Автор (роль) | Изменение |
 | :--- | :--- | :--- |
-| 2026-04-23 | Тимлид (Алекс) | Создание задачи из RFC brainstorm |
+| 2026-04-23 | Тимлид Алекс (pi) | Создание задачи из RFC brainstorm |
+| 2026-12-16 | Аналитик Шерлок (pi) | Файл приведён к формату todo-md: добавлены секции Human Brief и Won't Have; исправлена относительная ссылка на RFC (../../docs/...); содержание сохранено. |
