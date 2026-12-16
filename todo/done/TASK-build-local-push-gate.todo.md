@@ -3,7 +3,7 @@ type: build
 created: 2026-12-16 18:34:51 (1797420891)
 due: 
 started: 2026-12-16 11:34:55 (1797420895)
-completed: 
+completed: 2026-12-16 13:03:30 (1797426210)
 cancelled: 
 value: V2
 complexity: C2
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/local-push-gate
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/584
+status: done
 ---
 
 # TASK-build-local-push-gate: Локальная заслонка перед пушем — те же проверки, что у CI
