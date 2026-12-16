@@ -131,5 +131,5 @@ local-check-proof: ## CI: верифицировать маркер локаль
 	@bin/local-check-proof "$(BASE_SHA)"
 
 .PHONY: gate
-gate: ## Локальная заслонка перед пушем: те же проверки, что CI (BASE_SHA=<sha>, GATE_ARGS=--verbose)
+gate: ## Локальный гейт перед пушем: те же проверки, что CI (BASE_SHA=<sha>, GATE_ARGS=--verbose)
 	@bin/local-gate $(if $(BASE_SHA),"$(BASE_SHA)") $(GATE_ARGS)

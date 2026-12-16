@@ -11,13 +11,13 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 
 /**
- * Интеграционные тесты bin/local-gate — локальной заслонки перед пушем
+ * Интеграционные тесты bin/local-gate — локального гейта перед пушем
  * (TASK-build-local-push-gate). Проверяются классификация изменений (код vs
  * docs/todo), отказ в каждой ветке, штатные проходы, коды выхода, флаг
  * --verbose, предупреждение о незакоммиченных правках и проводка Makefile-цели
  * gate.
  *
- * bin/local-check-proof здесь реальный (он вызывается заслонкой в CI-ветке),
+ * bin/local-check-proof здесь реальный (он вызывается гейтом в CI-ветке),
  * валидаторы todo-md/validate-md-links — то реальные (симлинк vendor), то
  * заглушки с фиксированным кодом выхода (когда проверяется маршрутизация,
  * а не поведение валидаторов).
@@ -240,7 +240,7 @@ MD;
 
         self::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
         self::assertStringContainsString('правки только docs/todo', $process->getOutput());
-        self::assertStringContainsString('Локальная заслонка: пройдено.', $process->getOutput());
+        self::assertStringContainsString('Локальный гейт: пройдено.', $process->getOutput());
     }
 
     #[Test]
@@ -258,7 +258,7 @@ MD;
 
         self::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
         self::assertStringContainsString('незакоммиченные изменения', $process->getErrorOutput());
-        self::assertStringContainsString('Локальная заслонка: пройдено.', $process->getOutput());
+        self::assertStringContainsString('Локальный гейт: пройдено.', $process->getOutput());
     }
 
     #[Test]

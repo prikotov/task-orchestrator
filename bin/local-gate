@@ -1,5 +1,5 @@
 #!/bin/sh
-# Локальная заслонка перед пушем (TASK-build-local-push-gate, директива владельца
+# Локальный гейт перед пушем (TASK-build-local-push-gate, директива владельца
 # 2026-12-16): проверяет те же правила, что CI-джоба local-check
 # (.github/workflows/ci.yml), до отправки ветки. Классификация изменений против
 # BASE_SHA — по тому же regex «кодового» файла, что в bin/local-check-proof:
@@ -8,8 +8,8 @@
 #   - нет изменений             → пропуск.
 # Средовые проверки CI (точный PHP 8.4.1 в Docker, Node, сборка Phar,
 # composer-host smoke, скан текста PR на секреты) локально невоспроизводимы —
-# заслонка их не повторяет и печатает об этом одну строку в конце прохода.
-# Полный make check внутри заслонки не запускается осознанно (Won't Have задачи):
+# гейт их не повторяет и печатает об этом одну строку в конце прохода.
+# Полный make check внутри гейта не запускается осознанно (Won't Have задачи):
 # make check обновляет маркер на текущий HEAD, следующий коммит сдвигает HEAD
 # и след «маркер = родитель HEAD» ломается. Хуки: pre-push → bin/local-gate;
 # pre-commit → правило «.make-check.json в индексе ⇒ единственный файл».
@@ -21,7 +21,7 @@
 #   bin/local-gate [BASE_SHA] [--verbose]
 #   bin/local-gate install-hooks
 #   bin/local-gate --help
-# Коды выхода: 0 — проверка пройдена; 1 — заслонка отклонила отправку;
+# Коды выхода: 0 — проверка пройдена; 1 — гейт отклонила отправку;
 # 2 — ошибка окружения или использования.
 set -eu
 
@@ -29,9 +29,9 @@ usage() {
     cat <<'EOF'
 Использование:
   bin/local-gate [BASE_SHA] [--verbose]
-      Локальная заслонка перед пушем: те же проверки, что CI (job local-check).
+      Локальный гейт перед пушем: те же проверки, что CI (job local-check).
       BASE_SHA — база сравнения; по умолчанию merge-base HEAD с origin/main.
-      --verbose — печатать команды, которые запускает заслонка.
+      --verbose — печатать команды, которые запускает гейт.
   bin/local-gate install-hooks
       Идемпотентно установить хуки: pre-push → bin/local-gate,
       pre-commit → правило «.make-check.json в индексе — единственный файл».
@@ -95,8 +95,8 @@ append_gate_block() {
         pre-push)
             cat >> "$2" <<'EOF'
 # >>> task-orchestrator local-gate:pre-push >>>
-# Локальная заслонка перед пушем: те же проверки, что CI (job local-check).
-# Отказ заслонки блокирует отправку (задача TASK-build-local-push-gate).
+# Локальный гейт перед пушем: те же проверки, что CI (job local-check).
+# Отказ гейта блокирует отправку (задача TASK-build-local-push-gate).
 bin/local-gate
 # <<< task-orchestrator local-gate:pre-push <<<
 EOF
@@ -131,7 +131,7 @@ hook_fresh_header() {
     printf '# Установлено bin/local-gate install-hooks (идемпотентно, чужие хуки не перезаписываются).\n'
     case $1 in
         pre-push)
-            printf '# Локальная заслонка перед пушем: те же проверки, что CI (job local-check).\n'
+            printf '# Локальный гейт перед пушем: те же проверки, что CI (job local-check).\n'
             ;;
         pre-commit)
             printf '# Правило маркера: .make-check.json в индексе — единственный staged-файл.\n'
@@ -153,12 +153,12 @@ install_hook() {
     # vendor/prikotov/git-workflow/hooks); pre-push пакет не ставит.
     hook_file="$hooks_dir/$1"
     if [ -f "$hook_file" ] && grep -Fq "task-orchestrator local-gate:$1" "$hook_file"; then
-        echo "local-gate: $1 — заслонка уже установлена, пропуск (идемпотентно)."
+        echo "local-gate: $1 — гейт уже установлена, пропуск (идемпотентно)."
         return 0
     fi
     if [ -f "$hook_file" ]; then
         printf '\n' >> "$hook_file"
-        echo "local-gate: $1 — блок заслонки добавлен к существующему хуку (чужое содержимое сохранено)."
+        echo "local-gate: $1 — блок гейта добавлен к существующему хуку (чужое содержимое сохранено)."
     else
         hook_fresh_header "$1" > "$hook_file"
         echo "local-gate: $1 — создан."
@@ -170,7 +170,7 @@ install_hook() {
 if [ "$INSTALL_HOOKS" -eq 1 ]; then
     hooks_dir=$(git rev-parse --git-path hooks)
     if [ "$hooks_dir" = "/dev/null" ]; then
-        die "хуки git отключены (core.hooksPath=/dev/null — осознанная изоляция в рецепте пуша бота, docs/guide/agent-identity.md); заслонку вызывай явно: make gate"
+        die "хуки git отключены (core.hooksPath=/dev/null — осознанная изоляция в рецепте пуша бота, docs/guide/agent-identity.md); гейт вызывай явно: make gate"
     fi
     mkdir -p "$hooks_dir" || die "не удалось создать каталог хуков: $hooks_dir"
     configured_hooks_path=$(git config --get core.hooksPath || true)
@@ -179,8 +179,8 @@ if [ "$INSTALL_HOOKS" -eq 1 ]; then
     fi
     install_hook pre-push
     install_hook pre-commit
-    echo "Готово: pre-push вызывает заслонку, pre-commit держит маркер отдельным коммитом."
-    echo "Напоминание: git-workflow-init --force --hooks перезаписывает хуки вместе с блоком заслонки — восстанови её повторным bin/local-gate install-hooks."
+    echo "Готово: pre-push вызывает гейт, pre-commit держит маркер отдельным коммитом."
+    echo "Напоминание: git-workflow-init --force --hooks перезаписывает хуки вместе с блоком гейта — восстанови её повторным bin/local-gate install-hooks."
     exit 0
 fi
 
@@ -202,12 +202,12 @@ fi
 # только закоммиченные изменения (BASE_SHA...HEAD), незакоммиченные правки
 # гейт не видит — проверь их отдельно перед отправкой.
 if [ -n "$(git status --porcelain)" ]; then
-    echo "local-gate: предупреждение — в рабочем дереве есть незакоммиченные изменения, они не проверяются (заслонка смотрит только коммиты ${BASE_SHA}...HEAD)." >&2
+    echo "local-gate: предупреждение — в рабочем дереве есть незакоммиченные изменения, они не проверяются (гейт смотрит только коммиты ${BASE_SHA}...HEAD)." >&2
 fi
 
 changed_files=$(git diff --name-only "${BASE_SHA}...HEAD")
 if [ -z "$changed_files" ]; then
-    echo "Локальная заслонка: изменений между $BASE_SHA и HEAD нет — проверять нечего."
+    echo "Локальный гейт: изменений между $BASE_SHA и HEAD нет — проверять нечего."
     exit 0
 fi
 
@@ -225,26 +225,26 @@ fi
 code_pattern='^(src/|apps/|tests/|config/|bin/|\.todo-md\.php$|Makefile$|composer\.(json|lock)$|phpunit\.xml\.dist$|psalm\.xml$|phpcs\.xml\.dist$|phpmd\.xml$|depfile\.yaml$|\.coding-standard\.php$|\.md-links\.php$|phpstan\.neon\.dist$|phpmd\.baseline\.xml$)'
 
 print_server_note() {
-    echo "На сервере (GitHub Actions) остаются только средовые проверки: точный PHP 8.4.1 в Docker, Node, сборка Phar, composer-host smoke, скан текста PR на секреты — заслонка их не повторяет."
+    echo "На сервере (GitHub Actions) остаются только средовые проверки: точный PHP 8.4.1 в Docker, Node, сборка Phar, composer-host smoke, скан текста PR на секреты — гейт их не повторяет."
 }
 
 if printf '%s\n' "$changed_files" | grep -Eq "$code_pattern"; then
-    echo "Локальная заслонка: правки кода — проверяю след маркера make check (как CI job local-check)."
+    echo "Локальный гейт: правки кода — проверяю след маркера make check (как CI job local-check)."
     if [ "$VERBOSE" -eq 1 ]; then
         echo "+ bin/local-check-proof $BASE_SHA"
     fi
     proof_exit=0
     bin/local-check-proof "$BASE_SHA" || proof_exit=$?
     if [ "$proof_exit" -eq 0 ]; then
-        echo "Локальная заслонка: пройдено."
+        echo "Локальный гейт: пройдено."
         print_server_note
         exit 0
     fi
-    echo "Локальная заслонка: отклонено — пуш заблокирован (что чинить — в выводе выше)." >&2
+    echo "Локальный гейт: отклонено — пуш заблокирован (что чинить — в выводе выше)." >&2
     exit "$proof_exit"
 fi
 
-echo "Локальная заслонка: правки только docs/todo — запускаю validate-todo + md-links (как make check)."
+echo "Локальный гейт: правки только docs/todo — запускаю validate-todo + md-links (как make check)."
 failures=0
 if [ "$VERBOSE" -eq 1 ]; then
     echo '+ php vendor/bin/todo-md validate todo --exclude=backlog,cancelled,done'
@@ -261,8 +261,8 @@ if ! php vendor/prikotov/coding-standard/bin/validate-md-links; then
     failures=1
 fi
 if [ "$failures" -ne 0 ]; then
-    echo "Локальная заслонка: отклонено — пуш заблокирован (что чинить — в выводе выше)." >&2
+    echo "Локальный гейт: отклонено — пуш заблокирован (что чинить — в выводе выше)." >&2
     exit 1
 fi
-echo "Локальная заслонка: пройдено."
+echo "Локальный гейт: пройдено."
 print_server_note

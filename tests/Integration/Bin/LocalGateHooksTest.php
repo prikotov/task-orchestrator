@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
  * Интеграционные тесты установщика хуков bin/local-gate install-hooks и самих
  * хуков (TASK-build-local-push-gate): создание в чистом репозитории,
  * идемпотентность, сохранение чужих хуков (commit-msg/pre-commit пакета
- * prikotov/git-workflow), правило маркера на pre-commit и вызов заслонки на
+ * prikotov/git-workflow), правило маркера на pre-commit и вызов гейта на
  * pre-push.
  */
 #[CoversNothing]
@@ -30,7 +30,7 @@ final class LocalGateHooksTest extends TestCase
         $this->repo->write('README.md', "# Fixture repo\n");
         $this->repo->git('add', 'README.md');
         $this->repo->git('commit', '-m', 'init');
-        // Дефолтная база заслонки: merge-base HEAD с origin/main.
+        // Дефолтная база гейта: merge-base HEAD с origin/main.
         $this->repo->makeOriginMain($this->repo->headSha());
     }
 
@@ -184,7 +184,7 @@ final class LocalGateHooksTest extends TestCase
     #[Test]
     public function prePushHookBlocksDocsOnlyPushWithBrokenCard(): void
     {
-        // Полная цепочка: хук → заслонка → реальный validate-todo (симлинк vendor).
+        // Полная цепочка: хук → гейт → реальный validate-todo (симлинк vendor).
         $this->repo->linkVendor();
         $this->repo->installHooks();
         $this->repo->commitFile('docs/NOTE.md', "note\n", 'docs: note');
