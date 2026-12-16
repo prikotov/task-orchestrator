@@ -34,7 +34,7 @@
 # Local scratch (PR bodies, temporary artifacts)
 /tmp/
 
-# Локальные артефакты интеграционных тестов (fixtures bin/local-gate)
+# Локальные артефакты интеграционных тестов (fixtures pre-push hook — build/test-fixtures)
 /build/
 
 

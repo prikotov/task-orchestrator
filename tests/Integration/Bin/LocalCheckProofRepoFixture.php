@@ -8,38 +8,41 @@ use RuntimeException;
 use Symfony\Component\Process\Process;
 
 /**
- * Изолированный git-репозиторий для интеграционных тестов bin/local-gate.
+ * Изолированный git-репозиторий для интеграционных тестов pre-push-хука и
+ * bin/local-check-proof.
  *
- * Скрипты bin/ копируются в фикстуру, а не запускаются из проекта: гейт
- * меняет рабочий каталог на корень своего расположения, поэтому запуск
- * оригинала из проекта трогал бы реальный репозиторий.
+ * Скрипты bin/ и Makefile копируются в фикстуру, а не запускаются из проекта:
+ * локальные проверки должны работать в изолированном репозитории, не трогая
+ * реальный.
  *
- * Фикстуры размещаются вне системного /tmp (и других каталогов из SKIP_DIRS
- * validate-md-links): валидатор ссылок молча пропускает любые md-файлы, чей
- * абсолютный путь содержит «/tmp/», «/var/» и т.п., — на /tmp ссылочная ветка
- * гейта проверялась бы неполно.
+ * Фикстуры размещаются вне системного /tmp: рядом с проектом
+ * (build/test-fixtures — в .gitignore) или в RUNNER_TEMP на CI.
  */
-final class LocalGateRepoFixture
+final class LocalCheckProofRepoFixture
 {
     public readonly string $root;
 
     private function __construct(
         string $root,
-        private readonly string $baseDir,
     ) {
         $this->root = $root;
     }
 
-    public static function create(): self
+    /**
+     * @param string|null $baseDirectory переопределение базового каталога
+     * (используется тестами, которым нужен особый путь — например, с пробелом
+     * для проверки кавычек в хуке); null — стандартный baseDir().
+     */
+    public static function create(?string $baseDirectory = null): self
     {
-        $baseDir = self::baseDir();
-        $root = $baseDir . '/local-gate-' . bin2hex(random_bytes(6));
+        $baseDir = $baseDirectory ?? self::baseDir();
+        $root = $baseDir . '/local-check-proof-' . bin2hex(random_bytes(6));
         mkdir($root . '/bin', 0777, true);
 
-        $fixture = new self($root, $baseDir);
+        $fixture = new self($root);
         $fixture->git('init', '-b', 'main');
-        $fixture->git('config', 'user.email', 'local-gate-test@example.local');
-        $fixture->git('config', 'user.name', 'Local Gate Test');
+        $fixture->git('config', 'user.email', 'local-check-proof-test@example.local');
+        $fixture->git('config', 'user.name', 'Local Check Proof Test');
 
         return $fixture;
     }
@@ -47,7 +50,10 @@ final class LocalGateRepoFixture
     public function remove(): void
     {
         $this->removeDirectory($this->root);
-        @rmdir($this->baseDir);
+        // Базовый каталог (build/test-fixtures, RUNNER_TEMP или подкаталог из
+        // create()) общий для всех прогонов: rmdir убирает его, только если он
+        // опустел; @ подавляет warning, когда там остались другие фикстуры.
+        @rmdir(dirname($this->root));
     }
 
     /**
@@ -118,51 +124,33 @@ final class LocalGateRepoFixture
 
     public function copyBinScript(string $name): void
     {
-        $source = $this->projectRoot() . '/bin/' . $name;
-        $target = $this->root . '/bin/' . $name;
+        $this->copyProjectFile('bin/' . $name, 'bin/' . $name);
+    }
+
+    public function copyProjectFile(string $sourceRelativePath, string $targetRelativePath): void
+    {
+        $source = $this->projectRoot() . '/' . $sourceRelativePath;
+        $target = $this->root . '/' . $targetRelativePath;
         copy($source, $target);
         chmod($target, 0755);
     }
 
-    /**
-     * Симлинк vendor на реальный vendor проекта: реальные todo-md и
-     * validate-md-links запускаются из фикстуры (autoload резолвится по
-     * реальному __DIR__ файла-прокси).
-     *
-     * Guard (ревью N-4): если в фикстуре уже есть vendor (файл или симлинк),
-     * упадём вместо перезаписи — сочетание linkVendor() и записи заглушек в
-     * vendor опасно: запись прошла бы сквозь симлинк и затёрла настоящий
-     * vendor проекта.
-     */
-    public function linkVendor(): void
+    public function runFixtureScript(string $relativePath, array $arguments = [], array $env = [], ?string $cwd = null): Process
     {
-        $target = $this->root . '/vendor';
-        if (file_exists($target) || is_link($target)) {
-            throw new RuntimeException(
-                'vendor уже существует в фикстуре — симлинк не создаётся, '
-                . 'чтобы записи в vendor/ не затерли настоящий vendor проекта.',
-            );
-        }
-        symlink($this->projectRoot() . '/vendor', $target);
-    }
-
-    public function runFixtureScript(string $relativePath, array $arguments = [], array $env = []): Process
-    {
-        $process = new Process([$this->root . '/' . $relativePath, ...$arguments], $this->root);
+        $process = new Process([$this->root . '/' . $relativePath, ...$arguments], $cwd ?? $this->root);
         $process->setTimeout(120);
         $process->run(null, $env);
 
         return $process;
     }
 
-    public function installHooks(): Process
+    public function runMake(string ...$arguments): Process
     {
-        return $this->runFixtureScript('bin/local-gate', ['install-hooks']);
-    }
+        $process = new Process(['make', ...$arguments], $this->root);
+        $process->setTimeout(120);
+        $process->run();
 
-    public function runGate(array $arguments = [], array $env = []): Process
-    {
-        return $this->runFixtureScript('bin/local-gate', $arguments, $env);
+        return $process;
     }
 
     private function run(array $command): Process
@@ -174,9 +162,8 @@ final class LocalGateRepoFixture
     }
 
     /**
-     * Guard (ревью N-4): запись в фикстуру не должна проходить через симлинк
-     * (например, vendor/bin/todo-md при vendor → настоящий vendor проекта):
-     * иначе file_put_contents затрёт файл в реальном проекте.
+     * Guard: запись в фикстуру не должна проходить через симлинк
+     * (иначе file_put_contents затрёт файл в реальном проекте).
      */
     private function assertPathDoesNotCrossSymlink(string $relativePath): void
     {
@@ -200,7 +187,12 @@ final class LocalGateRepoFixture
         return dirname(__DIR__, 3);
     }
 
-    private static function baseDir(): string
+    /**
+     * Базовый каталог фикстур: RUNNER_TEMP на CI или build/test-fixtures рядом
+     * с проектом (вне системного /tmp). Публичен: тесты создают в нём
+     * подкаталоги с особыми путями (см. create()).
+     */
+    public static function baseDir(): string
     {
         $candidates = [
             getenv('RUNNER_TEMP') ?: null,
@@ -211,11 +203,6 @@ final class LocalGateRepoFixture
             if (!is_string($candidate) || $candidate === '') {
                 continue;
             }
-            // SKIP_DIRS validate-md-links: «/tmp/», «/var/» и т.п. в абсолютном
-            // пути делают md-файлы невидимыми для валидатора ссылок.
-            if (self::pathIsHiddenFromMdLinks($candidate)) {
-                continue;
-            }
             if (!is_dir($candidate) && !mkdir($candidate, 0777, true) && !is_dir($candidate)) {
                 continue;
             }
@@ -224,21 +211,7 @@ final class LocalGateRepoFixture
             }
         }
 
-        throw new RuntimeException(
-            'Не найден безопасный каталог фикстур local-gate: validate-md-links пропускает '
-            . 'файлы с /tmp/ и /var/ в абсолютном пути.',
-        );
-    }
-
-    private static function pathIsHiddenFromMdLinks(string $path): bool
-    {
-        foreach (['/tmp/', '/var/', '/vendor/', '/.git/', '/cache/', '/node_modules/'] as $skip) {
-            if (str_contains($path . '/', $skip)) {
-                return true;
-            }
-        }
-
-        return false;
+        throw new RuntimeException('Не найден безопасный каталог фикстур local-check-proof.');
     }
 
     private static function projectRootStatic(): string
