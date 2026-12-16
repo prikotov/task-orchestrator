@@ -2,7 +2,7 @@
 type: test
 created: 2026-12-06 10:32:30 (1796553150)
 due: 
-started: 
+started: 2026-12-16 05:14:40 (1797398080)
 completed: 
 cancelled: 
 value: V1
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: 
 author: Тимлид Алекс (pi@glm-5.4~high)
-assignee: 
+assignee: Тестировщик Бэка Хаус (pi)
 consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
+branch: task/watch-subagent-small-fixes
 pr: 
-status: backlog
+status: in_progress
 ---
 
 # TASK-techdebt-https-proxy-bridge-flaky-slow-reader: Нестабильный тест HttpsProxyBridgeIntegrationTest при медленном читателе под нагрузкой
