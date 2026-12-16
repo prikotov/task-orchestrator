@@ -191,16 +191,16 @@ eval "$(bin/console agent:token <owner>/<repo> --format=env)"
 
 Токен нельзя выводить в терминал или сессию агента.
 
-#### Шаг перед пушем: локальный гейт (обязательна)
+#### Шаг перед пушем: локальная проверка (обязательна)
 
-Рецепт бота сознательно глушит git-хуки (`GIT_CONFIG_KEY_2=core.hooksPath GIT_CONFIG_VALUE_2=/dev/null` — изоляция токена), поэтому гейт при таком пуше не срабатывает автоматически — вызови её явно до отправки ветки:
+Рецепт бота сознательно глушит git-хуки (`GIT_CONFIG_KEY_2=core.hooksPath GIT_CONFIG_VALUE_2=/dev/null` — изоляция токена), поэтому pre-push-хук (установка: `make hooks-install`) при таком пуше не срабатывает — вызови проверку явно до отправки ветки:
 
 ```bash
-make gate                          # BASE_SHA = merge-base с origin/main
-make gate BASE_SHA=<base sha PR>   # с явной базой, как в CI-джобе local-check
+make local-check-proof BASE_SHA=$(git merge-base HEAD origin/main)
+make local-check-proof BASE_SHA=<base sha PR>   # с явной базой, как в CI-джобе local-check
 ```
 
-Гейт (`bin/local-gate`, TASK-build-local-push-gate) проверяет локально то же, что CI-джоба `local-check`: правки кода — след маркера `.make-check.json` (маркер — строго последний коммит PR), правки только docs/todo — `validate-todo` + `md-links`. Отказ гейта означает красный CI на сервере: чини локально и только затем отправляй ветку по рецепту ниже. Перенос карточек задач (`todo/`) проверяется всегда. Если перед отправкой выполнялся `git-workflow-init --force --hooks` — он перезаписывает хуки вместе с блоком гейта; верни её повторным `bin/local-gate install-hooks`.
+`bin/local-check-proof` проверяет локально то же, что CI-джоба `local-check`: правки кода — след маркера `.make-check.json` (маркер — строго последний коммит PR); для правок только docs/todo `make check` не требуется. Отказ проверки означает красный CI на сервере: чини локально и только затем отправляй ветку по рецепту ниже. `git-workflow-init --force --hooks` перезаписывает только хуки пакета (`commit-msg`, `pre-commit`) — pre-push-хук он не трогает; повторный `make hooks-install` безопасен (идемпотентен).
 
 Единственный ручной рецепт проекта:
 
