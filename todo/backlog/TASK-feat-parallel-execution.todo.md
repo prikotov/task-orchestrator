@@ -6,7 +6,7 @@ complexity: C4
 priority: P3
 depends_on:
 epic:
-author:
+author: Тимлид Алекс (pi)
 assignee:
 branch:
 pr:
@@ -14,6 +14,17 @@ status: backlog
 ---
 
 # TASK-feat-parallel-execution: Параллельное выполнение шагов цепочки
+
+## 0. Простое описание (Human Brief)
+
+### Проблема простыми словами (Problem)
+Все шаги цепочки выполняются строго последовательно: три независимых шага по 60 секунд занимают 180 секунд вместо 60.
+
+### Варианты или путь решения (Solution Sketch)
+Добавить в YAML DSL `parallel_group` на уровне шага: оркестратор запускает шаги одной группы конкурентно, ждёт завершения всей группы и переходит к следующей. Цепочки без `parallel_group` работают как раньше.
+
+### Ожидаемый результат (Expected Result)
+Независимые шаги выполняются параллельно, время цепочки сокращается до длины самой медленной группы; обратная совместимость сохранена, поведение покрыто Unit + Integration тестами.
 
 ## 1. Concept and Goal (Концепция и Цель)
 ### Story (Job Story)
@@ -38,6 +49,10 @@ status: backlog
 ### 🟡 Should Have (Желательно)
 - [ ] `depends_on` для явного указания зависимостей между шагами
 
+### ⚫ Won't Have (Не будем делать)
+- DAG с произвольными зависимостями (отдельная задача TASK-feat-dag-orchestration).
+- Параллельный запуск сабагентов (разные цепочки).
+
 ## 4. Implementation Plan (План реализации)
 TBD — задача в бэклоге, план будет при приоритизации.
 
@@ -47,15 +62,21 @@ TBD — задача в бэклоге, план будет при приори�
 - [ ] Обратная совместимость сохранена
 - [ ] Unit + Integration тесты
 
-## 6. Risks and Dependencies (Риски и зависимости)
+## 6. Verification (Самопроверка)
+```bash
+vendor/bin/phpunit tests/Unit/ tests/Integration/
+```
+
+## 7. Risks and Dependencies (Риски и зависимости)
 - Требует изменений в `ExecutionStrategyInterface` (сейчас строго последовательный)
 - Shared state между параллельными шагами — возможны race conditions
 - Потенциальная зависимость от TASK-feat-dag-orchestration (более общий случай)
 
-## 7. Sources (Источники)
+## 8. Sources (Источники)
 - Research: Archon (DAG layers), Mastra AI (`.parallel()`)
 
 ## Change History (История изменений)
 | Дата | Автор (роль) | Изменение |
 | :--- | :--- | :--- |
-| 2026-05-02 | Тимлид | Создание задачи (бэклог) |
+| 2026-05-02 | Тимлид Алекс (pi) | Создание задачи (бэклог) |
+| 2026-12-16 | Аналитик Шерлок (pi) | Файл приведён к формату todo-md: добавлены секции Human Brief (Problem/Solution Sketch/Expected Result), Won't Have и Verification; author заполнен; содержание сохранено. |

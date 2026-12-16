@@ -3,10 +3,10 @@ type: feat
 created: 2026-05-02
 value: V3
 complexity: C5
-priority: P4
-depends_on: [TASK-feat-parallel-execution]
+priority: P3
+depends_on: TASK-feat-parallel-execution
 epic:
-author:
+author: Тимлид Алекс (pi)
 assignee:
 branch:
 pr:
@@ -14,6 +14,17 @@ status: backlog
 ---
 
 # TASK-feat-dag-orchestration: Оркестрация на основе направленного ациклического графа (DAG)
+
+## 0. Простое описание (Human Brief)
+
+### Проблема простыми словами (Problem)
+Поддерживаются только линейное/условное выполнение и динамический цикл: шаги с произвольными зависимостями (A → B, A → C, B+C → D) выразить нельзя, оркестратор не построит оптимальный порядок и не запустит независимые шаги параллельно.
+
+### Варианты или путь решения (Solution Sketch)
+DAG-based execution engine: шаги объявляют `depends_on`, оркестратор валидирует граф (циклы и несуществующие зависимости отклоняются при загрузке), строит топологический порядок и выполняет независимые шаги параллельно. Parallel execution — частный случай DAG с плоскими группами.
+
+### Ожидаемый результат (Expected Result)
+YAML с `depends_on` парсится, граф валидируется, независимые шаги выполняются параллельно, обратная совместимость сохранена; Unit + Integration тесты.
 
 ## 1. Concept and Goal (Концепция и Цель)
 ### Story (Job Story)
@@ -40,6 +51,10 @@ status: backlog
 - [ ] Визуализация графа (Mermaid/dot)
 - [ ] Условные рёбра (выполнять зависимость только при условии)
 
+### ⚫ Won't Have (Не будем делать)
+- Циклы в графе (DAG = ациклический по определению).
+- Динамическое изменение графа во время выполнения.
+
 ## 4. Implementation Plan (План реализации)
 TBD — задача в бэклоге, план будет при приоритизации. Зависит от TASK-feat-parallel-execution.
 
@@ -50,15 +65,21 @@ TBD — задача в бэклоге, план будет при приори�
 - [ ] Обратная совместимость сохранена
 - [ ] Unit + Integration тесты
 
-## 6. Risks and Dependencies (Риски и зависимости)
+## 6. Verification (Самопроверка)
+```bash
+vendor/bin/phpunit tests/Unit/ tests/Integration/
+```
+
+## 7. Risks and Dependencies (Риски и зависимости)
 - Высокая сложность: новая execution engine поверх существующих стратегий
 - Зависит от TASK-feat-parallel-execution (parallel — частный случай)
 - Может потребовать четвёртую `ExecutionStrategy` или замену всех стратегий на DAG
 
-## 7. Sources (Источники)
+## 8. Sources (Источники)
 - Research: LangGraph (StateGraph), Archon (DAG + topological layers)
 
 ## Change History (История изменений)
 | Дата | Автор (роль) | Изменение |
 | :--- | :--- | :--- |
-| 2026-05-02 | Тимлид | Создание задачи (бэклог) |
+| 2026-05-02 | Тимлид Алекс (pi) | Создание задачи (бэклог) |
+| 2026-12-16 | Аналитик Шерлок (pi) | Файл приведён к формату todo-md: добавлены секции Human Brief (Problem/Solution Sketch/Expected Result), Won't Have и Verification; priority P4→P3; depends_on — plain ID; author заполнен; содержание сохранено. |
