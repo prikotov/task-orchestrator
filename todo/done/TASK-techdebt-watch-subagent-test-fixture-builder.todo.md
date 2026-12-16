@@ -3,7 +3,7 @@ type: refactor
 created: 2026-12-06 10:32:04 (1796553124)
 due: 
 started: 2026-12-16 05:14:40 (1797398080)
-completed: 
+completed: 2026-12-16 07:51:08 (1797407468)
 cancelled: 
 value: V1
 complexity: C1
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/watch-subagent-small-fixes
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/582
+status: done
 ---
 
 # TASK-techdebt-watch-subagent-test-fixture-builder: Общий builder фикстур WatchSubagentScriptTest

@@ -3,7 +3,7 @@ type: test
 created: 2026-12-06 10:32:30 (1796553150)
 due: 
 started: 2026-12-16 05:14:40 (1797398080)
-completed: 
+completed: 2026-12-16 07:51:08 (1797407468)
 cancelled: 
 value: V1
 complexity: C1
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/watch-subagent-small-fixes
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/582
+status: done
 ---
 
 # TASK-techdebt-https-proxy-bridge-flaky-slow-reader: Нестабильный тест HttpsProxyBridgeIntegrationTest при медленном читателе под нагрузкой

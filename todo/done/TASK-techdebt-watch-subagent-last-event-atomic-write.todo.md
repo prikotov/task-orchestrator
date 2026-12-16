@@ -3,7 +3,7 @@ type: fix
 created: 2026-12-10 13:23:54 (1796883834)
 due: 
 started: 2026-12-16 05:14:40 (1797398080)
-completed: 
+completed: 2026-12-16 07:51:08 (1797407468)
 cancelled: 
 value: V2
 complexity: C1
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/watch-subagent-small-fixes
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/582
+status: done
 ---
 
 # TASK-techdebt-watch-subagent-last-event-atomic-write: атомарная запись LAST_EVENT_FILE (tmp+mv)
