@@ -2,8 +2,8 @@
 type: refactor
 created: 2026-12-06 10:32:04 (1796553124)
 due: 
-started: 
-completed: 
+started: 2026-12-16 05:14:40 (1797398080)
+completed: 2026-12-16 07:51:08 (1797407468)
 cancelled: 
 value: V1
 complexity: C1
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: 
 author: Тимлид Алекс (pi@glm-5.4~high)
-assignee: 
+assignee: Бэкендер Левша (pi)
 consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
-pr: 
-status: backlog
+branch: task/watch-subagent-small-fixes
+pr: https://github.com/prikotov/task-orchestrator/pull/582
+status: done
 ---
 
 # TASK-techdebt-watch-subagent-test-fixture-builder: Общий builder фикстур WatchSubagentScriptTest
@@ -57,12 +57,12 @@ status: backlog
 
 ## 3. Требования, MoSCoW (Requirements)
 ### 🔴 Обязательно (Must Have)
-- [ ] Один helper сборки потребительского окружения с параметрами: корень, тиры `commands_by_complexity`, содержимое роли/конфига, файл задачи (или его отсутствие); оба существующих места используют его.
-- [ ] Все существующие тесты файла зелёные; ожидания не менялись (diff теста — только рефакторинг фикстур).
-- [ ] Изоляция сохранена: `tempDir` на тест, очистка в `tearDown()`.
+- [x] Один helper сборки потребительского окружения с параметрами: корень, тиры `commands_by_complexity`, содержимое роли/конфига, файл задачи (или его отсутствие); оба существующих места используют его (installConsumerProject + runConsumerScript).
+- [x] Все существующие тесты файла зелёные; ожидания не менялись (diff теста — только рефакторинг фикстур).
+- [x] Изоляция сохранена: `tempDir` на тест, очистка в `tearDown()`.
 
 ### 🟡 Желательно (Should Have)
-- [ ] PHPDoc helper описывает, почему фикстура отличается от запуска в корне репозитория (`PROJECT_ROOT` скрипта = потребитель, `--task-id` ищет файл в его `todo/`).
+- [x] PHPDoc helper описывает, почему фикстура отличается от запуска в корне репозитория (`PROJECT_ROOT` скрипта = потребитель, `--task-id` ищет файл в его `todo/`).
 
 ### ⚫ Won't Have (Не будем делать)
 - Не менять скрипт, его поведение и документацию.
@@ -70,13 +70,13 @@ status: backlog
 - Не добавлять строгий разбор front matter и не менять regex фрагмента.
 
 ## 4. План реализации (Implementation Plan)
-1. [ ] Выделить helper, перевести два существующих места, прогнать файл тестов.
-2. [ ] Поиском убедиться, что ручная сборка фикстуры осталась в одном месте.
-3. [ ] `make check`.
+1. [x] Выделить helper, перевести два существующих места, прогнать файл тестов.
+2. [x] Поиском убедиться, что ручная сборка фикстуры осталась в одном месте (`installedSkillDir`/symlink autoload — только внутри installConsumerProject).
+3. [x] `make check` (финальный прогон после всех четырёх задач пакета) — зелёный, 2026-12-16.
 
 ## 5. Критерии приёмки (Definition of Done)
-- [ ] `vendor/bin/phpunit tests/Integration/Docs/Agents/Skills/RunSubagent/WatchSubagentScriptTest.php` — зелёный, число тестов не уменьшилось.
-- [ ] Дублирование устранено; `vendor/bin/psalm` зелёный.
+- [x] `vendor/bin/phpunit tests/Integration/Docs/Agents/Skills/RunSubagent/WatchSubagentScriptTest.php` — зелёный (финальное состояние пакета: 156 тестов, 1370 утверждений, 2026-12-16); число тестов не уменьшилось (+2 теста из задач atomic-write и literal-newline); ассерты composer-теста посимвольно прежние (7).
+- [x] Дублирование устранено; `vendor/bin/psalm` зелёный (подтверждено финальным `make check` 2026-12-16: psalm без ошибок, ручная сборка фикстуры — в одном месте).
 
 ## 6. Самопроверка (Verification)
 ```bash
@@ -94,6 +94,7 @@ grep -n "installedSkillDir\|vendor/autoload.php" tests/Integration/Docs/Agents/S
 
 ## 9. Комментарии (Comments)
 - Заведена тимлидом в PR #556 по указанию владельца (2026-12-06) как кандидат в техдолг из ревью.
+- Реализация (Левша, 2026-12-16): пара helper'ов — installConsumerProject (корень, опциональный YAML конфига — иначе каноничные три тира role_low/mid/high, опциональный файл задачи) + runConsumerScript (фиксированные -s 2 -t 2 -m 4, --task-id, capture-файлы и WATCH_LOG_DIR потребителя). runScriptWithConsumerTask сохраняет сигнатуру (делегирует helper'ам); scenario-specific фикстура composer-теста (system_prompt_file + base_system.md) остаётся на месте вызова.
 
 ## История изменений (Change History)
 | Дата | Автор | Изменение |

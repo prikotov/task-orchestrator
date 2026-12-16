@@ -371,7 +371,7 @@ $complexity = DEFAULT_TASK_COMPLEXITY;
 $complexitySource = 'default';
 if ($complexityOption !== '') {
     if (preg_match('/^C[0-5]$/', $complexityOption) !== 1) {
-        fwrite(STDERR, sprintf('Invalid complexity "%s": expected C0-C5.\n', $complexityOption));
+        fwrite(STDERR, sprintf("Invalid complexity \"%s\": expected C0-C5.\n", $complexityOption));
         exit(2);
     }
     $complexity = (int) substr($complexityOption, 1);
@@ -379,12 +379,12 @@ if ($complexityOption !== '') {
 } elseif ($taskId !== '') {
     $paths = glob(rtrim($projectRoot, '/') . '/todo/{,done/,backlog/,cancelled/}' . $taskId . '.todo.md', GLOB_BRACE);
     if ($paths === false || count($paths) !== 1) {
-        fwrite(STDERR, sprintf('Expected exactly one file for task "%s".\n', $taskId));
+        fwrite(STDERR, sprintf("Expected exactly one file for task \"%s\".\n", $taskId));
         exit(2);
     }
     $content = file_get_contents($paths[0]);
     if ($content === false) {
-        fwrite(STDERR, sprintf('Unable to read task "%s".\n', $taskId));
+        fwrite(STDERR, sprintf("Unable to read task \"%s\".\n", $taskId));
         exit(2);
     }
     // Контракт парсинга (2026-12-15, TASK-fix-complexity-input-contract): поле
@@ -425,7 +425,7 @@ if ($complexityOption !== '') {
         $complexity = (int) substr($matches[1], 1);
         $complexitySource = 'task-file';
     } elseif (preg_match('/^complexity:[ \t]*(\S+)[ \t]*\r?$/m', $frontMatter, $matches) === 1) {
-        fwrite(STDERR, sprintf('Invalid complexity "%s" in task "%s".\n', $matches[1], $taskId));
+        fwrite(STDERR, sprintf("Invalid complexity \"%s\" in task \"%s\".\n", $matches[1], $taskId));
         exit(2);
     }
 }
@@ -1334,6 +1334,36 @@ AGENT_PID=""
 WATCHER_PID=""
 PIPE_DRAIN_PID=""
 
+# Атомарная запись метки последнего события (tmp+mv в том же каталоге).
+# Watcher читает LAST_EVENT_FILE на каждом тике; truncate-then-write
+# (`echo > файл`) оставлял окно, в котором читатель видел пустой/частичный
+# файл: guard `^[0-9]+$` трактовал это как «нет метки», и stall_gap на таком
+# тике был недостоверным (CR-2 Пуаро,
+# TASK-techdebt-watch-subagent-last-event-atomic-write). mv в пределах одной
+# файловой системы атомарен: читатель видит либо прежнюю, либо новую целую
+# метку. Формат прежний: одна строка EPOCHSECONDS + перевод строки.
+# Писатели (read-цикл, дренаж wait_agent) во времени не пересекаются, но
+# tmp-имя уникально (BASHPID+RANDOM) — защита и от будущих писателей.
+# Дедуп по значению обязателен: write_last_event вызывается на каждую строку
+# горячего read-цикла, а mv — внешний бинарник (fork). Fork на каждой строке
+# большого потока давал pipe-backpressure (runner блокируется на write в
+# FIFO и выглядит зависшим — пред-условие горячего цикла «без fork»).
+# События одной секунды несут одинаковое значение (EPOCHSECONDS): повторная
+# запись того же содержимого наблюдаемо эквивалентна пропуску — метка в
+# файле всегда «секунда последнего потреблённого события», содержимое не
+# меняется ни в какой момент времени. База дедупа сбрасывается на попытку
+# (prepare_attempt_resources).
+write_last_event() {
+    local value=$1
+    if [[ "${_LAST_EVENT_LAST_VALUE:-}" == "$value" ]]; then
+        return 0
+    fi
+    _LAST_EVENT_LAST_VALUE=$value
+    local tmp_file="${LAST_EVENT_FILE}.tmp.${BASHPID}.${RANDOM}"
+    printf '%s\n' "$value" > "$tmp_file"
+    mv -f "$tmp_file" "$LAST_EVENT_FILE"
+}
+
 # Рекурсивно собрать все PID-потомки процесса
 _get_descendants() {
     local pid=$1
@@ -1345,21 +1375,56 @@ _get_descendants() {
     done
 }
 
-# Убиваем агент и ВСЕ его дочерние процессы (включая orphaned)
+# Процесс мёртв для целей grace-паузы kill_agent_tree: запись /proc показывает
+# состояние Z (зомби — умер, но ещё не реапнут родителем). kill -0 по зомби
+# возвращает 0, поэтому без этой проверки wait-цикл «даём шанс graceful
+# shutdown» ждал бы полные 3с у мёртвого PID — а на watcher-путях
+# (watcher_force_exit) гонка с finish_agent_attempt основного цикла (TERM
+# watcher'а) успевала прервать его до SIGKILL по снапшоту: потомок выживал
+# (регресс-тест сироты,
+# TASK-techdebt-watch-subagent-kill-agent-tree-descendant-snapshot).
+# Записи /proc нет (reap, macOS) — консервативно «жив»: старое поведение
+# (пауза до 3с) сохраняется. Linux-only, как liveness-gate.
+_process_is_dead_or_zombie() {
+    local pid=$1 state
+    [[ -n "$pid" ]] || return 1
+    # || true: под set -e упавшая подстановка (записи /proc нет — гонка с
+    # reap) прервала бы скрипт при любом вызове вне охраняющего условия
+    # (CR-5 ревью 2026-12-16: проверено ревьювером, exit 2).
+    state=$(sed -n 's/^.*) \(.\).*/\1/p' "/proc/$pid/stat" 2>/dev/null) || true
+    if [[ -z "$state" ]]; then
+        return 1
+    fi
+    [[ "$state" == "Z" ]]
+}
+
+# Убиваем агент и ВСЕ его дочерние процессы (включая orphaned).
+# Порядок снапшот→TERM (TASK-techdebt-watch-subagent-kill-agent-tree-descendant-snapshot):
+# потомки собираются ДО сигнала. TERM убивает bash-раннер мгновенно, его дети
+# перепадают init (PPID=1), и посмертный pgrep -P <мёртвый pid> вернул бы
+# пусто: kill -9 до сироты не дошёл бы, а сирота с унаследованными пишущими
+# концами пайпов держала бы читателей $(...)/tee до конца своей жизни.
+# Политика сигналов прежняя: TERM → пауза до 3с (до фактической смерти,
+# зомби не ждём) → kill -9 остатков.
 kill_agent_tree() {
     if [[ -n "$AGENT_PID" ]]; then
-        # 1. SIGTERM (даём шанс graceful shutdown)
+        # 1. Снапшот потомков ДО TERM — единственный достоверный момент:
+        # пока раннер жив, PPID-цепочки не разорваны.
+        local all_pids
+        all_pids=$(_get_descendants "$AGENT_PID")
+        # 2. SIGTERM (даём шанс graceful shutdown)
         kill "$AGENT_PID" 2>/dev/null || true
-        # 2. Ждём до 3 сек
+        # 3. Ждём до 3 сек — но не дольше фактической смерти (зомби считать
+        #    живым нельзя: см. _process_is_dead_or_zombie)
         local waited=0
-        while [[ $waited -lt 3 ]] && kill -0 "$AGENT_PID" 2>/dev/null; do
+        while [[ $waited -lt 3 ]] \
+            && kill -0 "$AGENT_PID" 2>/dev/null \
+            && ! _process_is_dead_or_zombie "$AGENT_PID"; do
             sleep 1
             waited=$((waited + 1))
         done
-        # 3. Собираем ВСЕХ потомков (pgrep -P рекурсивно)
-        local all_pids
-        all_pids=$(_get_descendants "$AGENT_PID")
-        # 4. SIGKILL всех потомков (младшие → старшие)
+        # 4. SIGKILL остатков по снапшоту (младшие → старшие); умершие за
+        #    время паузы естественно — no-op (|| true)
         for pid in $(echo "$all_pids" | tac); do
             kill -9 "$pid" 2>/dev/null || true
         done
@@ -1428,6 +1493,9 @@ prepare_attempt_resources() {
     # завершённого процесса (ложный idle → stall на старте следующей попытки).
     _LIVENESS_PREV_CPU=""
     _LIVENESS_PREV_IO=""
+    # База дедупа write_last_event: первая метка попытки обязана записаться,
+    # даже если значение секунды совпало с хвостом предыдущей попытки.
+    _LAST_EVENT_LAST_VALUE=""
 
     # Артефакты предыдущей попытки — в отдельный каталог RUN_DIR (сохраняются
     # и после rm -rf TMPDIR на финале). Одиночная попытка корневые имена не
@@ -1481,6 +1549,19 @@ prepare_attempt_resources() {
 wait_agent() {
     local exit_code=0
 
+    # Маркер фазы дренажа ставится БЕЗУСЛОВНО на входе (наблюдение 2 Локи,
+    # TASK-techdebt-watch-subagent-last-event-atomic-write): микро-окно с
+    # пустым AGENT_PID (раннер не стартовал / уже зачищен) вело к финализации
+    # попытки БЕЗ подавления stall — watcher мог убить завершающийся запуск
+    # по устаревшей метке. Ставим до любых проверок; живёт до остановки
+    # watcher'а: снимает только finish_agent_attempt (он первым убивает
+    # watcher). Снятие в конце wait_agent открывало бы хвостовое окно
+    # финализации (record_assistant_failure + print_filtered_output): тик
+    # watcher'а в этом окне при stall_gap >= STALL_TIMEOUT убивал бы уже
+    # успешно завершающуюся попытку по stall — регресс N-2
+    # (TASK-techdebt-watch-subagent-stall-kill-live-run).
+    : > "$DRAIN_ACTIVE_FILE"
+
     if [[ -n "$AGENT_PID" ]]; then
         # После события завершения основной цикл больше не читает FIFO. Осушаем
         # его параллельно с wait, иначе pi может заблокироваться на заполненном
@@ -1509,22 +1590,11 @@ wait_agent() {
             drained_line=""
             while IFS= read -r drained_line <&3 || [[ -n "$drained_line" ]]; do
                 printf '%s\n' "$drained_line" >> "$OUTFILE"
-                echo "${EPOCHSECONDS:-$(printf '%(%s)T' -1)}" > "$LAST_EVENT_FILE"
+                write_last_event "${EPOCHSECONDS:-$(printf '%(%s)T' -1)}"
             done
         ) &
         PIPE_DRAIN_PID=$!
         log_run "pipe_drain_started pid=$PIPE_DRAIN_PID"
-
-        # Маркер фазы дренажа для watcher (до блокирующего wait): пока он стоит,
-        # watcher подавляет stall для этого запуска — решение о живости принимает
-        # wait_agent, страховкой остаются soft/hard. Маркер живёт до остановки
-        # watcher'а: снимает его только finish_agent_attempt (он первым убивает
-        # watcher). Снятие здесь, в конце wait_agent, открывало бы хвостовое окно
-        # финализации (record_assistant_failure + print_filtered_output): тик
-        # watcher'а в этом окне при stall_gap >= STALL_TIMEOUT убивал бы уже
-        # успешно завершающуюся попытку по stall — регресс N-2
-        # (TASK-techdebt-watch-subagent-stall-kill-live-run).
-        : > "$DRAIN_ACTIVE_FILE"
 
         set +e
         wait "$AGENT_PID" 2>/dev/null
@@ -2196,7 +2266,7 @@ _run_agent_attempt_loop() {
             printf '%s\t%s\t%s\n' "$now" "$event_gap" "$event_type" >> "$GAPS_FILE"
         fi
         last_event_time=$now
-        echo "$now" > "$LAST_EVENT_FILE"
+        write_last_event "$now"
         elapsed=$((now - START_TIME))
 
         # raw — стримим на stdout сразу (семантика многопопытного запуска:

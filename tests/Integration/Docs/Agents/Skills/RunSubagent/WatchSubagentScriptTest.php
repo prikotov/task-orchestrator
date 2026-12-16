@@ -138,6 +138,14 @@ YAML);
         self::assertNotSame(0, $process->getExitCode());
         self::assertStringContainsString('C0-C5', $process->getErrorOutput());
         self::assertFileDoesNotExist($this->runnerCaptureFile);
+        // Сообщение печатает bash-слой: --complexity валидируется до запуска
+        // PHP-фрагмента, ветка фрагмента «Invalid complexity … expected C0-C5»
+        // из CLI недостижима (CR-4 ревью 2026-12-16). Утверждения на перевод
+        // строки здесь неуместны: задача TASK-techdebt-watch-subagent-literal-newline
+        // касается только сообщений фрагмента (их проверяют тесты, реально
+        // доходящие до него — failsFastWhenTask*), а bash-echo всегда завершает
+        // строку настоящим «\n» и на старом коде — такие ассерты не
+        // дискриминируют фикс.
     }
 
     #[Test]
@@ -253,33 +261,12 @@ YAML);
     #[Test]
     public function usesConsumerProjectRoleProfileWhenInstalledThroughComposer(): void
     {
-        $projectRoot = dirname(__DIR__, 6);
         $consumerRoot = $this->tempDir . '/consumer';
-        $vendorDir = $consumerRoot . '/vendor';
-        $installedSkillDir = $vendorDir . '/prikotov/task-orchestrator/docs/agents/skills/run-subagent';
-        $consumerRoleFile = $consumerRoot . '/docs/agents/roles/team/backend_developer_levsha.ru.md';
-        $consumerConfig = $consumerRoot . '/config/chains.yaml';
-
-        mkdir($installedSkillDir . '/scripts', 0777, true);
-        mkdir(dirname($consumerRoleFile), 0777, true);
-        mkdir(dirname($consumerConfig), 0777, true);
-        mkdir($consumerRoot . '/todo', 0777, true);
-        mkdir($consumerRoot . '/config/prompts/subagent', 0777, true);
-        file_put_contents($consumerRoot . '/todo/TASK-consumer.todo.md', "---\ncomplexity: C4\n---\n");
-        file_put_contents($consumerRoot . '/config/prompts/subagent/base_system.md', "Consumer base system prompt.\n");
-        copy(
-            $projectRoot . '/docs/agents/skills/run-subagent/scripts/watch-subagent.sh',
-            $installedSkillDir . '/scripts/watch-subagent.sh',
-        );
-        copy(
-            $projectRoot . '/docs/agents/skills/run-subagent/scripts/subagent_system.txt',
-            $installedSkillDir . '/scripts/subagent_system.txt',
-        );
-        chmod($installedSkillDir . '/scripts/watch-subagent.sh', 0755);
-        symlink($projectRoot . '/vendor/autoload.php', $vendorDir . '/autoload.php');
-
-        file_put_contents($consumerRoleFile, "# Consumer role\n");
-        file_put_contents($consumerConfig, <<<'YAML'
+        // Отличие от каноничной фикстуры installConsumerProject: роль
+        // потребителя использует system_prompt_file и собственный тир —
+        // проверяем резолв промпта и тира от PROJECT_ROOT потребителя, а не
+        // от каталога пакета в vendor.
+        $consumerChainsYaml = <<<'YAML'
 command_profiles:
   consumer_high:
     command:
@@ -305,34 +292,22 @@ roles:
       - consumer-model
       - -c
       - 'model_reasoning_effort="medium"'
-YAML);
+YAML;
 
-        $process = new Process(
-            [
-                $installedSkillDir . '/scripts/watch-subagent.sh',
-                '-s',
-                '2',
-                '-t',
-                '2',
-                '-m',
-                '4',
-                '-r',
-                $consumerRoleFile,
-                '--task-id',
-                'TASK-consumer',
-                'Consumer project profile',
-            ],
+        $this->installConsumerProject(
             $consumerRoot,
-            [
-                'PATH' => $this->fakeBinDir . PATH_SEPARATOR . (getenv('PATH') ?: ''),
-                'RUNNER_CAPTURE_FILE' => $this->runnerCaptureFile,
-                'ARGS_CAPTURE_FILE' => $this->argsCaptureFile,
-                'STDIN_CAPTURE_FILE' => $this->stdinCaptureFile,
-                'WATCH_LOG_DIR' => $consumerRoot . '/var/log',
-            ],
+            $consumerChainsYaml,
+            'TASK-consumer',
+            "---\ncomplexity: C4\n---\n",
         );
-        $process->setTimeout(10);
-        $process->run();
+        mkdir($consumerRoot . '/config/prompts/subagent', 0777, true);
+        file_put_contents($consumerRoot . '/config/prompts/subagent/base_system.md', "Consumer base system prompt.\n");
+
+        $process = $this->runConsumerScript(
+            $consumerRoot,
+            'TASK-consumer',
+            prompt: 'Consumer project profile',
+        );
 
         self::assertTrue($process->isSuccessful(), $process->getErrorOutput() . $process->getOutput());
         self::assertSame('codex', trim((string) file_get_contents($this->runnerCaptureFile)));
@@ -572,6 +547,10 @@ YAML);
             $process->getErrorOutput(),
         );
         self::assertFileDoesNotExist($this->runnerCaptureFile);
+        // Литеральный перевод строки (TASK-techdebt-watch-subagent-literal-newline):
+        // stderr заканчивается настоящим переводом строки, без литерала «\n».
+        self::assertStringEndsWith("\n", $process->getErrorOutput());
+        self::assertStringNotContainsString('\\n', $process->getErrorOutput());
     }
 
     #[Test]
@@ -598,6 +577,10 @@ YAML);
             $process->getErrorOutput(),
         );
         self::assertFileDoesNotExist($this->runnerCaptureFile);
+        // Литеральный перевод строки (TASK-techdebt-watch-subagent-literal-newline):
+        // stderr заканчивается настоящим переводом строки, без литерала «\n».
+        self::assertStringEndsWith("\n", $process->getErrorOutput());
+        self::assertStringNotContainsString('\\n', $process->getErrorOutput());
     }
 
     #[Test]
@@ -613,6 +596,49 @@ YAML);
             $process->getErrorOutput(),
         );
         self::assertFileDoesNotExist($this->runnerCaptureFile);
+        // Литеральный перевод строки (TASK-techdebt-watch-subagent-literal-newline):
+        // stderr заканчивается настоящим переводом строки, без литерала «\n»
+        // (до фикса od -c показывал в хвосте «\\» и «n»).
+        self::assertStringEndsWith("\n", $process->getErrorOutput());
+        self::assertStringNotContainsString('\\n', $process->getErrorOutput());
+    }
+
+    #[Test]
+    public function failsFastWhenTaskFileIsUnreadable(): void
+    {
+        // Четвёртое сообщение фрагмента (TASK-techdebt-watch-subagent-literal-newline,
+        // CR-4 ревью 2026-12-16: раньше без покрытия): glob находит ровно один
+        // путь, но file_get_contents падает. «Висячий» симлинк по пути файла
+        // задачи проходит glob (проверка по lstat), а чтение несуществующей
+        // цели возвращает false. Сценарий доходит до PHP-фрагмента и
+        // детерминирован независимо от пользователя процесса (chmod 000
+        // сломался бы под root, каталог читается пустой строкой с Notice).
+        $taskId = 'TASK-unreadable-file';
+
+        $consumerRoot = $this->consumerTaskDir($taskId);
+        $this->installConsumerProject($consumerRoot, taskId: $taskId, taskContent: null);
+        symlink(
+            $consumerRoot . '/todo/' . $taskId . '.missing-target',
+            $consumerRoot . '/todo/' . $taskId . '.todo.md',
+        );
+
+        $process = $this->runConsumerScript(
+            $consumerRoot,
+            $taskId,
+            prompt: 'Consumer unreadable task scenario',
+            expectSuccess: false,
+        );
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString(
+            'Unable to read task "' . $taskId . '".',
+            $process->getErrorOutput(),
+        );
+        self::assertFileDoesNotExist($this->runnerCaptureFile);
+        // Литеральный перевод строки (TASK-techdebt-watch-subagent-literal-newline):
+        // stderr заканчивается настоящим переводом строки, без литерала «\n».
+        self::assertStringEndsWith("\n", $process->getErrorOutput());
+        self::assertStringNotContainsString('\\n', $process->getErrorOutput());
     }
 
     #[Test]
@@ -2613,6 +2639,77 @@ YAML);
     }
 
     #[Test]
+    public function orphanedDescendantDoesNotSurviveRunnerStopWhenBashParentDiesFromTerm(): void
+    {
+        // Регресс CR-1 (TASK-techdebt-watch-subagent-kill-agent-tree-descendant-snapshot):
+        // kill_agent_tree обязан снапшотить потомков ДО отправки TERM.
+        // bash-раннер умирает от TERM мгновенно, его долгоживущий ребёнок
+        // (sleep) перепадает init — посмертный pgrep -P <мёртвый pid>
+        // возвращал пусто, SIGKILL до сироты не доходил, и она держала
+        // write-end пайпов до конца своей жизни. Снапшот по живому дереву
+        // доставляет SIGKILL сироте в любом порядке смерти родителя.
+        $logDir = $this->tempDir . '/logs';
+        $sleeperPidFile = $this->tempDir . '/sleeper.pid';
+
+        $process = $this->runScript(
+            arguments: ['-s', '30', '-t', '2', '-m', '60'],
+            env: [
+                // Долгоживущий ребёнок: без фикса пережил бы остановку.
+                'FAKE_RUNNER_SPAWN_SLEEPER' => '600',
+                'FAKE_RUNNER_SLEEPER_PID_FILE' => $sleeperPidFile,
+                'WATCH_WATCHER_INTERVAL' => '1',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+            expectSuccess: false,
+        );
+
+        self::assertFalse($process->isSuccessful());
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog, 'run.log not found in ' . $logDir);
+        $log = (string) file_get_contents($runLog);
+        // Остановка прошла именно через stall (терминальный исход → cleanup
+        // → kill_agent_tree с TERM-смертью bash-родителя).
+        self::assertStringContainsString('reason=stall', $log, 'silent idle runner must be stopped by stall');
+
+        self::assertFileExists($sleeperPidFile, 'fake runner must record the sleeper pid');
+        $sleeperPid = (int) trim((string) file_get_contents($sleeperPidFile));
+        self::assertGreaterThan(0, $sleeperPid);
+
+        // Сирота не переживает остановку раннера: kill -9 по снапшоту до
+        // выхода скрипта. Проверка с учётом зомби (после kill -9 процесс
+        // ненадолго виден в /proc со state=Z — для наших целей он мёртв;
+        // reaper-задержка планировщика — запас опроса 3с).
+        $isAlive = static function (int $pid): bool {
+            // @: phpunit.xml.dist (failOnWarning=true) — запись /proc исчезает
+            // после reap планировщика; «нет файла» — ожидаемый исход, не дефект.
+            $stat = @file_get_contents('/proc/' . $pid . '/stat');
+            if ($stat === false) {
+                return false;
+            }
+            $state = substr($stat, (int) strrpos($stat, ')') + 2, 1);
+
+            return $state !== 'Z';
+        };
+        $sleeperDead = false;
+        for ($poll = 0; $poll < 30; ++$poll) {
+            if (!$isAlive($sleeperPid)) {
+                $sleeperDead = true;
+                break;
+            }
+            usleep(100_000);
+        }
+        if (!$sleeperDead) {
+            // Регрессия убивается явно: сирота не должна переживать и тест.
+            posix_kill($sleeperPid, SIGKILL);
+        }
+        self::assertTrue(
+            $sleeperDead,
+            sprintf('orphaned descendant %d must not survive runner stop', $sleeperPid),
+        );
+    }
+
+    #[Test]
     public function drainPhaseSilentLiveRunnerIsNotKilledByStallAndFinishesSuccessfully(): void
     {
         // Регрессия инцидента 2026-12-08
@@ -2728,6 +2825,124 @@ YAML);
         $events = (string) file_get_contents($eventsFile);
         self::assertStringContainsString('"source":"drain_linger","seq":1', $events);
         self::assertStringContainsString('"source":"drain_linger","seq":5', $events);
+    }
+
+    #[Test]
+    public function archivedLastEventFileIsWellFormedEpochLine(): void
+    {
+        // Контракт писателя LAST_EVENT_FILE (TASK-techdebt-watch-subagent-last-event-atomic-write):
+        // метка — ровно одна строка «целое число секунд + перевод строки».
+        // Watcher читает файл на каждом тике под guard'ом ^[0-9]+$: пустая или
+        // частичная запись (truncate-then-write) трактовалась бы как «нет
+        // метки» и давала недостоверный stall_gap. Атомарная запись (tmp+mv)
+        // гарантирует целостность; здесь фиксируется формат результата на
+        // прогоне, где писали ОБА писателя: agent_start — read-цикл,
+        // paced-события — дренаж wait_agent (последний ход в файле — его).
+        // Дискриминация фикса — не здесь (формат зелёный и на старом
+        // truncate-писателе), а в статическом страже
+        // lastEventFileHasNoDirectWritersOutsideAtomicHelper (CR-3 ревью 2026-12-16).
+        $logDir = $this->tempDir . '/logs';
+
+        $process = $this->runScript(
+            arguments: ['-s', '30', '-t', '3', '-m', '60'],
+            env: [
+                'FAKE_RUNNER_LINGER_PACED' => '1:2',
+                'WATCH_KEEP_TMP' => '1',
+                'WATCH_LOG_DIR' => $logDir,
+            ],
+            roleFile: $this->piRoleFile,
+        );
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+
+        $runLog = $this->findLatestRunLog($logDir);
+        self::assertNotNull($runLog);
+        $lastEventFile = dirname($runLog) . '/events/last_event';
+        self::assertFileExists(
+            $lastEventFile,
+            'WATCH_KEEP_TMP=1 must archive last_event for inspection',
+        );
+        self::assertMatchesRegularExpression(
+            '/^\d+\n$/',
+            (string) file_get_contents($lastEventFile),
+            'last_event must be exactly one epoch-seconds line ending with newline',
+        );
+    }
+
+    #[Test]
+    public function lastEventFileHasNoDirectWritersOutsideAtomicHelper(): void
+    {
+        // Guard (TASK-techdebt-watch-subagent-last-event-atomic-write, CR-3
+        // ревью 2026-12-16): runtime-проверка формата (см.
+        // archivedLastEventFileIsWellFormedEpochLine) зелёная и на старом
+        // truncate-then-write писателе — окно частичной записи видно только
+        // конкурентному читателю и детерминированно не воспроизводится.
+        // Защита структурная, по исходнику скрипта: единственный писатель
+        // содержимого LAST_EVENT_FILE — helper write_last_event (tmp+mv).
+        // Любая новая прямая запись «> "$LAST_EVENT_FILE"» вне helper'а
+        // обязана упасть этим тестом: watcher читает метку на каждом тике под
+        // guard'ом ^[0-9]+$, частичная запись трактуется как «нет метки» и
+        // даёт недостоверный stall_gap.
+        $scriptPath = dirname(__DIR__, 6) . '/docs/agents/skills/run-subagent/scripts/watch-subagent.sh';
+        $source = (string) file_get_contents($scriptPath);
+
+        $functionBody = static function (string $name) use ($source): string {
+            self::assertSame(
+                1,
+                preg_match('/^' . $name . '\(\) \{\n(.*?)^\}\n/ms', $source, $matches),
+                sprintf('function %s() must exist in watch-subagent.sh', $name),
+            );
+
+            return (string) $matches[1];
+        };
+
+        $helperBody = $functionBody('write_last_event');
+        self::assertStringContainsString(
+            '> "$tmp_file"',
+            $helperBody,
+            'write_last_event must write the marker to the unique tmp file, not to the final path',
+        );
+        self::assertStringContainsString(
+            'mv -f "$tmp_file" "$LAST_EVENT_FILE"',
+            $helperBody,
+            'write_last_event must publish the marker via atomic mv',
+        );
+        self::assertStringNotContainsString(
+            '> "$LAST_EVENT_FILE"',
+            $helperBody,
+            'write_last_event must not truncate-write the final marker path',
+        );
+
+        // Известное безобидное исключение (rev. 2026-12-16, наблюдения §5 —
+        // подтверждено ревьювером): truncate-запись метки в начале
+        // prepare_attempt_resources. Безопасно потому, что вызов стоит в
+        // начале итерации повторов: к этому моменту finish_agent_attempt
+        // предыдущей попытки уже убил и дожал watcher (wait), а новый watcher
+        // стартует позже — читателя метки в этот момент нет.
+        $prepBody = $functionBody('prepare_attempt_resources');
+        self::assertStringContainsString(
+            'echo "$now_epoch" > "$LAST_EVENT_FILE"',
+            $prepBody,
+            'known benign marker init must stay inside prepare_attempt_resources',
+        );
+
+        // Вне helper'а и prepare_attempt_resources перенаправлений в метку нет
+        // (truncate «>», append «>>», clobber-отключение «>|»); mv-в-метку
+        // сознательно не проверяется — переименование атомарно само по себе.
+        $rest = (string) preg_replace(
+            '/^(?:write_last_event|prepare_attempt_resources)\(\) \{\n.*?^\}\n/ms',
+            '',
+            $source,
+        );
+        self::assertSame(
+            0,
+            substr_count($rest, '> "$LAST_EVENT_FILE"')
+                + substr_count($rest, '>> "$LAST_EVENT_FILE"')
+                + substr_count($rest, '>| "$LAST_EVENT_FILE"'),
+            'LAST_EVENT_FILE content must be written only by write_last_event (tmp+mv) '
+            . 'and the benign prepare_attempt_resources init — any other direct writer '
+            . 'breaks the atomic-write contract',
+        );
     }
 
     #[Test]
@@ -4425,8 +4640,41 @@ BASH);
         array $arguments = [],
         bool $expectSuccess = true,
     ): Process {
-        $projectRoot = dirname(__DIR__, 6);
         $consumerRoot = $this->consumerTaskDir($taskId);
+        $this->installConsumerProject($consumerRoot, taskId: $taskId, taskContent: $taskContent);
+
+        return $this->runConsumerScript(
+            $consumerRoot,
+            $taskId,
+            arguments: $arguments,
+            prompt: 'Consumer task file scenario',
+            expectSuccess: $expectSuccess,
+        );
+    }
+
+    /**
+     * Собирает «проект-потребитель» (симуляция Composer-установки пакета):
+     * навык копируется в vendor/prikotov/task-orchestrator/…, autoload —
+     * symlink на vendor/autoload.php корневого репозитория.
+     *
+     * Фикстура отличается от запуска в корне репозитория (важно для сценариев
+     * --task-id): PROJECT_ROOT скрипта — корень потребителя, поэтому файл
+     * задачи для --task-id ищется в его todo/, а роль и chains.yaml берутся
+     * тоже из потребителя, а не из репозитория пакета.
+     *
+     * @param string|null $chainsYaml содержимое config/chains.yaml; null —
+     *        каноничные три тира (см. defaultConsumerChainsYaml())
+     * @param string|null $taskId идентификатор задачи (файл todo/<id>.todo.md)
+     * @param string|null $taskContent содержимое файла задачи; null — файл
+     *        не создаётся (сценарий «файл отсутствует»)
+     */
+    private function installConsumerProject(
+        string $consumerRoot,
+        ?string $chainsYaml = null,
+        ?string $taskId = null,
+        ?string $taskContent = null,
+    ): void {
+        $projectRoot = dirname(__DIR__, 6);
         $vendorDir = $consumerRoot . '/vendor';
         $installedSkillDir = $vendorDir . '/prikotov/task-orchestrator/docs/agents/skills/run-subagent';
         $consumerRoleFile = $consumerRoot . '/docs/agents/roles/team/backend_developer_levsha.ru.md';
@@ -4448,7 +4696,19 @@ BASH);
         symlink($projectRoot . '/vendor/autoload.php', $vendorDir . '/autoload.php');
 
         file_put_contents($consumerRoleFile, "# Consumer role\n");
-        file_put_contents($consumerConfig, <<<'YAML'
+        file_put_contents($consumerConfig, $chainsYaml ?? $this->defaultConsumerChainsYaml());
+        if ($taskId !== null && $taskContent !== null) {
+            file_put_contents($consumerRoot . '/todo/' . $taskId . '.todo.md', $taskContent);
+        }
+    }
+
+    /**
+     * Каноничный конфиг потребителя: три тира с различными маркерами модели
+     * (low/mid/high), чтобы сценарии различали C2/C3/C4 по args-capture.
+     */
+    private function defaultConsumerChainsYaml(): string
+    {
+        return <<<'YAML'
 command_profiles:
   role_low:
     command: [codex, exec, --json, --model, low-model, -c, 'model_reasoning_effort="low"']
@@ -4462,14 +4722,28 @@ roles:
       C2: role_low
       C3: role_mid
       C4: role_high
-YAML);
-        if ($taskContent !== null) {
-            file_put_contents($consumerRoot . '/todo/' . $taskId . '.todo.md', $taskContent);
-        }
+YAML;
+    }
 
+    /**
+     * Запуск скрипта в собранном потребительском окружении (см.
+     * installConsumerProject): фиксированные таймауты -s 2 -t 2 -m 4, роль
+     * потребителя, обязательный --task-id. Capture-файлы общие с остальными
+     * сценариями; журнал — WATCH_LOG_DIR внутри потребителя.
+     *
+     * @param list<string> $arguments дополнительные аргументы перед позиционным промптом
+     */
+    private function runConsumerScript(
+        string $consumerRoot,
+        string $taskId,
+        array $arguments = [],
+        string $prompt = 'Consumer scenario',
+        bool $expectSuccess = true,
+    ): Process {
+        $script = $consumerRoot . '/vendor/prikotov/task-orchestrator/docs/agents/skills/run-subagent/scripts/watch-subagent.sh';
         $process = new Process(
             [
-                $installedSkillDir . '/scripts/watch-subagent.sh',
+                $script,
                 '-s',
                 '2',
                 '-t',
@@ -4477,11 +4751,11 @@ YAML);
                 '-m',
                 '4',
                 '-r',
-                $consumerRoleFile,
+                $consumerRoot . '/docs/agents/roles/team/backend_developer_levsha.ru.md',
                 '--task-id',
                 $taskId,
                 ...$arguments,
-                'Consumer task file scenario',
+                $prompt,
             ],
             $consumerRoot,
             [
@@ -4612,6 +4886,23 @@ if [[ "${FAKE_RUNNER_HANG:-0}" == "1" ]]; then
     # подвешивает make check/конвейеры до минуты.
     printf '{"type":"agent_start"}\n'
     exec sleep 60
+    exit 0
+fi
+if [[ -n "${FAKE_RUNNER_SPAWN_SLEEPER:-}" ]]; then
+    # Регресс сирот (TASK-techdebt-watch-subagent-kill-agent-tree-descendant-snapshot):
+    # bash-раннер остаётся собой (НЕ exec) и растит долгоживущего ребёнка
+    # (sleep). kill_agent_tree шлёт TERM родителю — bash умирает мгновенно,
+    # ребёнок перепадает init; до фикса (снапшот потомков ДО сигнала)
+    # посмертный pgrep -P <мёртвый pid> возвращал пусто и SIGKILL до сироты
+    # не доходил. PID ребёнка — в файл (детерминированная улика теста),
+    # сам раннер ждёт ребёнка в wait: idle (ноль CPU/IO) и вне epoll —
+    # честный stall без подавлений.
+    printf '{"type":"agent_start"}\n'
+    sleep "$FAKE_RUNNER_SPAWN_SLEEPER" &
+    if [[ -n "${FAKE_RUNNER_SLEEPER_PID_FILE:-}" ]]; then
+        printf '%s\n' "$!" > "$FAKE_RUNNER_SLEEPER_PID_FILE"
+    fi
+    wait || true
     exit 0
 fi
 if [[ "${FAKE_RUNNER_HANG_CPU:-0}" == "1" ]]; then

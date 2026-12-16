@@ -2,8 +2,8 @@
 type: fix
 created: 2026-12-06 10:32:30 (1796553150)
 due: 
-started: 
-completed: 
+started: 2026-12-16 05:14:40 (1797398080)
+completed: 2026-12-16 07:51:08 (1797407468)
 cancelled: 
 value: V1
 complexity: C1
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: 
 author: Тимлид Алекс (pi@glm-5.4~high)
-assignee: 
+assignee: Бэкендер Левша (pi)
 consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
-pr: 
-status: backlog
+branch: task/watch-subagent-small-fixes
+pr: https://github.com/prikotov/task-orchestrator/pull/582
+status: done
 ---
 
 # TASK-techdebt-watch-subagent-literal-newline: Литеральный перевод строки в текстах ошибок PHP-фрагмента watch-subagent.sh
@@ -56,21 +56,21 @@ status: backlog
 
 ## 3. Требования, MoSCoW (Requirements)
 ### 🔴 Обязательно (Must Have)
-- [ ] Все сообщения PHP-фрагмента заканчиваются настоящим переводом строки (`\n` в двойных кавычках или `PHP_EOL`); тексты сообщений — посимвольно прежние.
-- [ ] Тест: для минимум двух сообщений фрагмента (например, `Invalid complexity "abc" in task "…".` и `Expected exactly one file for task "…".`) stderr завершается `\n` и не содержит последовательность `\n` литералом (бэкслеш + `n`).
+- [x] Все сообщения PHP-фрагмента заканчиваются настоящим переводом строки (`\n` в двойных кавычках или `PHP_EOL`); тексты сообщений — посимвольно прежние.
+- [x] Тест: для минимум двух сообщений фрагмента (например, `Invalid complexity "abc" in task "…".` и `Expected exactly one file for task "…".`) stderr завершается `\n` и не содержит последовательность `\n` литералом (бэкслеш + `n`).
 
 ### ⚫ Won't Have (Не будем делать)
 - Не менять тексты сообщений, коды выхода, порядок проверок фрагмента.
 - Не трогать bash-сообщения скрипта и сообщения PHP-команд (`agent:orchestrate`/`agent:run`).
 
 ## 4. План реализации (Implementation Plan)
-1. [ ] Заменить кавычки в `sprintf` всех сообщений фрагмента.
-2. [ ] Добавить утверждения на перевод строки в существующие отказные тесты.
-3. [ ] `make check`.
+1. [x] Заменить кавычки в `sprintf` всех сообщений фрагмента.
+2. [x] Добавить утверждения на перевод строки в существующие отказные тесты.
+3. [x] `make check` (финальный прогон после всех четырёх задач пакета).
 
 ## 5. Критерии приёмки (Definition of Done)
-- [ ] `awk`-извлечённый фрагмент при невалидном поле печатает сообщение, завершающееся байтом `0a` (`od -c`), без литерала `\n`.
-- [ ] Тесты зелёные; `vendor/bin/phpunit`, `vendor/bin/psalm` зелёные.
+- [x] `awk`-извлечённый фрагмент при невалидном поле печатает сообщение, завершающееся байтом `0a` (`od -c`), без литерала `\n` (проверено 2026-12-16: хвост `"TASK-probe" . \n`-байт 0a).
+- [x] Тесты зелёные; целевой каталог — зелёный (финальное состояние пакета: 156 тестов / 1370 утверждений, 2026-12-16); `vendor/bin/phpunit`+`psalm` — в финальном `make check` (2117 / 7358 / 2 skipped, все проверки успешны).
 
 ## 6. Самопроверка (Verification)
 ```bash
@@ -91,8 +91,10 @@ vendor/bin/phpunit && vendor/bin/psalm
 
 ## 9. Комментарии (Comments)
 - Косметический дефект, отмечен в PR #556 вне границ задачи (Won't Have «тексты ошибок не менять»); заведён отдельной задачей по указанию владельца.
+- Реализация (Левша, 2026-12-16): фактических мест с литеральным «\n» в одинарных кавычках — 4 (`Invalid complexity … expected C0-C5`, `Expected exactly one file…`, `Unable to read task…`, `Invalid complexity … in task…`); остальные сообщения уже корректны (`"…\n"` или `'…' . "\n"` — были поправлены более ранними задачами). Замена на двойные кавычки с экранированием вложенных `"`; тексты посимвольно прежние (см. diff). Утверждения (ends-with \n, нет литерала «\n») — только в тестах, реально доходящих до фрагмента (CR-4 ревью 2026-12-16): failsFastWhenTaskComplexityFieldIsInvalid и failsFastWhenFrontMatterFieldIsLowercase (`Invalid complexity … in task…`), failsFastWhenTaskFileIsMissing (`Expected exactly one file…`), failsFastWhenTaskFileIsUnreadable (`Unable to read task…`, добавлен по CR-4). failsFastWhenComplexityFormatIsInvalid остался тестом bash-слоя: `--complexity C9` отсекается валидацией bash до запуска фрагмента (ветка `Invalid complexity … expected C0-C5` из CLI недостижима), утверждения фрагмента из него сняты.
 
 ## История изменений (Change History)
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-06 10:32:30 (1796553150) | Тимлид Алекс (pi@glm-5.4~high) | Создание задачи |
+| 2026-12-16 14:21:15 (1797405675) | Бэкендер Левша (pi@glm-5.3-flash~high) | CR-4 ревью 2026-12-16: утверждения фрагмента переставлены на сценарии, реально доходящие до фрагмента; добавлен тест failsFastWhenTaskFileIsUnreadable (4-е сообщение «Unable to read task»); failsFastWhenComplexityFormatIsInvalid оставлен тестом bash-слоя без ассертов фрагмента |
