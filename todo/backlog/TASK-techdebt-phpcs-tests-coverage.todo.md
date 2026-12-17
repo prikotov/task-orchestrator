@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: 
 author: Аналитик Шерлок (pi)
-assignee: 
+assignee: Бэкендер Тони (pi)
 consultants: []
-reviewer: 
+reviewer: Ревьювер Бэка Пуаро (pi)
 approver: 
 informed: []
-branch: 
+branch: task/phpcs-tests-coverage
 pr: 
-status: backlog
+status: in_progress
 ---
 
 # TASK-techdebt-phpcs-tests-coverage: Покрыть тесты проверкой стиля phpcs и починить предсуществующие нарушения
