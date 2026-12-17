@@ -9,19 +9,19 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ChainDefinitionInterface;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainStepTypeEnum;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainTypeEnum;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Service\Chain\ChainDefinitionValidatorService;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Service\Chain\CollectFixIterationsViolationsService;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Specification\Chain\FixIterationsReferenceIntegritySpecification;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ChainConfigViolationVo;
-use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ChainDefinitionInterface;
-use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ChainDefinitionVo;
-use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\StaticChainDefinitionVo;
-use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\DynamicChainDefinitionVo;
-use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ConditionalChainDefinitionVo;
-use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\SharedChainDefinitionVo;
-use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\PromptConfigurationVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ChainStepVo;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\DynamicChainDefinitionVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\FixIterationGroupVo;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\PromptConfigurationVo;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\SharedChainDefinitionVo;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\StaticChainDefinitionVo;
 
 #[CoversClass(ChainDefinitionValidatorService::class)]
 final class ChainDefinitionValidatorTest extends TestCase
@@ -503,7 +503,7 @@ final class ChainDefinitionValidatorTest extends TestCase
         $step = $ref->newInstanceWithoutConstructor();
 
         $typeProp = $ref->getProperty('type');
-        $typeProp->setValue($step, \TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainStepTypeEnum::agent);
+        $typeProp->setValue($step, ChainStepTypeEnum::agent);
 
         $roleProp = $ref->getProperty('role');
         $roleProp->setValue($step, '');
@@ -521,7 +521,7 @@ final class ChainDefinitionValidatorTest extends TestCase
         $step = $ref->newInstanceWithoutConstructor();
 
         $typeProp = $ref->getProperty('type');
-        $typeProp->setValue($step, \TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainStepTypeEnum::qualityGate);
+        $typeProp->setValue($step, ChainStepTypeEnum::qualityGate);
 
         $commandProp = $ref->getProperty('command');
         $commandProp->setValue($step, '');
@@ -542,7 +542,7 @@ final class ChainDefinitionValidatorTest extends TestCase
         $step = $ref->newInstanceWithoutConstructor();
 
         $typeProp = $ref->getProperty('type');
-        $typeProp->setValue($step, \TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainStepTypeEnum::qualityGate);
+        $typeProp->setValue($step, ChainStepTypeEnum::qualityGate);
 
         $commandProp = $ref->getProperty('command');
         $commandProp->setValue($step, 'vendor/bin/phpunit');
@@ -571,7 +571,7 @@ final class ChainDefinitionValidatorTest extends TestCase
         $shared = new SharedChainDefinitionVo(
             name: $name,
             description: 'Test chain',
-            type: \TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainTypeEnum::staticType,
+            type: ChainTypeEnum::staticType,
             budget: null,
             timeout: null,
             maxTime: null,
@@ -611,7 +611,7 @@ final class ChainDefinitionValidatorTest extends TestCase
         $shared = new SharedChainDefinitionVo(
             name: $name,
             description: 'Test chain',
-            type: \TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainTypeEnum::dynamicType,
+            type: ChainTypeEnum::dynamicType,
             budget: null,
             timeout: null,
             maxTime: null,

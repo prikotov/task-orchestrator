@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace TaskOrchestrator\Tests\Unit\Infrastructure\Component\AgentRunner;
 
 use Override;
-use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\{
-    Dto\ProcFilesystemDirectoryEntriesDto,
-    ProcFilesystemComponentInterface,
-};
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\Dto\ProcFilesystemDirectoryEntriesDto;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\ProcFilesystemComponentInterface;
 
 /**
  * Детерминированная procfs-карта для Unit-тестов parser/component.

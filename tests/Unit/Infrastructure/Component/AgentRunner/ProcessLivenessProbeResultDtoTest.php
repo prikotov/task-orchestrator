@@ -7,13 +7,11 @@ namespace TaskOrchestrator\Tests\Unit\Infrastructure\Component\AgentRunner;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\Dto\{
-    ProcessLivenessActiveProbeResultDto,
-    ProcessLivenessInactiveProbeResultDto,
-    ProcessLivenessPidSnapshotDto,
-    ProcessLivenessSnapshotDto,
-    ProcessLivenessUnknownProbeResultDto,
-};
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\Dto\ProcessLivenessActiveProbeResultDto;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\Dto\ProcessLivenessInactiveProbeResultDto;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\Dto\ProcessLivenessPidSnapshotDto;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\Dto\ProcessLivenessSnapshotDto;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\Dto\ProcessLivenessUnknownProbeResultDto;
 
 #[CoversClass(ProcessLivenessActiveProbeResultDto::class)]
 #[CoversClass(ProcessLivenessInactiveProbeResultDto::class)]

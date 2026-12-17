@@ -16,10 +16,6 @@ use TaskOrchestrator\Common\Component\PharRuntime\PharRuntimePathsProviderInterf
 use TaskOrchestrator\Console\Module\Orchestrator\Command\InitCommand;
 use TaskOrchestrator\Console\Module\Orchestrator\Skill\Service\InstallBecomeRoleService;
 
-use function is_link;
-use function readlink;
-use function sys_get_temp_dir;
-
 /**
  * Integration-тест команды agent:init: source/Composer-контракт.
  *

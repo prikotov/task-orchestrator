@@ -9,11 +9,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use TaskOrchestrator\Common\Kernel;
-use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\{
-    Dto\ProcFilesystemDirectoryEntriesDto,
-    ProcFilesystemComponent,
-    ProcFilesystemComponentInterface,
-};
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\Dto\ProcFilesystemDirectoryEntriesDto;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\ProcFilesystemComponent;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\ProcFilesystemComponentInterface;
 
 #[CoversClass(ProcFilesystemComponent::class)]
 #[CoversClass(ProcFilesystemDirectoryEntriesDto::class)]

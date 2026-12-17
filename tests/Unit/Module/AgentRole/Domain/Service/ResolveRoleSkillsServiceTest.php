@@ -8,14 +8,12 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use TaskOrchestrator\Common\Module\AgentRole\Domain\Exception\CircularSkillDependencyException;
-use TaskOrchestrator\Common\Module\AgentRole\Domain\Service\ResolveRoleSkillsService;
 use TaskOrchestrator\Common\Module\AgentRole\Domain\Service\LoadSkillFrontmatterServiceInterface;
+use TaskOrchestrator\Common\Module\AgentRole\Domain\Service\ResolveRoleSkillsService;
 use TaskOrchestrator\Common\Module\AgentRole\Domain\ValueObject\RoleMetadataVo;
 use TaskOrchestrator\Common\Module\AgentRole\Domain\ValueObject\RoleNameVo;
 use TaskOrchestrator\Common\Module\AgentRole\Domain\ValueObject\SkillMetadataVo;
 use TaskOrchestrator\Common\Module\AgentRole\Domain\ValueObject\SkillNameVo;
-
-use function array_map;
 
 #[CoversClass(ResolveRoleSkillsService::class)]
 final class ResolveRoleSkillsServiceTest extends TestCase

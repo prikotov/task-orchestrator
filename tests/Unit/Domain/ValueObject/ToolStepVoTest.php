@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace TaskOrchestrator\Tests\Unit\Domain\ValueObject;
 
 use InvalidArgumentException;
-use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ToolStepVo;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ToolStepVo;
 
 #[CoversClass(ToolStepVo::class)]
 final class ToolStepVoTest extends TestCase
