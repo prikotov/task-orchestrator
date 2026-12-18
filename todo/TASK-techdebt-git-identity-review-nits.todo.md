@@ -7,10 +7,11 @@ priority: P3
 depends_on:
 epic:
 author: Тимлид Алекс (pi@glm-5.3-flash~max)
-assignee:
+assignee: Бэкендер Левша (pi@glm-5.3-flash~max)
 branch:
 pr:
-status: backlog
+status: in_progress
+started: 2026-12-18 09:06:05 UTC (1797584765)
 ---
 
 # TASK-techdebt-git-identity-review-nits: Закрыть нит-замечания ревью модуля GitIdentity (N-1…N-4, N-6…N-9)
