@@ -9,9 +9,10 @@ epic:
 author: Тимлид Алекс (pi)
 assignee: Бэкендер Левша (pi@glm-5.3-flash~max)
 branch: task/git-identity-hardening
-pr:
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/590
+status: done
 started: 2026-12-18 07:42:54 UTC (1797579774)
+completed: 2026-12-18 08:42:22 UTC (1797583342)
 ---
 
 # TASK-techdebt-git-identity-hardening: Усиление безопасности и стиля модуля GitIdentity
@@ -85,28 +86,30 @@ started: 2026-12-18 07:42:54 UTC (1797579774)
 
 ### 🟡 Should Have (Желательно)
 
-- [ ] **L4 — убрать голое `\RuntimeException` в CLI.**
-      `AgentTokenCommand.php` бросает `throw new \RuntimeException(...)` (базовое PHP-исключение).
-      Конвенция исключений проекта не приветствует прямое использование базовых исключений — лучше
-      типизированное доменное/прикладное исключение (например, существующее
-      `ObtainTokenFailedException` или новое для CLI-специфичных ошибок).
-      **Фикс:** заменить на типизированное исключение модуля. Проверить, что это не нарушает deptrac
-      (Presentation → Application исключение допустимо; Presentation → Domain — нет).
+- [x] **L4 — убрать голое `\RuntimeException` в CLI.**
+      `AgentTokenCommand.php` бросал `throw new \RuntimeException(...)` (базовое PHP-исключение).
+      **Решение (по итогам ревью Пуаро, приоритет Конвенций над исходной формулировкой):**
+      внутренний инвариант Presentation — голый `\InvalidArgumentException` без подкласса и без
+      интерфейса (exception.md «Непосредственный `\InvalidArgumentException` в Presentation-слое»,
+      console-command.md). Исходная идея «типизированное исключение модуля» отклонена ревью (CR-2
+      отчёта от 2026-12-18). **Выполнено:** `renderJson()` бросает `\InvalidArgumentException`,
+      `@throws` в PHPDoc, публичное поведение CLI сохранено.
 
-- [ ] **INFO — привести `RepoSlugVo::fromString()` к конвенции `createFromString()`.**
+- [x] **INFO — привести `RepoSlugVo::fromString()` к конвенции `createFromString()`.**
       Конвенция Value Object предписывает фабричные методы с префиксом `createFrom*()` (а не `from*()`).
-      `RepoSlugVo::fromString()` — формальное нарушение. Обновить все вызовы + тесты.
+      Примечание: сама фабрика была переименована ранее (коммит 9a319cc5); по этой ветке выполнена
+      оставшаяся часть — выравнивание имён тестовых методов `RepoSlugVoTest`.
 
 - [ ] **CR-2 (из review PR #275) — привести доменные исключения GitIdentity к категорийному контракту конвенций.**
       **Принятое решение (финальное, без альтернатив):** модульное exception-дерево остаётся в
-      `Domain/Exception/` (как разрешает [exception.md](../docs/conventions/core-patterns/exception.md):
+      `Domain/Exception/` (как разрешает [exception.md](../../docs/conventions/core-patterns/exception.md):
       «Частные исключения располагаются в своём модуле, в соответствующем слое»), но получает
       категорийный интерфейс, который требует действующая редакция
-      [value-object.md](../docs/conventions/core-patterns/value-object.md): «VO выбрасывает проектное
+      [value-object.md](../../docs/conventions/core-patterns/value-object.md): «VO выбрасывает проектное
       исключение, которое реализует `DomainExceptionInterface`; прямое `\InvalidArgumentException`
       использовать запрещено». Проект этого интерфейса пока не имеет — создаём.
       Порядок правок:
-      1. Создать `src/Common/Exception/DomainExceptionInterface.php` —
+      1. Создать `src/Exception/DomainExceptionInterface.php` —
          `TaskOrchestrator\Common\Exception\DomainExceptionInterface extends \Throwable`.
          Только этот один интерфейс; остальные категории (`ValidationExceptionInterface` и т.п.)
          не вводить — нет требования (запрет резерва по AGENTS.md).
@@ -137,7 +140,8 @@ started: 2026-12-18 07:42:54 UTC (1797579774)
       - «Сменить родителя `GitIdentityException` на `\InvalidArgumentException`» — отклонено:
         переклассифицирует I/O-ошибки кеша из runtime в logic-ошибки; для контракта ловли одного
         базового класса пользы не даёт.
-      **Файлы к изменению:** `src/Common/Exception/DomainExceptionInterface.php` (новый),
+      **Файлы к изменению:** `src/Exception/DomainExceptionInterface.php` (новый; namespace
+      `TaskOrchestrator\Common\Exception` при PSR-4 `TaskOrchestrator\Common\` → `src/`),
       `src/Module/GitIdentity/Domain/Exception/GitIdentityException.php`.
       **Тесты:** новый unit-тест контракта дерева
       `tests/Unit/Module/GitIdentity/Domain/Exception/GitIdentityExceptionTest.php`:
@@ -166,27 +170,37 @@ started: 2026-12-18 07:42:54 UTC (1797579774)
 
 *Заполняется исполнителем перед стартом. Ориентир:*
 
-1. [ ] L1: переделать `atomicWrite` — права 0600 до записи данных; тест на «права 0600 в момент записи».
-2. [ ] L2: отсечь symlink в `resolvePrivateKey` (выбрать стратегию: запретить ИЛИ realpath); тест со symlink.
-3. [ ] L4: заменить `\RuntimeException` в `AgentTokenCommand` на типизированное исключение.
-4. [ ] INFO: переименовать `RepoSlugVo::fromString` → `createFromString`, обновить вызовы и тесты.
-5. [ ] CR-2: создать `TaskOrchestrator\Common\Exception\DomainExceptionInterface`; добавить
-       `implements DomainExceptionInterface` в `GitIdentityException` (родителя не менять); VO,
+1. [x] L1: переделать `atomicWrite` — права 0600 до записи данных; тест на «права 0600 в момент записи»
+       (stream wrapper) + fail-fast при невозможности сузить права (no-op chmod).
+2. [x] L2: отсечь symlink в `resolvePrivateKey` — выбрана стратегия realpath (права и содержимое —
+       по разрешённому пути, легитимные ссылочные сетапы работают); тесты со symlink; после ревью
+       возвращён инвариант «регулярный файл» (`is_file($realPath)`).
+3. [x] L4: заменить `\RuntimeException` в `AgentTokenCommand` — по конвенции Presentation голый
+       `\InvalidArgumentException` (вариант A ревью; исходная идея «типизированного исключения»
+       отклонена).
+4. [x] INFO: фабрика `RepoSlugVo::createFromString` (переименована ранее, коммит 9a319cc5); по ветке
+       выровнены имена тестовых методов.
+5. [x] CR-2: создать `TaskOrchestrator\Common\Exception\DomainExceptionInterface` (`src/Exception/`);
+       добавить `implements DomainExceptionInterface` в `GitIdentityException` (родителя не менять); VO,
        Application и Presentation не трогать; unit-тест контракта дерева; `make deptrac` — зелёный.
-6. [ ] Проверки: `vendor/bin/phpunit`, `vendor/bin/psalm`, `make deptrac` — зелёные, без регрессий.
+6. [x] Проверки: `vendor/bin/phpunit`, `vendor/bin/psalm`, `make deptrac` — зелёные, без регрессий.
 
 ## 5. Definition of Done (Критерии приёмки)
 
-- [ ] L1: окно утечки устранено (права 0600 выставляются до записи токена в файл), есть тест.
-- [ ] L2: symlink не позволяет обойти проверку прав PEM, есть тест.
-- [ ] L4: в CLI нет базовых PHP-исключений, используется типизированное.
-- [ ] INFO: `RepoSlugVo` фабрика переименована по конвенции, вызовы обновлены.
-- [ ] CR-2: `DomainExceptionInterface` создан в `src/Common/Exception/`, `GitIdentityException` его
+- [x] L1: окно утечки устранено (права 0600 выставляются до записи токена в файл; верификация прав
+      с fail-fast), тесты есть (порядок chmod<write через stream wrapper, no-op chmod).
+- [x] L2: symlink не позволяет обойти проверку прав PEM (realpath + is_file), тесты есть
+      (secure/insecure/dangling/каталог).
+- [x] L4: в CLI нет базовых PHP-исключений; внутренний инвариант Presentation — голый
+      `\InvalidArgumentException` по конвенции (решение ревью, см. L4 в разделе 3).
+- [x] INFO: фабрика `RepoSlugVo::createFromString` по конвенции, вызовы и имена тестов обновлены.
+- [x] CR-2: `DomainExceptionInterface` создан в `src/Exception/`, `GitIdentityException` его
       реализует; VO не выбрасывают голый `\InvalidArgumentException`; handler продолжает ловить один
       базовый класс `GitIdentityException`; есть unit-тест контракта дерева (interface instanceof для
       `GitIdentityException` / `InvalidConfigurationException` / `GitHubApiException`).
-- [ ] `vendor/bin/phpunit`, `vendor/bin/psalm`, `make deptrac` — зелёные.
-- [ ] Нет регрессий в существующих тестах модуля GitIdentity (119 тестов из PR #275).
+- [x] `vendor/bin/phpunit`, `vendor/bin/psalm`, `make deptrac` — зелёные.
+- [x] Нет регрессий в существующих тестах модуля GitIdentity (модуль: 157 тестов / 393 ассерта;
+      полный прогон: 2140 тестов, 2 средовых skip).
 
 ## 6. Verification (Самопроверка)
 
@@ -238,3 +252,6 @@ ls -la var/cache/git-identity/*.json
 | 2026-06-20 | Тимлид Алекс (pi) | Создание задачи по итогам code review Пуаро (PR #275). Замечания L1/L2/L4/INFO вынесены из основного PR, чтобы не раздувать его scope. |
 | 2026-12-16 | Аналитик Шерлок (pi) | Нормализация формата акторов (author/assignee и строки «История изменений») к канону «роль (агент)» по задаче TASK-chore-todo-md-legacy-validation; содержание строк сохранено. |
 | 2026-12-18 | Аналитик Шерлок (pi) | Уточнение постановки (CR-2): зафиксировано финальное решение — VO GitIdentity не переводить на голый `InvalidArgumentException`; создать `TaskOrchestrator\Common\Exception\DomainExceptionInterface`, `GitIdentityException` реализует интерфейс (родитель `RuntimeException` сохранён); Application/Presentation без изменений; отклонённые варианты задокументированы в CR-2; скорректированы Implementation Plan и DoD. Основание: действующая редакция value-object.md запрещает прямое `InvalidArgumentException` в VO и требует исключение с `DomainExceptionInterface`; цитата старой редакции из постановки устарела. |
+| 2026-12-18 | Бэкендер Левша (pi@glm-5.3-flash~max) | Реализация L1/L2/L4/INFO/CR-2; самопроверка пройдена. Ключевые решения: L1 — chmod 0600 до записи + верификация fileperms с fail-fast при no-op chmod (сверх буквы DoD — усиление по цели L1); L2 — стратегия realpath (symlink не запрещается, легитимные сетапы работают, поведение задокументировано в docs/guide/agent-identity.md); CR-2 — интерфейс в src/Exception/ (PSR-4 `TaskOrchestrator\Common\` → `src/`; путь src/Common/Exception в постановке был ошибочен), GitIdentityException реализует интерфейс. |
+| 2026-12-18 | Ревьювер Бэка Пуаро (pi@deepseek-v4.1-flash-1017~max) | Полное ревью — Change Request (отчёт docs/agents/reports/code-reviewer-backend/2026-12-18_15-17_git-identity-hardening-review.md): CR-1 — потерян инвариант «регулярный файл» (FIFO с 0600 вешал процесс), CR-2 — проектное исключение без категорийного интерфейса в Presentation. Доработка Левши: CR-1 — is_file по realpath + тест на каталог; CR-2 — вариант A: голый `\InvalidArgumentException` (конвенции Presentation), класс AgentTokenRenderingFailedException удалён; N-5 — комментарий без спекуляции. Верификационное ревью (раздел 12 отчёта): замечания устранены, код одобрен. |
+| 2026-12-18 08:42 UTC | Тимлид Алекс (pi@glm-5.3-flash~max) | Завершение: PR https://github.com/prikotov/task-orchestrator/pull/590 открыт (метка pi); make check зелёный на кодовом коммите bcf2913b, маркер закоммичен последним коммитом; DoD/Implementation Plan отмечены; задача переведена в done. |
