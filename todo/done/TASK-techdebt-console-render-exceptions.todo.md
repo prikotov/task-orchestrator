@@ -7,10 +7,12 @@ priority: P3
 depends_on:
 epic:
 author: Тимлид Алекс (pi@glm-5.3-flash~max)
-assignee:
-branch:
-pr:
-status: backlog
+assignee: Бэкендер Тони (pi@glm-5.3-flash~high)
+branch: task/techdebt-console-render-exceptions
+pr: https://github.com/prikotov/task-orchestrator/pull/594
+status: done
+started: 2026-12-18 12:43:17 UTC (1797597797)
+completed: 2026-12-18 13:18:01 UTC (1797599881)
 ---
 
 # TASK-techdebt-console-render-exceptions: Убрать голые `\RuntimeException` в Console-рендеринге (близнец L4)
@@ -67,22 +69,25 @@ JSON-рендеринга — точно тот же паттерн, что бы
 
 ### 🔴 Must Have (Обязательно)
 
-- [ ] **R1.** `RoleSkillsCommand.php:198`: заменить `throw new \RuntimeException(...)` на
+- [x] **R1.** `RoleSkillsCommand.php:198`: заменить `throw new \RuntimeException(...)` на
       `throw new \InvalidArgumentException(...)` (сообщение, code и previous — без изменений).
-- [ ] **R2.** PHPDoc `@throws` метода актуализирован на `\InvalidArgumentException`.
-- [ ] **R3.** Тесты, проверяющие эту ветку (если есть), обновлены на новый тип; отсутствие
+- [x] **R2.** PHPDoc `@throws` метода актуализирован на `\InvalidArgumentException`.
+- [x] **R3.** Тесты, проверяющие эту ветку (если есть), обновлены на новый тип; отсутствие
       утечки чувствительных данных в сообщениях — сохранено.
 
 ### 🟡 Should Have (Желательно)
 
-- [ ] **S1.** Проверить grep'ом, что в `apps/console/` не осталось других голых `\RuntimeException`
+- [x] **S1.** Проверить grep'ом, что в `apps/console/` не осталось других голых `\RuntimeException`
       в аналогичных ситуациях (рендеринг/сериализация); находки — либо в этом же PR (если точечно),
       либо в отчёте для отдельной задачи.
-- [ ] **S2.** `InstallBecomeRoleService.php:166` (PHAR-путь недоступен): проанализировать по
+- [x] **S2.** `InstallBecomeRoleService.php:166` (PHAR-путь недоступен): проанализировать по
       конвенциям (`exception.md`) и зафиксировать решение: средовый runtime-сбой — допустим ли
       `\RuntimeException` (семантика runtime-ошибки среды), или требуется типизированное/
       категорийное исключение. При неоднозначности — консультация ревьювера (Пуаро) до правки;
       реализация — только если решение однозначно, иначе оформить как открытый вопрос в отчёте.
+      → Решение однозначно (см. Reverse Briefing): противоречие сигналов `isPhar` /
+      `runningPharPath()` — инвариант Presentation, заменено на голый
+      `\InvalidArgumentException`; консультация ревьювера не потребовалась.
 
 ### ⟫ Won't Have (Не будем делать)
 
@@ -94,22 +99,64 @@ JSON-рендеринга — точно тот же паттерн, что бы
 
 *Заполняется исполнителем перед стартом. Ориентир:*
 
-1. [ ] R1–R2: замена `\RuntimeException` → `\InvalidArgumentException` в `RoleSkillsCommand` + PHPDoc.
-2. [ ] R3: обновление тестов (проверить `tests/` на `expectException(\RuntimeException::class)`
-       рядом с этим местом).
-3. [ ] S1: grep-аудит `apps/console/` на остатки.
-4. [ ] S2: анализ PHAR-ошибки по конвенциям; зафиксировать решение (правка — только при
-       однозначном выводе).
-5. [ ] Проверки: `make check` — зелёный.
+1. [x] R1–R2: замена `\RuntimeException` → `\InvalidArgumentException` в `RoleSkillsCommand` + PHPDoc.
+2. [x] R3: обновление тестов — существующих не было, добавлен новый integration-тест
+       `RoleSkillsCommandTest::jsonRenderingFailureThrowsInvalidArgumentException()`
+       (reflection на приватный `renderJson()`, строгий замок класса, previous =
+       `JsonException`, сообщение без данных поля).
+3. [x] S1: grep-аудит выполнен — в `apps/console/` больше нет `\RuntimeException`
+       (оба места исправлены в этом PR), catch-сайтов вокруг изменённых методов нет.
+4. [x] S2: анализ по exception.md — вывод однозначен (противоречие runtime-сигналов
+       = внутренний инвариант Presentation), выполнена замена на голый
+       `\InvalidArgumentException` + тест-замок класса в `InstallBecomeRoleServiceTest`.
+5. [x] Проверки: `make check` — зелёный (2026-12-18: PHPUnit 2144 теста, 7458
+       assertions, 2 skip — существующие; psalm/phpcs/deptrac — без замечаний).
+
+### Reverse Briefing (Бэкендер Тони, 2026-12-18, до правок)
+
+Факты по коду (проверено):
+
+- **R1/R2.** `RoleSkillsCommand.php:198` — точный близнец L4: `catch (JsonException)` →
+  `\RuntimeException('Failed to render JSON output.', 0, $e)`. PHPDoc `@throws` на методах
+  отсутствует → добавлю на `renderJson()` по образцу прецедента
+  `AgentTokenCommand::renderJson()` + поясняющий комментарий про инвариант Presentation.
+- **R3.** Существующих тестов на эту ветку нет (`tests/` не проверяет `renderJson`
+  RoleSkillsCommand) → новый integration-тест по образцу
+  `AgentTokenCommandTest::jsonRenderingFailureThrowsInvalidArgumentException()`:
+  reflection на приватный `renderJson()`, невалидный UTF-8 в поле DTO, строгий замок класса
+  (`assertSame(\InvalidArgumentException::class, ...)`), previous = `JsonException`,
+  сообщение статично (без утечки данных поля). Файл:
+  `tests/Integration/Module/AgentRole/Command/RoleSkillsCommandTest.php`.
+- **S1 (grep-аудит выполнен до правок).** В `apps/console/src/` ровно два голых
+  `\RuntimeException` — оба в границах этой задачи (RoleSkillsCommand:198,
+  InstallBecomeRoleService:166); других в путях рендеринга/сериализации нет. Catch-сайтов
+  `catch (RuntimeException)` вокруг изменённых мест нет (единственный по проекту —
+  `CircuitBreakerAgentRunnerTest`, не связан; public-поведение не меняется).
+- **S2 (анализ по exception.md — вывод однозначен, правка в этом PR).**
+  `InstallBecomeRoleService::installManagedCopy()` достижима ТОЛЬКО при `$isPhar === true`
+  (`%task_orchestrator.is_phar%` = `str_starts_with(__FILE__, 'phar://')` в Kernel), а
+  `runningPharPath()` = null означает «код исполняется НЕ из архива» (`Phar::running(false)`).
+  Строка 166 = противоречие двух runtime-сигналов одного факта — нарушение внутреннего
+  инварианта Presentation (дефект кода/сборки), а НЕ средовый сбой и НЕ внешний ввод.
+  По exception.md единственный разрешённый голый класс в Presentation —
+  `\InvalidArgumentException`; `\RuntimeException` конвенцией нигде не разрешён;
+  типизированный `InfrastructureException(+Interface)` потребовал бы создания общего класса
+  ради одного throw-сайта (YAGNI; против духа Won't Have задачи). Публичное поведение
+  не меняется: внешний `catch (Throwable)` в `install()` маппит исключение в result-DTO
+  с тем же сообщением (команда по-прежнему показывает текст и возвращает failure).
+  Итог: замена на голый `\InvalidArgumentException` (сообщение без изменений), импорт
+  `RuntimeException` удалить, `@throws` на приватном методе, тест-замок класса через
+  reflection в существующем `InstallBecomeRoleServiceTest` (публичный путь глотает
+  исключение в DTO — тип проверяется только напрямую).
 
 ## 5. Definition of Done (Критерии приёмки)
 
-- [ ] В `apps/console/` нет `\RuntimeException('Failed to render JSON output.')` (место в
+- [x] В `apps/console/` нет `\RuntimeException('Failed to render JSON output.')` (место в
       `RoleSkillsCommand` заменено).
-- [ ] PHPDoc `@throws` соответствует факту.
-- [ ] По PHAR-ошибке `InstallBecomeRoleService` есть зафиксированное решение (правка или
+- [x] PHPDoc `@throws` соответствует факту.
+- [x] По PHAR-ошибке `InstallBecomeRoleService` есть зафиксированное решение (правка или
       обоснованное оставление с консультацией ревьювера).
-- [ ] `make check` — зелёный, без регрессий.
+- [x] `make check` — зелёный, без регрессий.
 
 ## 6. Verification (Самопроверка)
 
@@ -151,3 +198,4 @@ make check
 | Дата | Автор (роль) | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-18 | Тимлид Алекс (pi@glm-5.3-flash~max) | Создание задачи по итогам полного ревью PR #590 (замечание N-7, близнец L4). |
+| 2026-12-18 | Бэкендер Тони (pi@glm-5.3-flash~high) | Reverse Briefing; R1–R3, S1, S2 выполнены: обе замены на голый `\InvalidArgumentException`, тест-замки в `RoleSkillsCommandTest` и `InstallBecomeRoleServiceTest`; `make check` зелёный. |

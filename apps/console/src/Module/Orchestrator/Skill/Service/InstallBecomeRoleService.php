@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace TaskOrchestrator\Console\Module\Orchestrator\Skill\Service;
 
 use Override;
-use RuntimeException;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
@@ -158,12 +157,21 @@ class InstallBecomeRoleService implements InstallBecomeRoleServiceInterface
      * Последовательность: проверка родителей → проверка источника → материализация
      * staging → сверка staging с ожидаемым деревом → матрица целевого пути
      * (отсутствует / совпадает / отличается) → контролируемая замена с --force.
+     *
+     * @throws \InvalidArgumentException при противоречии runtime-сигналов PHAR
+     *         (ветка достижима только при $isPhar = true, а отсутствие физического
+     *         пути означает «код исполняется не из архива»).
      */
     private function installManagedCopy(bool $force): BecomeRoleInstallResultDto
     {
         $pharPath = $this->pathsProvider->runningPharPath();
         if ($pharPath === null || $pharPath === '') {
-            throw new RuntimeException('физический путь запущенного PHAR недоступен; обновите PHAR-дистрибутив');
+            // Внутренний инвариант Presentation: противоречие двух сигналов одного
+            // факта («запущено из PHAR») — дефект кода/сборки, а не средовый сбой;
+            // по конвенциям (exception.md) — голый \InvalidArgumentException.
+            // Внешний catch (Throwable) в install() маппит его в result-DTO
+            // с этим же сообщением — публичное поведение не меняется.
+            throw new \InvalidArgumentException('физический путь запущенного PHAR недоступен; обновите PHAR-дистрибутив');
         }
 
         $parentGuard = $this->guardRealParents();

@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 use Symfony\Component\Filesystem\Filesystem;
 use TaskOrchestrator\Common\Component\PharRuntime\PharRuntimePathsProviderInterface;
 use TaskOrchestrator\Console\Module\Orchestrator\Skill\BecomeRoleInstallOutcomeEnum;
@@ -561,6 +562,30 @@ final class InstallBecomeRoleServiceTest extends TestCase
                 return parent::renamePath($from, $to);
             }
         };
+    }
+
+    #[Test]
+    public function managedCopyWithoutPharPathThrowsInvalidArgumentException(): void
+    {
+        // S2 (TASK-techdebt-console-render-exceptions): противоречие runtime-сигналов
+        // ($isPhar = true, runningPharPath() = null) — внутренний инвариант Presentation:
+        // голый \InvalidArgumentException без подкласса (exception.md). Публичный
+        // install() перехватывает Throwable в result-DTO, поэтому класс исключения
+        // проверяется напрямую через reflection на приватном installManagedCopy().
+        $service = $this->createService(null);
+        $method = new ReflectionMethod($service, 'installManagedCopy');
+
+        try {
+            $method->invoke($service, false);
+            self::fail('Expected InvalidArgumentException on missing PHAR path.');
+        } catch (\InvalidArgumentException $e) {
+            // Строгий замок: подкласс не должен проходить (инвариант S2).
+            self::assertSame(\InvalidArgumentException::class, $e::class);
+            self::assertSame(
+                'физический путь запущенного PHAR недоступен; обновите PHAR-дистрибутив',
+                $e->getMessage(),
+            );
+        }
     }
 
     /**
