@@ -3,7 +3,7 @@ type: chore
 created: 2026-12-18 15:20:00 UTC (1797607200)
 due: 
 started: 2026-12-18 17:00:31 UTC (1797613231)
-completed: 
+completed: 2026-12-18 18:10:47 UTC (1797617447)
 cancelled: 
 value: V2
 complexity: C3
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/techdebt-infrastructure-runtime-exceptions
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/598
+status: done
 ---
 
 # TASK-techdebt-infrastructure-runtime-exceptions: Убрать голые RuntimeException в Infrastructure и Component
@@ -88,20 +88,51 @@ status: in_progress
 
 ## 4. План реализации (Implementation Plan)
 
-*Заполняется исполнителем перед стартом. Ориентир:*
+*Заполнен исполнителем (Reverse Briefing, Бэкендер Левша, 2026-12-18) до правок.*
 
-1. [ ] R1: классификация 25 мест + карта catch-сайтов и тестовых ожиданий.
-2. [ ] Решение по иерархии исключений (категорийный класс/интерфейс в `src/Exception` и/или модульные), зафиксировать в PR.
-3. [ ] Замены по файлам (по модулю/компоненту на коммит): типы исключений + `@throws`.
-4. [ ] R4: контракт-тесты и обновление существующих тестов.
-5. [ ] R5: `make check` — зелёный.
+#### R1: классификация 25 мест и карта catch-сайтов
+
+Классификация по семантике (категории `exception.md`):
+
+| Категория | Места | Файлы |
+|---|---|---|
+| Infrastructure (IO/окружение/внешние сервисы) — 19 | #1-#8, #9-#14, #15, #16, #17, #20, #21 | ChainSessionWriter (5), ChainSessionFileStorage (3), JsonlAuditLogger DL (2), JsonlAuditLoggerService CE (2), HttpsProxyBridge (2), PiJsonlParser (1), RetryingAgentRunnerService (1), ResolveYamlDynamicPromptsService (1), temp-файлы Connectivity (2) |
+| Configuration (инварианты конфигурации) — 6 | #18, #19 (слот-контракт командного профиля), #22, #23 (реестр модулей), #24, #25 (Twig-пути) | ProductionLikeConnectivityCommandResolverService (2), ModuleKernelTrait (2), TwigCompilerPass (2) |
+
+Карта catch-сайтов (R3): `catch (RuntimeException)` в `src/`/`apps/` — **0 вхождений** (grep); `catch (\Throwable)` — 11 мест, все совместимы с новыми типами (новые классы сохраняют ветку RuntimeException либо LogicException, оба — Throwable):
+
+- `ProductionLikeConnectivityCommandResolverService:95` — catch `\Throwable` → cleanup + `throw $e` (pass-through, контракт сохранён);
+- CLI-команды (`OrchestrateCommand`, `RunCommand`, `ValidateConnectivityCommand`), `ResolveChainRunnerService`, `ShellHookExecutorService`, `QualityGateRunnerService`, `RunAgentProcessLifecycleService`, `GitHubRequestInstallationTokenService`, `FilesystemTokenCacheService` — catch `\Throwable`, поведение не меняется.
+
+Карта тестовых ожиданий (подлежат актуализации, R4): `JsonlAuditLoggerTest` (DL), `ResolveYamlDynamicPromptsServiceTest`, `ChainSessionWriterResumeComplexityTest`, `ProductionLikeConnectivityCommandResolverServiceTest`. Не задеваются: `RetryingAgentRunnerTest`/`CircuitBreakerAgentRunnerTest` (stub-throwable от мока inner runner), `AgentRunnerProbeErrorCleanupIntegrationTest` (произвольный throwable), `OrchestrateCommandTest`, `ResolveChainRunnerServiceTest`, `LocalCheckProofRepoFixture` (вне скоупа).
+
+#### Решение по иерархии исключений
+
+По прецеденту PR #595 (`DomainExceptionInterface`, дерево `GitIdentityException`) и конвенции «частные исключения — в своём модуле, в соответствующем слое»:
+
+1. **Категорийные marker-интерфейсы** в `src/Exception/` (общие классы категорий не вводим — «потребности нет, создаётся только контрактный интерфейс», как для `DomainExceptionInterface`):
+   - `InfrastructureExceptionInterface extends \Throwable` — ошибки окружения/IO/внешних сервисов;
+   - `ConfigurationExceptionInterface extends \Throwable` — неверные/отсутствующие параметры конфигурации.
+2. **Модульные исключения** в `{Module}\Infrastructure\Exception\`: базовый класс дерева не final + специфичные final-классы (паттерн GitIdentityException).
+3. **Родители по правилу «runtime для I/O, logic для инвариантов»** (ревью PR #590): IO/окружение — `\RuntimeException`; инварианты конфигурации (реестр модулей, Twig-пути, слот-контракт) — `\LogicException`. Родители всех новых классов остаются в ветках RuntimeException/LogicException → все существующие `catch (\Throwable)` сохраняют поведение.
+4. **`@throws` — категорийные интерфейсы** (прецедент: `@throws DomainExceptionInterface` в VO).
+
+Состав новых классов: DynamicLoop — `ChainSessionException` (базовый), `SessionNotFoundException`, `InvalidSessionDataException`, `NoActiveSessionException`, `SessionFileStorageException`, `AuditLogException`; ChainExecution — `AuditLogException`; ChainDefinition — `PromptFileReadException`, `ConnectivityCommandProfileException` (Config), `TempPromptFileException`; AgentRunner — `ProxyBridgeStartFailedException`, `StreamCreationFailedException`, `AgentRunErrorException`; Component/ModuleSystem — `ModuleClassNotFoundException`, `InvalidModuleClassException`, `DuplicateTemplatePathException`, `DuplicateTemplateNamespaceException` (Config).
+
+#### Шаги
+
+1. [x] R1: классификация 25 мест + карта catch-сайтов и тестовых ожиданий (выше).
+2. [x] Решение по иерархии исключений — зафиксировано выше и будет отражено в PR.
+3. [x] Замены по файлам: типы исключений + `@throws` (все 25 мест, 11 файлов).
+4. [x] R4: контракт-тесты новых классов (5 файлов) + актуализация существующих ожиданий (5 файлов: 4 ожидания заменены, 1 failure-тест добавлен для CE-логгера).
+5. [x] R5: `make check` — зелёный (phpstan, deptrac, psalm, phpmd, phpcs, md-links, validate-todo/roles/language, PHPUnit 2181/7543).
 
 ## 5. Критерии приёмки (Definition of Done)
 
-- [ ] `grep -rn "new RuntimeException" <11 файлов>` — пусто (было 25).
-- [ ] Каждый заменённый throw бросает проектное исключение с интерфейсом категории; `@throws` — интерфейсы.
-- [ ] Catch-контракты сохранены (карта в плане/PR), тесты зелёные.
-- [ ] `make check` — зелёный.
+- [x] `grep -rn "new RuntimeException" <11 файлов>` — пусто (было 25; проверено, grep exit 1).
+- [x] Каждый заменённый throw бросает проектное исключение с интерфейсом категории (InfrastructureExceptionInterface / ConfigurationExceptionInterface); `@throws` — интерфейсы.
+- [x] Catch-контракты сохранены (карта в плане: catch(RuntimeException) — 0, catch(Throwable) — совместимы), тесты зелёные (2181).
+- [x] `make check` — зелёный (маркер .make-check.json записан).
 
 ## 6. Самопроверка (Verification)
 
@@ -137,3 +168,4 @@ make check
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-18 15:20:00 UTC (1797607200) | Тимлид Алекс (pi@glm-5.3-flash~max) | Создание задачи |
+| 2026-12-18 | Бэкендер Левша (pi@glm-5.3-flash~max) | R1-R5 выполнены: 25 мест заменены на 17 проектных исключений (16 листовых + базовый ChainSessionException) + 2 категорийных интерфейса; контракт-тесты добавлены; make check зелёный (план — раздел 4) |
