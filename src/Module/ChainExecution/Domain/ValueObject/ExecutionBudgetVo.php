@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\ChainExecution\Domain\Exception\ChainExecutionException;
 
 /**
  * Execution VO: бюджетные ограничения для выполнения цепочки.
@@ -22,11 +22,11 @@ final readonly class ExecutionBudgetVo
         private array $perRoleBudgets = [],
     ) {
         if ($maxCostTotal !== null && $maxCostTotal < 0.0) {
-            throw new InvalidArgumentException('maxCostTotal must be >= 0 or null.');
+            throw new ChainExecutionException('maxCostTotal must be >= 0 or null.');
         }
 
         if ($maxCostPerStep !== null && $maxCostPerStep < 0.0) {
-            throw new InvalidArgumentException('maxCostPerStep must be >= 0 or null.');
+            throw new ChainExecutionException('maxCostPerStep must be >= 0 or null.');
         }
     }
 

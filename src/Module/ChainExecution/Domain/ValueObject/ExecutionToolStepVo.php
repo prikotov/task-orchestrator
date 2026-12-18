@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\ChainExecution\Domain\Exception\ChainExecutionException;
 
 /**
  * Execution VO: описание tool-шага для выполнения.
@@ -20,11 +20,11 @@ final readonly class ExecutionToolStepVo
         private ?string $outputKey = null,
     ) {
         if (trim($command) === '') {
-            throw new InvalidArgumentException('ExecutionToolStepVo::command must not be empty.');
+            throw new ChainExecutionException('ExecutionToolStepVo::command must not be empty.');
         }
 
         if (trim($label) === '') {
-            throw new InvalidArgumentException('ExecutionToolStepVo::label must not be empty.');
+            throw new ChainExecutionException('ExecutionToolStepVo::label must not be empty.');
         }
     }
 
