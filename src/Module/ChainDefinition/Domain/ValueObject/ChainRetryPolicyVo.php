@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 
 
 
@@ -32,19 +32,19 @@ final readonly class ChainRetryPolicyVo
         private float $multiplier = 2.0,
     ) {
         if ($maxRetries < 0) {
-            throw new InvalidArgumentException('maxRetries must be >= 0.');
+            throw new InvalidChainDefinitionException('maxRetries must be >= 0.');
         }
 
         if ($initialDelayMs < 0) {
-            throw new InvalidArgumentException('initialDelayMs must be >= 0.');
+            throw new InvalidChainDefinitionException('initialDelayMs must be >= 0.');
         }
 
         if ($maxDelayMs < 0) {
-            throw new InvalidArgumentException('maxDelayMs must be >= 0.');
+            throw new InvalidChainDefinitionException('maxDelayMs must be >= 0.');
         }
 
         if ($multiplier < 1.0) {
-            throw new InvalidArgumentException('multiplier must be >= 1.0.');
+            throw new InvalidChainDefinitionException('multiplier must be >= 1.0.');
         }
     }
 

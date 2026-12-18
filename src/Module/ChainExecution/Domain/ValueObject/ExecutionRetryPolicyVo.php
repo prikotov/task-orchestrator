@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\ChainExecution\Domain\Exception\ChainExecutionException;
 
 /**
  * Execution VO: политика повторных попыток для выполнения цепочки.
@@ -21,19 +21,19 @@ final readonly class ExecutionRetryPolicyVo
         private float $multiplier = 2.0,
     ) {
         if ($maxRetries < 0) {
-            throw new InvalidArgumentException('maxRetries must be >= 0.');
+            throw new ChainExecutionException('maxRetries must be >= 0.');
         }
 
         if ($initialDelayMs < 0) {
-            throw new InvalidArgumentException('initialDelayMs must be >= 0.');
+            throw new ChainExecutionException('initialDelayMs must be >= 0.');
         }
 
         if ($maxDelayMs < 0) {
-            throw new InvalidArgumentException('maxDelayMs must be >= 0.');
+            throw new ChainExecutionException('maxDelayMs must be >= 0.');
         }
 
         if ($multiplier < 1.0) {
-            throw new InvalidArgumentException('multiplier must be >= 1.0.');
+            throw new ChainExecutionException('multiplier must be >= 1.0.');
         }
     }
 

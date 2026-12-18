@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject;
 
-use InvalidArgumentException;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\Enum\CircuitStateEnum;
+use TaskOrchestrator\Common\Module\AgentRunner\Domain\Exception\InvalidRunnerPolicyException;
 
 
 
@@ -31,15 +31,15 @@ final readonly class CircuitBreakerStateVo
         private ?int $lastFailureAt = null,
     ) {
         if ($failureThreshold < 1) {
-            throw new InvalidArgumentException('failureThreshold must be >= 1.');
+            throw new InvalidRunnerPolicyException('failureThreshold must be >= 1.');
         }
 
         if ($resetTimeoutSeconds < 1) {
-            throw new InvalidArgumentException('resetTimeoutSeconds must be >= 1.');
+            throw new InvalidRunnerPolicyException('resetTimeoutSeconds must be >= 1.');
         }
 
         if ($failureCount < 0) {
-            throw new InvalidArgumentException('failureCount must be >= 0.');
+            throw new InvalidRunnerPolicyException('failureCount must be >= 0.');
         }
     }
 

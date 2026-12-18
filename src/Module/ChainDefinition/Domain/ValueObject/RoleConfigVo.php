@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Exception\DomainExceptionInterface;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 
 /**
  * Value Object конфигурации роли для оркестрации.
@@ -53,11 +54,11 @@ final readonly class RoleConfigVo
     ) {
         foreach ($commandsByComplexity as $level => $levelCommand) {
             if (preg_match('/^C[0-5]$/', $level) !== 1) {
-                throw new InvalidArgumentException(sprintf('Invalid task complexity level "%s".', $level));
+                throw new InvalidChainDefinitionException(sprintf('Invalid task complexity level "%s".', $level));
             }
 
             if ($levelCommand === []) {
-                throw new InvalidArgumentException(sprintf('Command for task complexity "%s" must not be empty.', $level));
+                throw new InvalidChainDefinitionException(sprintf('Command for task complexity "%s" must not be empty.', $level));
             }
         }
     }
@@ -97,14 +98,14 @@ final readonly class RoleConfigVo
      *
      * @param int $complexity уровень сложности задачи: 0–5 (C0–C5).
      *
-     * @throws InvalidArgumentException если уровень вне диапазона 0–5.
+     * @throws DomainExceptionInterface если уровень вне диапазона 0–5.
      *
      * @return list<string> полная CLI-команда для запуска агента.
      */
     public function resolveCommandByComplexity(int $complexity): array
     {
         if ($complexity < 0 || $complexity > 5) {
-            throw new InvalidArgumentException(sprintf(
+            throw new InvalidChainDefinitionException(sprintf(
                 'Invalid task complexity %d: expected 0-5 (C0-C5).',
                 $complexity,
             ));

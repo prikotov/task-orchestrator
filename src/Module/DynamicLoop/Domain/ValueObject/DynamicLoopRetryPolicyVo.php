@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\DynamicLoop\Domain\Exception\DynamicLoopException;
 
 /**
  * Value Object политики повторных попыток (retry) для dynamic-цикла.
@@ -21,16 +21,16 @@ final readonly class DynamicLoopRetryPolicyVo
         private float $multiplier = 2.0,
     ) {
         if ($maxRetries < 0) {
-            throw new InvalidArgumentException('maxRetries must be >= 0.');
+            throw new DynamicLoopException('maxRetries must be >= 0.');
         }
         if ($initialDelayMs < 0) {
-            throw new InvalidArgumentException('initialDelayMs must be >= 0.');
+            throw new DynamicLoopException('initialDelayMs must be >= 0.');
         }
         if ($maxDelayMs < 0) {
-            throw new InvalidArgumentException('maxDelayMs must be >= 0.');
+            throw new DynamicLoopException('maxDelayMs must be >= 0.');
         }
         if ($multiplier < 1.0) {
-            throw new InvalidArgumentException('multiplier must be >= 1.0.');
+            throw new DynamicLoopException('multiplier must be >= 1.0.');
         }
     }
 

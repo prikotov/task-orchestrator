@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\ChainExecution\Domain\Exception\ChainExecutionException;
 
 /**
  * Execution VO: группа итераций фикса.
@@ -24,17 +24,17 @@ final readonly class ExecutionFixIterationGroupVo
         private int $maxIterations = 3,
     ) {
         if ($group === '') {
-            throw new InvalidArgumentException('Fix iteration group name must not be empty.');
+            throw new ChainExecutionException('Fix iteration group name must not be empty.');
         }
 
         if (count($stepNames) < 2) {
-            throw new InvalidArgumentException(
+            throw new ChainExecutionException(
                 sprintf('Fix iteration group "%s" must have at least 2 step names, got %d.', $group, count($stepNames)),
             );
         }
 
         if ($maxIterations < 1) {
-            throw new InvalidArgumentException(
+            throw new ChainExecutionException(
                 sprintf('Fix iteration group "%s" max_iterations must be ≥ 1, got %d.', $group, $maxIterations),
             );
         }

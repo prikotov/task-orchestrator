@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject;
 
-use InvalidArgumentException;
 use LogicException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainStepTypeEnum;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ChainRetryPolicyVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ConditionExpressionVo;
 
@@ -69,26 +69,26 @@ final readonly class ChainStepVo
         $this->runnerExplicit = $runnerExplicit ?? $runner !== self::DEFAULT_RUNNER;
 
         if ($type === ChainStepTypeEnum::agent && ($role === null || $role === '')) {
-            throw new InvalidArgumentException('Agent step must have a role.');
+            throw new InvalidChainDefinitionException('Agent step must have a role.');
         }
 
         if ($type === ChainStepTypeEnum::qualityGate) {
             if (trim($command) === '') {
-                throw new InvalidArgumentException('Quality gate step must have a command.');
+                throw new InvalidChainDefinitionException('Quality gate step must have a command.');
             }
 
             if (trim($label) === '') {
-                throw new InvalidArgumentException('Quality gate step must have a label.');
+                throw new InvalidChainDefinitionException('Quality gate step must have a label.');
             }
         }
 
         if ($type === ChainStepTypeEnum::tool) {
             if (trim($command) === '') {
-                throw new InvalidArgumentException('Tool step must have a command.');
+                throw new InvalidChainDefinitionException('Tool step must have a command.');
             }
 
             if (trim($label) === '') {
-                throw new InvalidArgumentException('Tool step must have a label.');
+                throw new InvalidChainDefinitionException('Tool step must have a label.');
             }
         }
     }

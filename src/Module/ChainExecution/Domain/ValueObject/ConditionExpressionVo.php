@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Exception\DomainExceptionInterface;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\Enum\ConditionOperatorEnum;
+use TaskOrchestrator\Common\Module\ChainExecution\Domain\Exception\ChainExecutionException;
 
 /**
  * Value Object условного выражения (when-expression) для шага цепочки.
@@ -34,18 +35,18 @@ final readonly class ConditionExpressionVo
      * Формат: "<path> <operator> <value>"
      * Поддерживаемые операторы: ==, !=
      *
-     * @throws InvalidArgumentException если выражение невалидно
+     * @throws DomainExceptionInterface если выражение невалидно
      */
     public static function createFromExpression(string $expression): self
     {
         $expression = trim($expression);
 
         if ($expression === '') {
-            throw new InvalidArgumentException('Condition expression must not be empty.');
+            throw new ChainExecutionException('Condition expression must not be empty.');
         }
 
         if (!preg_match('/^(.+?)\s*(==|!=)\s*(.+)$/s', $expression, $matches)) {
-            throw new InvalidArgumentException(sprintf(
+            throw new ChainExecutionException(sprintf(
                 'Invalid condition expression: "%s". Expected format: <path> <operator> <value> (operators: ==, !=).',
                 $expression,
             ));
@@ -56,21 +57,21 @@ final readonly class ConditionExpressionVo
         $expectedValue = trim($matches[3]);
 
         if ($path === '') {
-            throw new InvalidArgumentException(sprintf(
+            throw new ChainExecutionException(sprintf(
                 'Condition path must not be empty in expression: "%s".',
                 $expression,
             ));
         }
 
         if (preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*(\\.[a-zA-Z_][a-zA-Z0-9_]*)+$/', $path) !== 1) {
-            throw new InvalidArgumentException(sprintf(
+            throw new ChainExecutionException(sprintf(
                 'Invalid condition path: "%s". Expected format: segments.separated.by.dots (alphanumeric, underscores).',
                 $path,
             ));
         }
 
         if ($expectedValue === '') {
-            throw new InvalidArgumentException(sprintf(
+            throw new ChainExecutionException(sprintf(
                 'Condition expected value must not be empty in expression: "%s".',
                 $expression,
             ));

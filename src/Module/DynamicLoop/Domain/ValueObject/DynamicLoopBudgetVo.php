@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\DynamicLoop\Domain\Exception\DynamicLoopException;
 
 /**
  * Value Object бюджетных ограничений для dynamic-цикла.
@@ -27,11 +27,11 @@ final readonly class DynamicLoopBudgetVo
         private array $perRoleBudgets = [],
     ) {
         if ($maxCostTotal !== null && $maxCostTotal < 0.0) {
-            throw new InvalidArgumentException('maxCostTotal must be >= 0 or null.');
+            throw new DynamicLoopException('maxCostTotal must be >= 0 or null.');
         }
 
         if ($maxCostPerStep !== null && $maxCostPerStep < 0.0) {
-            throw new InvalidArgumentException('maxCostPerStep must be >= 0 or null.');
+            throw new DynamicLoopException('maxCostPerStep must be >= 0 or null.');
         }
     }
 
