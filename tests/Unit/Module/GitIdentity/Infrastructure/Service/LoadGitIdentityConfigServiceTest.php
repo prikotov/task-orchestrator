@@ -142,6 +142,70 @@ final class LoadGitIdentityConfigServiceTest extends TestCase
     }
 
     #[Test]
+    public function privateKeyViaSymlinkToSecureFileIsLoaded(): void
+    {
+        // L2: права и содержимое проверяются по разрешённому реальному пути
+        // (realpath), поэтому ссылка на файл с корректными правами 0600 работает.
+        putenv('AGENT_PRIVATE_KEY');
+        $linkPath = $this->tempDir . '/linked-key.pem';
+        self::assertTrue(symlink($this->secureKeyPath, $linkPath));
+        putenv('AGENT_PRIVATE_KEY_PATH=' . $linkPath);
+
+        $config = (new LoadGitIdentityConfigService())->load();
+
+        self::assertSame(self::PEM, $config->getPrivateKey()->getContent());
+    }
+
+    #[Test]
+    public function symlinkDoesNotBypassInsecureTargetCheck(): void
+    {
+        // L2: симлинк не позволяет обойти проверку прав — валидируется целевой
+        // файл (0644), а не путь как есть: ссылка на небезопасный файл отвергается.
+        putenv('AGENT_PRIVATE_KEY');
+        $insecureTarget = $this->tempDir . '/insecure-target.pem';
+        file_put_contents($insecureTarget, self::PEM);
+        chmod($insecureTarget, 0o644);
+        $linkPath = $this->tempDir . '/key-via-link.pem';
+        self::assertTrue(symlink($insecureTarget, $linkPath));
+        putenv('AGENT_PRIVATE_KEY_PATH=' . $linkPath);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('insecure permissions (expected 0600)');
+
+        (new LoadGitIdentityConfigService())->load();
+    }
+
+    #[Test]
+    public function danglingSymlinkPrivateKeyFileThrowsNotFound(): void
+    {
+        // L2: висячая ссылка — цель не существует, реального пути нет.
+        putenv('AGENT_PRIVATE_KEY');
+        $linkPath = $this->tempDir . '/dangling.pem';
+        self::assertTrue(symlink($this->tempDir . '/no-such-target.pem', $linkPath));
+        putenv('AGENT_PRIVATE_KEY_PATH=' . $linkPath);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('private key file not found');
+
+        (new LoadGitIdentityConfigService())->load();
+    }
+
+    #[Test]
+    public function privateKeyPathToDirectoryThrowsNotFound(): void
+    {
+        // Инвариант «PEM — регулярный файл»: каталог по пути ключа не проходит
+        // (is_file после realpath) — fail-fast с «file not found» вместо
+        // неверного текста «Failed to read» или блокирующего чтения.
+        putenv('AGENT_PRIVATE_KEY');
+        putenv('AGENT_PRIVATE_KEY_PATH=' . $this->tempDir);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('private key file not found');
+
+        (new LoadGitIdentityConfigService())->load();
+    }
+
+    #[Test]
     public function inlinePrivateKeyTakesPrecedenceOverPath(): void
     {
         // Оба источника заданы — inline приоритетнее, файл не требуется.
