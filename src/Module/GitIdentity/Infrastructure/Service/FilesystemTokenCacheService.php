@@ -169,6 +169,7 @@ final class FilesystemTokenCacheService implements TokenCacheInterface
         }
 
         $tmp = $path . '.tmp.' . bin2hex(random_bytes(8));
+        // @: предупреждение fopen подавлено — сбой проверяется явно (=== false → доменное исключение).
         $handle = @fopen($tmp, 'wb');
         if ($handle === false) {
             throw new GitIdentityException(
@@ -181,21 +182,31 @@ final class FilesystemTokenCacheService implements TokenCacheInterface
         // выполнять после записи токена (как раньше), существует короткое окно,
         // когда секрет доступен группе/остальным. При невозможности закрыть права
         // — fail-fast: секрет в файл не пишется.
+        // @: предупреждение chmod подавлено — исход проверяется по коду возврата (fail-fast ниже).
         if (!@chmod($tmp, 0o600)) {
             fclose($handle);
+            // @: уборка temp на пути сбоя; исход (исключение) уже определён, ошибка
+            // удаления не меняет результат и не должна маскировать причину сбоя.
             @unlink($tmp);
             throw new GitIdentityException(
                 sprintf('Failed to restrict permissions of cache file: %s', $tmp),
             );
         }
         // Верификация: chmod обязан реально сузить права (на экзотических ФС вызов
-        // может быть no-op). Пишем токен только в файл с гарантированными 0600.
-        $perms = @fileperms($tmp);
-        if ($perms === false || ($perms & 0o077) !== 0) {
+        // может быть no-op). fstat проверяет права именно того дескриптора, в который
+        // пойдёт запись: без разрешения пути между chmod и проверкой и без лишнего
+        // обращения к ФС по имени. Пишем токен только в файл с гарантированными 0600.
+        $stat = fstat($handle);
+        if ($stat === false || ($stat['mode'] & 0o077) !== 0) {
             fclose($handle);
+            // @: уборка temp на пути сбоя — см. комментарий выше (ошибка удаления не меняет исход).
             @unlink($tmp);
+            // Разные причины отказа — разные тексты: «метаданные прочитать нельзя»
+            // vs «права не сузились», чтобы диагностика не смешивала причины сбоя.
             throw new GitIdentityException(
-                sprintf('Cache file permissions could not be restricted to 0600: %s', $tmp),
+                $stat === false
+                    ? sprintf('Failed to verify cache file permissions: %s', $tmp)
+                    : sprintf('Cache file permissions could not be restricted to 0600: %s', $tmp),
             );
         }
 
@@ -214,7 +225,9 @@ final class FilesystemTokenCacheService implements TokenCacheInterface
             fclose($handle);
         }
 
+        // @: предупреждение rename подавлено — сбой проверяется явно (=== false → доменное исключение).
         if (!@rename($tmp, $path)) {
+            // @: уборка temp на пути сбоя — ошибка удаления не меняет исход (см. выше).
             @unlink($tmp);
             throw new GitIdentityException(
                 sprintf('Failed to persist cache file: %s', $path),
@@ -230,6 +243,8 @@ final class FilesystemTokenCacheService implements TokenCacheInterface
         if (!is_file($path)) {
             return null;
         }
+        // @: предупреждение чтения подавлено — сбой чтения → cache-miss (null), предупреждение
+        // не нужно: битый/исчезнувший кеш не является ошибкой сценария.
         $content = @file_get_contents($path);
         if ($content === false || $content === '') {
             return null;
@@ -254,6 +269,8 @@ final class FilesystemTokenCacheService implements TokenCacheInterface
         if (is_dir($this->cacheDir)) {
             return;
         }
+        // @: предупреждение mkdir подавлено — гонка обрабатывается повторным is_dir,
+        // полный сбой — доменным исключением ниже.
         if (!@mkdir($this->cacheDir, 0o700, true) && !is_dir($this->cacheDir)) {
             throw new InvalidConfigurationException(
                 sprintf('Failed to create cache directory: %s', $this->cacheDir),
@@ -264,6 +281,8 @@ final class FilesystemTokenCacheService implements TokenCacheInterface
     private function silentUnlink(string $path): void
     {
         if (is_file($path)) {
+            // @: «тихая» уборка по контракту — сбой удаления при инвалидации не должен
+            // прерывать сценарий; просроченный файл будет перезаписан при следующей записи.
             @unlink($path);
         }
     }

@@ -18,6 +18,8 @@ use TaskOrchestrator\Tests\Unit\Module\GitIdentity\Infrastructure\Service\Stub\R
 #[CoversClass(FilesystemTokenCacheService::class)]
 final class FilesystemTokenCacheServiceTest extends TestCase
 {
+    private const string WRAPPER_SCHEME = 'gitidrec';
+
     private string $cacheDir;
 
     private FilesystemTokenCacheService $cache;
@@ -227,6 +229,11 @@ final class FilesystemTokenCacheServiceTest extends TestCase
         self::assertNotFalse($chmodIndex, 'chmod must be applied to the temp file');
         self::assertNotFalse($writeIndex, 'token payload must be written to the temp file');
         self::assertLessThan($writeIndex, $chmodIndex, 'permissions must be 0600 before the token is written');
+        self::assertStringStartsWith(
+            'chmod:600:tokens/424242.token.json.tmp.',
+            $events[$chmodIndex],
+            'chmod must target the temp file of this run',
+        );
 
         $finalKey = 'tokens/' . $this->installationId->cacheKey() . '.token.json';
         self::assertArrayHasKey($finalKey, $files, 'atomic rename must persist the cache file');
@@ -269,10 +276,98 @@ final class FilesystemTokenCacheServiceTest extends TestCase
             $this->firstEventIndex($events, 'write:'),
             'token payload must not be written when permissions are not 0600',
         );
-        foreach ($files as $file) {
-            self::assertStringNotContainsString('ghs_cached', $file['data'], 'secret must never be stored');
-        }
+        // Состав «файловой системы» после fail-fast: только каталог кеша — ни temp,
+        // ни финального файла, секрет физически не мог попасть на диск.
+        self::assertSame(['tokens'], array_keys($files), 'failed write must leave only the cache dir');
         // Temp-файл убран fail-fast-путём, финальный файл кеша не создан.
+        $tmpUnlinked = false;
+        foreach ($events as $event) {
+            if (str_starts_with($event, 'unlink:tokens/') && str_contains($event, '.token.json.tmp.')) {
+                $tmpUnlinked = true;
+                break;
+            }
+        }
+        self::assertTrue($tmpUnlinked, 'failed write must clean up the temp file');
+    }
+
+    #[Test]
+    public function tokenIsNotWrittenWhenChmodCallFails(): void
+    {
+        // L1: системный вызов chmod вернул false (сбой) — сервис обязан уйти в
+        // fail-fast до записи секрета, а не оставить токен в файле с правами umask.
+        $this->startRecordingWrapper(applyChmod: true, chmodFails: true);
+        $events = [];
+        $files = [];
+
+        try {
+            $cache = new FilesystemTokenCacheService(self::WRAPPER_SCHEME . '://tokens');
+            $token = new InstallationTokenVo('ghs_cached', new DateTimeImmutable('+1 hour'), $this->installationId);
+
+            try {
+                $cache->writeInstallationToken($token, 3000);
+                self::fail('Expected GitIdentityException when the chmod call returns false.');
+            } catch (GitIdentityException $e) {
+                self::assertStringContainsString('Failed to restrict permissions', $e->getMessage());
+                self::assertStringNotContainsString('ghs_cached', $e->getMessage());
+            }
+
+            // Фиксируем состояние ДО сброса wrapper в finally.
+            $events = RecordingCacheStreamWrapper::events();
+            $files = RecordingCacheStreamWrapper::files();
+        } finally {
+            $this->stopRecordingWrapper();
+        }
+
+        self::assertFalse(
+            $this->firstEventIndex($events, 'write:'),
+            'token payload must not be written when the chmod call fails',
+        );
+        self::assertSame(['tokens'], array_keys($files), 'failed write must leave only the cache dir');
+        $tmpUnlinked = false;
+        foreach ($events as $event) {
+            if (str_starts_with($event, 'unlink:tokens/') && str_contains($event, '.token.json.tmp.')) {
+                $tmpUnlinked = true;
+                break;
+            }
+        }
+        self::assertTrue($tmpUnlinked, 'failed write must clean up the temp file');
+    }
+
+    #[Test]
+    public function tokenIsNotWrittenWhenStatVerificationFails(): void
+    {
+        // L1: fstat вернул false — метаданные дескриптора прочитать нельзя, права
+        // проверить невозможно. Сервис обязан уйти в fail-fast до записи секрета;
+        // отдельный текст ошибки подтверждает, что сработал именно страж stat === false.
+        $this->startRecordingWrapper(applyChmod: true, statFails: true);
+        $events = [];
+        $files = [];
+
+        try {
+            $cache = new FilesystemTokenCacheService(self::WRAPPER_SCHEME . '://tokens');
+            $token = new InstallationTokenVo('ghs_cached', new DateTimeImmutable('+1 hour'), $this->installationId);
+
+            try {
+                $cache->writeInstallationToken($token, 3000);
+                self::fail('Expected GitIdentityException when the file stat call returns false.');
+            } catch (GitIdentityException $e) {
+                self::assertStringContainsString('Failed to verify cache file permissions', $e->getMessage());
+                self::assertStringNotContainsString('could not be restricted to 0600', $e->getMessage());
+                self::assertStringNotContainsString('ghs_cached', $e->getMessage());
+            }
+
+            // Фиксируем состояние ДО сброса wrapper в finally.
+            $events = RecordingCacheStreamWrapper::events();
+            $files = RecordingCacheStreamWrapper::files();
+        } finally {
+            $this->stopRecordingWrapper();
+        }
+
+        self::assertFalse(
+            $this->firstEventIndex($events, 'write:'),
+            'token payload must not be written when file metadata cannot be read',
+        );
+        self::assertSame(['tokens'], array_keys($files), 'failed write must leave only the cache dir');
         $tmpUnlinked = false;
         foreach ($events as $event) {
             if (str_starts_with($event, 'unlink:tokens/') && str_contains($event, '.token.json.tmp.')) {
@@ -319,12 +414,13 @@ final class FilesystemTokenCacheServiceTest extends TestCase
         }
     }
 
-    private const string WRAPPER_SCHEME = 'gitidrec';
-
-    private function startRecordingWrapper(bool $applyChmod): void
-    {
+    private function startRecordingWrapper(
+        bool $applyChmod,
+        bool $chmodFails = false,
+        bool $statFails = false,
+    ): void {
         self::assertTrue(stream_wrapper_register(self::WRAPPER_SCHEME, RecordingCacheStreamWrapper::class));
-        RecordingCacheStreamWrapper::reset($applyChmod);
+        RecordingCacheStreamWrapper::reset($applyChmod, $chmodFails, $statFails);
     }
 
     private function stopRecordingWrapper(): void
