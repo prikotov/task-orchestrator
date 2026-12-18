@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Tests\Unit\Domain\ValueObject;
 
-use TaskOrchestrator\Common\Module\AgentRunner\Domain\Enum\CircuitStateEnum;
-use TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject\CircuitBreakerStateVo;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use TaskOrchestrator\Common\Module\AgentRunner\Domain\Enum\CircuitStateEnum;
+use TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject\CircuitBreakerStateVo;
 
 #[CoversClass(CircuitBreakerStateVo::class)]
 final class CircuitBreakerStateVoTest extends TestCase

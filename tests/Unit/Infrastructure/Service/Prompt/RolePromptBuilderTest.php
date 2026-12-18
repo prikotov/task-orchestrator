@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Tests\Unit\Infrastructure\Service\Prompt;
 
-use TaskOrchestrator\Common\Module\ChainExecution\Domain\Exception\RoleNotFoundException;
-use TaskOrchestrator\Common\Module\ChainExecution\Infrastructure\Service\Prompt\RolePromptBuilderService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use TaskOrchestrator\Common\Module\ChainExecution\Domain\Exception\RoleNotFoundException;
+use TaskOrchestrator\Common\Module\ChainExecution\Infrastructure\Service\Prompt\RolePromptBuilderService;
 
 #[CoversClass(RolePromptBuilderService::class)]
 final class RolePromptBuilderTest extends TestCase

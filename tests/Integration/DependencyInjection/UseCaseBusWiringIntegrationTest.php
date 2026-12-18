@@ -76,7 +76,7 @@ final class UseCaseBusWiringIntegrationTest extends TestCase
 
         try {
             $queryBus = $kernel->getContainer()->get(QueryBusComponentInterface::class);
-            \assert($queryBus instanceof QueryBusComponentInterface);
+            assert($queryBus instanceof QueryBusComponentInterface);
 
             $unknownQuery = new class {};
 

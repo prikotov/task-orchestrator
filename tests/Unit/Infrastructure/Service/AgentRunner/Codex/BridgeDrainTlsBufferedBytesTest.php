@@ -9,9 +9,6 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Codex\HttpsProxyBridge;
 
-use function drainTlsBufferedBytes;
-use function newTunnelState;
-
 /**
  * Unit-тест контракта дочитки TLS-остатков drainTlsBufferedBytes
  * (TASK-fix-proxy-bridge-slow-reader-stall, фикс-раунд по ревью B-1/B-2).

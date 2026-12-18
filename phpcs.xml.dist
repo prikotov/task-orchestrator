@@ -27,7 +27,12 @@
         <exclude name="PSR12"/>
     </rule>
 
+    <!-- Паттерны исключения для корневых каталогов якорятся к началу пути:
+         без якоря /bin совпадал и с tests/Integration/Bin (тесты молча
+         выпадали из прогона стиля). type="relative" делает якорь
+         устойчивым к виду запуска (относительный и абсолютный путь на
+         CLI). Паттерны /vendor и /var сохранены как есть (скоуп задачи). -->
     <exclude-pattern>/vendor</exclude-pattern>
     <exclude-pattern>/var</exclude-pattern>
-    <exclude-pattern>/bin</exclude-pattern>
+    <exclude-pattern type="relative">^bin/</exclude-pattern>
 </ruleset>

@@ -10,6 +10,6 @@ namespace TaskOrchestrator\Tests\Unit\Component\ModuleSystem\DependencyInjection
  */
 enum StatusEnum: string
 {
-    case Active = 'active';
-    case Stopped = 'stopped';
+    case active = 'active';
+    case stopped = 'stopped';
 }

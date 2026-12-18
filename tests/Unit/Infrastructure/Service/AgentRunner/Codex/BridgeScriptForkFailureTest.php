@@ -9,9 +9,6 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Codex\HttpsProxyBridge;
 
-use function forkFailureReason;
-use function handleForkFailure;
-
 /**
  * Unit-тест функций моста, отвечающих за отказ соединения при неудачном
  * pcntl_fork (TD-1 архитектурного ревью от 2026-12-04): клиент получает
