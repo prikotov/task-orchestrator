@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\AgentRole\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\AgentRole\Domain\Exception\InvalidAgentDefinitionException;
 
 /**
  * Имя роли агента.
@@ -27,17 +27,17 @@ final readonly class RoleNameVo
         $name = trim($name);
 
         if ($name === '') {
-            throw new InvalidArgumentException('Role name must not be empty.');
+            throw new InvalidAgentDefinitionException('Role name must not be empty.');
         }
 
         if (preg_match('/^[a-z0-9_]+$/u', $name) !== 1) {
-            throw new InvalidArgumentException(
+            throw new InvalidAgentDefinitionException(
                 sprintf('Role name "%s" must be snake_case (lowercase a-z, 0-9, underscores only).', $name),
             );
         }
 
         if (str_starts_with($name, '_') || str_ends_with($name, '_')) {
-            throw new InvalidArgumentException(
+            throw new InvalidAgentDefinitionException(
                 sprintf('Role name "%s" must not start or end with an underscore.', $name),
             );
         }
