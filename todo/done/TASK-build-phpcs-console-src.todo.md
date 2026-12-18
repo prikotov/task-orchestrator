@@ -3,7 +3,7 @@ type: build
 created: 2026-12-18 15:05:49 UTC (1797606349)
 due: 
 started: 2026-12-18 15:06:06 UTC (1797606366)
-completed: 
+completed: 2026-12-18 15:37:03 UTC (1797608223)
 cancelled: 
 value: V1
 complexity: C1
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/build-phpcs-console-src
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/596
+status: done
 ---
 
 # TASK-build-phpcs-console-src: Расширить make phpcs на apps/console/src
@@ -71,15 +71,17 @@ status: in_progress
 
 *Заполняется исполнителем перед стартом. Ориентир:*
 
-1. [ ] Добавить `apps/console/src/` в цель `phpcs` (`Makefile`).
-2. [ ] Прогнать `phpcs` по `apps/console/src/`, исправить найденные нарушения (`phpcbf` / вручную).
-3. [ ] `make check` — зелёный.
+1. [x] Добавить `apps/console/src/` в цель `phpcs` (`Makefile`, строка 63) — порядок каталогов: `src/ tests/ apps/console/src/ apps/console/tests/`. ✅ Выполнено.
+2. [x] Исправить 3 нарушения в `apps/console/src/Module/AgentRole/Command/RoleSkillsCommand.php` (строка 17 — сортировка `use`; строка 136 — `\is_string()` → `is_string()`): прогон `phpcbf` по `apps/console/src/`, затем контрольный просмотр diff'а — правки только стиля, без изменения поведения. ✅ Выполнено: `phpcbf` исправил 3 ошибки в 1 файле, diff просмотрен.
+3. [x] Проверка S1: повторный `phpcs` по `apps/console/src/` — 0 ошибок; `phpcs.xml.dist` не меняется; ложных срабатываний нет. ✅ Выполнено: 0 ошибок (exit 0), `phpcs.xml.dist` не менялся.
+4. [x] `make check` — зелёный. ✅ Выполнено: все проверки пройдены; PHPUnit — 2159 тестов, 7478 assertions, 2 skipped; validate-language — 20 предупреждений в warning-режиме (существующие, не связаны с задачей).
+5. [x] Коммит не делать — по явному требованию владельца (правки остаются незакоммиченными). ✅ Маркер `.make-check.json` обновлён (commit `03c76f10`) — закоммитить последним коммитом PR (за владельцем).
 
 ## 5. Критерии приёмки (Definition of Done)
 
-- [ ] `Makefile`: цель `phpcs` содержит `apps/console/src/`.
-- [ ] `vendor/bin/phpcs --standard=phpcs.xml.dist apps/console/src/` — 0 ошибок.
-- [ ] `make check` — зелёный.
+- [x] `Makefile`: цель `phpcs` содержит `apps/console/src/`. ✅ Подтверждено (`grep -n "phpcs --standard" Makefile`).
+- [x] `vendor/bin/phpcs --standard=phpcs.xml.dist apps/console/src/` — 0 ошибок. ✅ Подтверждено (exit 0).
+- [x] `make check` — зелёный. ✅ Подтверждено: «✅ Все проверки завершены успешно», маркер `.make-check.json` обновлён.
 
 ## 6. Самопроверка (Verification)
 
@@ -98,6 +100,8 @@ make check
 - `Makefile` (цель `phpcs`).
 
 ## 9. Комментарии (Comments)
+
+- 2026-12-18, Бэкендер Тони: реализовано в ветке `task/build-phpcs-console-src`. Правки: `Makefile` (цель `phpcs` + `apps/console/src/`), `RoleSkillsCommand.php` (автофикс `phpcbf`: сортировка `use`, `\is_string()` → `is_string()` — поведение не изменено). `phpcs.xml.dist` не менялся (S1 подтверждён). `make check` зелёный. Коммит не выполнялся по требованию владельца; маркер `.make-check.json` обновлён и должен попасть последним коммитом PR. Перенос задачи в `todo/done/` и смена `status` — по регламенту, после создания PR (за владельцем/следующим шагом).
 
 ## История изменений (Change History)
 | Дата | Автор | Изменение |
