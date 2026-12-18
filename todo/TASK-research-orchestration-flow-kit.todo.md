@@ -1,0 +1,173 @@
+---
+type: docs
+created: 2026-12-18 10:39:54 UTC (1797590394)
+due: 
+started: 
+completed: 
+cancelled: 
+value: V3
+complexity: C3
+priority: P2
+cost_plan: 
+cost_fact: 
+depends_on: 
+epic: EPIC-research-agent-frameworks-comparison
+author: Тимлид Алекс (pi@glm-5.3-flash~high)
+assignee: Аналитик Шерлок (pi)
+consultants: []
+reviewer: 
+approver: 
+informed: []
+branch: 
+pr: 
+status: todo
+---
+
+# TASK-research-orchestration-flow-kit: Ресёрч: orchestration-flow-kit (Kacep91) — командная конфигурация ИИ-агентов для Pi: 21 роль, review-раунды, маршрутизация моделей по квотам
+
+## 0. Простое описание (Human Brief)
+
+### Проблема простыми словами (Problem)
+- Наш процесс role-based оркестрации AI-агентов (роли команды, скиллы, конвенции, циклы task-via-subagents/epic-via-subagents) развивается без систематического сравнения с orchestration-flow-kit (`Kacep91/orchestration-flow-kit`) — переносимой командной конфигурацией ИИ-агентов для харнеса Pi 1.10.0: 21 роль агента, 6 процедур-скиллов, 5 локальных расширений, заявлено 19 npm-пакетов. Слоган: «Вы ставите задачу один раз. Одна модель пишет код, другая пишет тесты, третья проверяет результат».
+- Ключевые механики не исследованы с позиций нашей архитектуры и процесса: prepass-ревьюеры (code-reviewer-prepass, simplicity-review-prepass, architecture-review-prepass — дешёвый фильтр перед дорогим ревьюером), независимые review-раунды (скилл handoff + `review_round.py`), маршрутизатор моделей по квотам (`fast-explorer-router.ts`: выбор модели по квоте/паузе провайдера/модальности входа — текст/изображение, резервные провайдеры, запись ошибок квот; три сценария в тестах на подставных ответах), plan-review как gate (plan-reviewer + plan-simplicity проверяют выполнимость плана до реализации), разделение исполнителей по видам работ (worker / test-worker / super-worker / pilot-worker / explorers), разрешительная модель AGENTS.md (Fast-режим только по прямому указанию владельца), manifest.json + `test_manifest.py` (валидатор состава комплекта) и curated-skills (ограничение набора скиллов).
+- Неизвестно, что из этого применимо к нашим ролям (docs/agents/roles/team/), скиллам (docs/agents/skills/), циклам ревью и выбору модели раннера.
+
+### Варианты или путь решения (Solution Sketch)
+- Research-задача по методологии эпика: comparison-отчёт `docs/research/framework-comparisons/orchestration-flow-kit-comparison.md` с маппингом каждой механики на роли/скиллы/циклы task-orchestrator и вердиктом заимствовать / dependency / не подходит.
+- Объект исследования — открытый репозиторий и документация; предварительный ресерч уже выполнен тимлидом (клон в `/tmp/orchestration-flow-kit`, снапшот main `a56997b` от 2026-12-18) — исполнитель проверяет выводы по первоисточникам, а не копирует их.
+
+### Ожидаемый результат (Expected Result)
+- Comparison-документ `docs/research/framework-comparisons/orchestration-flow-kit-comparison.md`.
+- Следующая свободная строка сводной таблицы `docs/research/agent-frameworks-summary.md` (сейчас #41; сверить при реализации с afactory — задача этапа 1r также в работе), актуализация счётчиков и затронутых сравнительных выводов.
+- Чёткий вердикт: какие паттерны заимствовать (кандидаты: prepass-ревью, формализованные review-раунды, квотный маршрутизатор моделей, plan-review gate, manifest-валидатор состава), что изучить дополнительно, что неприменимо.
+- Обновлённый эпик: стадия 1t, история изменений.
+
+## 1. Концепция и Цель (Concept and Goal)
+
+### История (User Story / Job Story)
+> **Job Story:** Когда мы развиваем процесс role-based оркестрации AI-агентов (роли, скиллы, конвенции, циклы реализации и ревью), я хочу исследовать orchestration-flow-kit — командную конфигурацию ИИ-агентов для Pi с независимыми review-раундами, prepass-ревьюерами и маршрутизацией моделей по квотам, — чтобы выявить применимые паттерны качества ревью и управления моделями, и не изобретать колёса.
+
+### Цель по SMART (Goal)
+Исследовать репозиторий `Kacep91/orchestration-flow-kit` (GPL-3.0, 12★, снапшот main `a56997b` от 2026-12-18) по методологии эпика: README (русская и английская версии), `AGENTS.md`, все 21 роль `agents/`, 6 скиллов `skills/` (writing-plans, test-writer, handoff, code-reviewer, claude-worker, claude-review) с их скриптами (`review_round.py`, `test_quota_router.mjs` и др.), 5 расширений `extensions/` (`fast-explorer-router.ts`, smoke-break, prompt-context, pi-web-fetch-only, curated-skills), `manifest.json`, `settings.json`, `subagents.json`, `tests/test_manifest.py`. Создать comparison-отчёт в `docs/research/framework-comparisons/orchestration-flow-kit-comparison.md` с маппингом ключевых механик на роли/скиллы/циклы task-orchestrator, вердиктом по каждой и сравнением с аналогами трека (Agent Skills #28, SwarmForge #29, bx-dev #31, pragmatic-orchestration #38). Добавить строку сводной таблицы в `docs/research/agent-frameworks-summary.md`. Срок — в рамках evergreen-режима эпика.
+
+## 2. Контекст и Границы (Context and Scope)
+
+- **Объект:** orchestration-flow-kit (`Kacep91/orchestration-flow-kit`; GPL-3.0; 12★, 1 fork; создан 2026-08-05; последний пуш 2026-12-18; GitHub primary language: Python — скрипты проверок; в остальном Markdown + TypeScript). Репозиторий пересобран 2026-12-18 в единый коммит `a56997b` «Rebuild Orchestration Flow Kit for Pi with Russian and English guides» — история разработки сжата в один коммит. Состав: `agents/` — 21 роль (worker, test-worker, super-worker, pilot-worker, explorer/fast-explorer/hard-explorer, general-purpose, Plan, plan-reviewer, plan-simplicity, code-reviewer + code-reviewer-prepass, simple-code-reviewer + simplicity-review-prepass, architecture-review-prepass, astra-resolver/astra-reviewer/astra-worker, docs-reader, docs-updater); `skills/` — 6 процедур (writing-plans с референсами plan-review/jev-advice, test-writer, handoff с `review_round.py` и `test_quota_router.mjs`, code-reviewer с quality-lens, claude-worker, claude-review с probe-скриптами); `extensions/` — 5 расширений (fast-explorer-router — маршрутизация запросов между моделями по квотам/паузам провайдеров/модальности входа с тестами на подставных ответах; smoke-break; prompt-context; pi-web-fetch-only; curated-skills); `AGENTS.md` — правила и полномочия (Fast-режим только по прямому указанию владельца; явное согласие на установку зависимостей и публикацию); `manifest.json` — состав комплекта (ориентир Pi 1.10.0) + `tests/test_manifest.py`; `settings.json` — провайдеры/модели/пакеты (заявлено 19 npm-пакетов); `subagents.json` — `maxConcurrent: 20`. README заявляет маршрут «Разобраться → Спланировать → Изменить и проверить → Посмотреть со стороны» и историю ошибки scout (модальность входа и паузы провайдера) с тремя сценариями в тестах маршрутизатора.
+- **Классификация (предварительная, проверить):** `role-topology team kit / workflow config-harness over Pi` (командный комплект ролей и процедур поверх харнеса Pi) — не coding-агент и не chain engine (движок цепочек). Ближайшие аналоги трека: Agent Skills (#28, skill-pack поверх хост-агента), SwarmForge (#29, ролевая топология + handoff-протокол), bx-dev (#31, workflow-harness с ролями Dev → reviewers → Merger), pragmatic-orchestration (#38, skill suite поверх CLI-агентов).
+- **Противоречие для проверки:** описание репозитория на GitHub — «…bounded Luna execution, Sol orchestration… Adapt it to your Codex host before use» — противоречит README комплекта (ориентир Pi 1.10.0); вероятная причина — устаревшее описание от прежней Codex-ориентированной версии до пересборки 2026-12-18. В отчёте зафиксировать, какая трактовка соответствует снапшоту.
+- **Где делаем:** `docs/research/framework-comparisons/orchestration-flow-kit-comparison.md`, `docs/research/agent-frameworks-summary.md`, эпик.
+- **Текущее поведение:** наши роли (`docs/agents/roles/team/`, 10 ролей) и скиллы (`docs/agents/skills/`) образуют процесс поверх pi-харнеса; цикл task-via-subagents: реализация → self-review → code review → доработка → PR; подбор исполнителя — таблица «Подбор исполнителя» + RACI. Модель задаётся на запуск (`PI_MODEL`, `--model`), квот/резервов/авто-fallback нет; независимой проверки плана до реализации нет (план подтверждает исполнитель — Reverse Briefing); prepass-этапа перед ревью нет; manifest-валидатора состава конфигурации нет.
+- **Границы (Out of Scope):** написание кода/конфигов, изменение архитектуры и процесса (adopt/adapt-решения — отдельными задачами вне эпика), бенчмарки, установка и запуск комплекта (описываем по коду и документации), аудит безопасности исходников и npm-пакетов, перенос конфигурации в наш репозиторий (GPL-3.0).
+
+## 3. Требования, MoSCoW (Requirements)
+
+### 🔴 Обязательно (Must Have)
+- [ ] Зафиксировать дату исследования и воспроизводимый идентификатор версии: снапшот main `a56997b` от 2026-12-18 (клон в `/tmp/orchestration-flow-kit`), отмечая, что история репозитория пересобрана в один коммит.
+- [ ] Проверить по первичным источникам классификацию как командного комплекта ролей/процедур поверх харнеса Pi (config-harness); отделить от coding-агентов и chain engine; разрешить противоречие «GitHub description (Luna/Sol, Codex host) vs README (Pi)».
+- [ ] Описать ролевую топологию: 21 роль, маршрут «Разобраться → Спланировать → Изменить и проверить → Посмотреть со стороны», разделение исполнителей (worker / test-worker / super-worker / pilot-worker / explorers); сравнить с нашими ролями и таблицей «Подбор исполнителя».
+- [ ] Описать prepass-ревьюеров (code-reviewer-prepass, simplicity-review-prepass, architecture-review-prepass): что фильтрует prepass перед полным ревьюером; сравнить с нашим полным ревью Пуаро.
+- [ ] Описать review-раунды: скилл handoff (`review_round.py`), свод замечаний пилотом, лимиты раундов; сравнить с нашим циклом task-via-subagents (реализация → self-review → code review → доработка).
+- [ ] Описать маршрутизатор моделей по квотам (`fast-explorer-router.ts`): выбор по квоте/паузе провайдера/модальности входа, резервные провайдеры, запись ошибок квот, три тестовых сценария на подставных ответах; сравнить с нашим выбором модели (`PI_MODEL` на запуск, без fallback).
+- [ ] Описать plan-review как gate (plan-reviewer, plan-simplicity, референсы writing-plans): проверка выполнимости плана до реализации; сравнить с нашей постановкой задачи и Reverse Briefing.
+- [ ] Описать управляющие механики: разрешительная модель AGENTS.md (включая Fast-режим), manifest.json + `test_manifest.py`, curated-skills, `subagents.json` (maxConcurrent 20); сравнить с нашими конвенциями/AGENTS.md и модульной системой.
+- [ ] Сравнить orchestration-flow-kit с `task-orchestrator` по единой матрице трека (модель оркестрации, state mgmt, error handling, extensibility) и с аналогами: Agent Skills (#28), SwarmForge (#29), bx-dev (#31), pragmatic-orchestration (#38).
+- [ ] Проверить гипотезы тимлида (секция «Комментарии») — подтверждены/опровергнуты, явно.
+- [ ] Создать `docs/research/framework-comparisons/orchestration-flow-kit-comparison.md` по формату существующих comparison-документов, со ссылками на первичные источники, ограничениями и чётким вердиктом: заимствовать паттерны / использовать как зависимость / не подходит.
+- [ ] Обновить `docs/research/agent-frameworks-summary.md`: следующая свободная строка (сверить нумерацию с afactory 1r), счётчики, затронутые сравнительные выводы и тренды.
+- [ ] Обновить эпик: стадия 1t в плане, запись в истории изменений.
+
+### 🟡 Желательно (Should Have)
+- [ ] Выделить 3–7 потенциально переносимых паттернов с приоритетом, ожидаемой пользой, ограничениями и необходимой последующей проверкой.
+- [ ] Оценить применимость квотного маршрутизатора к нашим раннерам (несколько провайдеров/моделей, паузы, модальность входа) — наш `watch-subagent.sh` и выбор модели сейчас статичны.
+- [ ] Оценить паттерн prepass-ревью для нашего цикла (дешёвый фильтр замечаний перед полным ревью Бэка Пуаро).
+- [ ] Зафиксировать пробелы документации как неизвестные данные, не подменяя их предположениями (комплект пересобран 2026-12-18; README-заявления сверять с конфигами и тестами).
+
+### ⚫ Не будем делать (Won't Have)
+- [ ] Не считать маркетинговые заявления («одна модель пишет код, другая тесты, третья проверяет», «19 npm-пакетов») подтверждёнными фактами — только как заявления авторов, проверяемые по конфигам и коду.
+- [ ] Не проводить полный аудит безопасности исходников и npm-пакетов, бенчмарки производительности.
+- [ ] Не интегрировать комплект и не добавлять его как зависимость; не менять код, конфигурацию, процесс и архитектуру `task-orchestrator` (GPL-3.0 исключает и прямое копирование текстов).
+- [ ] Не исследовать все 19 npm-пакетов из `settings.json` по отдельности — только роль комплекта в целом.
+- [ ] Не создавать задачи реализации без отдельного решения пользователя.
+
+## 4. План реализации (Implementation Plan)
+1. [ ] Изучить снапшот `/tmp/orchestration-flow-kit` (main `a56997b` от 2026-12-18): `README.md` (ru/en), `AGENTS.md`, `agents/` (21 роль), `skills/` (6 процедур + скрипты), `extensions/` (5 расширений, прежде всего `fast-explorer-router.ts` и его тесты), `manifest.json`, `settings.json`, `subagents.json`, `tests/test_manifest.py`.
+2. [ ] Актуализировать знание нашего процесса: `docs/agents/roles/team/`, `docs/agents/skills/`, `AGENTS.md`, циклы task-via-subagents / epic-via-subagents, `docs/guide/architecture.md`.
+3. [ ] Сопоставить по единой матрице трека; сравнить с Agent Skills (#28), SwarmForge (#29), bx-dev (#31), pragmatic-orchestration (#38).
+4. [ ] Проверить гипотезы тимлида (секция «Комментарии»).
+5. [ ] Создать `docs/research/framework-comparisons/orchestration-flow-kit-comparison.md`.
+6. [ ] Обновить `docs/research/agent-frameworks-summary.md` (следующая свободная строка, счётчики, тренды).
+7. [ ] Обновить эпик (стадия 1t, история изменений); выполнить `php vendor/bin/todo-md validate`.
+
+## 5. Критерии приёмки (Definition of Done)
+- [ ] Comparison-документ создан по формату трека; все ключевые механики описаны с маппингом на роли/скиллы/циклы task-orchestrator и ссылками на первичные источники.
+- [ ] Вердикт по каждой механике: заимствовать / dependency / не подходит — с обоснованием.
+- [ ] Гипотезы тимлида проверены явно (подтверждены/опровергнуты); противоречие «GitHub description vs README» разрешено.
+- [ ] Сравнение с аналогами трека (Agent Skills, SwarmForge, bx-dev, pragmatic-orchestration) выполнено.
+- [ ] Строка сводной таблицы добавлена в `docs/research/agent-frameworks-summary.md`, счётчики и затронутые тренды актуализированы.
+- [ ] Эпик обновлён (стадия 1t, история изменений).
+- [ ] `php vendor/bin/todo-md validate` для затронутых файлов — без ошибок.
+
+## 6. Самопроверка (Verification)
+```bash
+ls docs/research/framework-comparisons/orchestration-flow-kit-comparison.md
+grep -n "orchestration-flow-kit" docs/research/agent-frameworks-summary.md
+php vendor/bin/todo-md validate
+```
+
+Проверки постановки (Правило B — команда + ожидаемый вывод + фактический вывод):
+
+- `php vendor/bin/todo-md validate TASK-research-orchestration-flow-kit` — ожидаемо: без ошибок; фактически: `Validated 1 file(s): 0 error(s), 0 warning(s).` ✅
+- Первые две команды зависят от артефактов реализации (отчёт и строка сводки ещё не созданы) — по Правилу A их прогон выполняет исполнитель по мере готовности.
+- Полный `php vendor/bin/todo-md validate`: `23 file(s): 0 error(s), 3 warning(s)` — все 3 предупреждения существовали до постановки (в т. ч. 2 у эпика: пустой `assignee` и `pr` не URL — pre-existing, вне рамок задачи).
+
+## 7. Риски и зависимости (Risks and Dependencies)
+- История репозитория пересобрана в один коммит (`a56997b`, 2026-12-18): нет истории разработки для анализа эволюции; выводы привязывать к снапшоту `a56997b`.
+- Описание репозитория на GitHub противоречит README (Luna/Sol, «Codex host» против Pi-ориентированного комплекта) — вероятно, остаток прежней версии; трактовку фиксировать по снапшоту, не по описанию.
+- README богат заявлениями (21 роль / 6 процедур / 5 расширений / 19 пакетов, маршрутизация квот) — сверять с `manifest.json`, `settings.json`, кодом расширений и тестами, не по README.
+- Проект молодой (2026-08-05, 12★) — мало независимых источников; опираться на первоисточники.
+- Часть механик (квоты, паузы провайдеров, резервные модели) требует живого окружения Pi 1.10.0 с платными провайдерами: тесты на подставных ответах не подтверждают работу с реальными квотами — границы утверждений фиксировать явно.
+- GPL-3.0: прямое копирование текстов конфигурации юридически затруднено — заимствование возможно только как идей/паттернов; отразить в вердикте.
+- Зависимость от afactory (этап 1r, тоже в работе): нумерация строки сводной таблицы и счётчики — согласовать при реализации, кто какую строку занимает.
+
+## 8. Источники (Sources)
+
+📚 **Внешние источники** (до 5, кратким списком):
+
+- [github.com/Kacep91/orchestration-flow-kit](https://github.com/Kacep91/orchestration-flow-kit) — репозиторий (README ru/en, agents/, skills/, extensions/, tests/)
+- [README: «Что, если модель не видит скриншот?»](https://github.com/Kacep91/orchestration-flow-kit#%D0%BE%D1%82%D0%BB%D0%B8%D1%87%D0%B8%D0%B5-%D0%B8%D1%81%D1%82%D0%BE%D1%80%D0%B8%D1%8F-scout) — история ошибки scout и три сценария тестов маршрутизатора
+- [AGENTS.md](https://github.com/Kacep91/orchestration-flow-kit/blob/main/AGENTS.md) — правила, полномочия, условия Fast-режима
+- [extensions/fast-explorer-router.ts](https://github.com/Kacep91/orchestration-flow-kit/blob/main/extensions/fast-explorer-router.ts) — маршрутизатор моделей по квотам/модальности/паузам
+- [skills/handoff/SKILL.md](https://github.com/Kacep91/orchestration-flow-kit/blob/main/skills/handoff/SKILL.md) — порядок ревью и review-раунды
+
+🔗 **Внутренние источники:**
+
+- `docs/guide/architecture.md` — архитектура проекта
+- `docs/agents/roles/team/` — наши роли команды
+- `docs/agents/skills/` — наши скиллы
+- `docs/research/agent-frameworks-summary.md` — сводная таблица трека (аналоги: Agent Skills #28, SwarmForge #29, bx-dev #31, pragmatic-orchestration #38)
+
+## 9. Комментарии (Comments)
+
+**Резюме объекта исследования (для контекста исполнителя, НЕ заменяет самостоятельного изучения источников):**
+
+orchestration-flow-kit — переносимая командная конфигурация ИИ-агентов поверх харнеса Pi 1.10.0 (GPL-3.0, 12★, репозиторий пересобран в один коммит 2026-12-18). Это не фреймворк и не движок, а «команда как конфигурация»: 21 agent-роль, 6 процедур-скиллов и 5 расширений, которые превращают одиночный Pi-агент в конвейер «план → реализация → тесты → независимое ревью». Концептуально ближе всего к нашему процессу (роли + скиллы + AGENTS.md), но с механиками, которых у нас нет: prepass-ревьюеры как дешёвый фильтр перед дорогим ревьюером, формализованные review-раунды с лимитами, маршрутизация запросов между моделями по квотам/паузам/модальности, независимая проверка плана отдельной ролью до реализации, manifest-валидатор состава комплекта. Примечательна и публичная инженерная культура: в README разобрана реальная ошибка scout (маршрутизатор не менял модель при смене модальности входа и не учитывал паузы провайдера) с тремя добавленными тестовыми сценариями. Пересборка репозитория в один коммит и расхождение описания с README — признаки недавней радикальной переделки комплекта: опираться только на снапшот.
+
+**Гипотезы тимлида к проверке:**
+
+1. **Prepass-ревью:** пары «prepass → основной ревьюер» (code-reviewer-prepass → code-reviewer, simplicity-review-prepass → simple-code-reviewer) — дешёвый фильтр замечаний перед дорогим полным ревью. У нас ревью Пуаро всегда полное. Вопрос: нужен ли prepass-этап в нашем цикле (self-review уже есть, но выполняет автор — независимого дешёвого фильтра нет)?
+2. **Формализованные review-раунды:** скилл handoff + `review_round.py` — раунды ревью конкретной версии изменений с лимитами, свод замечаний у пилота («что сделано, что проверено, что осталось открытым»). Сравнить с нашим task-via-subagents (реализация → self-review → code review → доработка): есть ли у нас лимит раундов и формализованный свод статуса?
+3. **Квотный маршрутизатор моделей:** `fast-explorer-router.ts` — выбор модели по квоте/паузе провайдера/модальности входа, резервные провайдеры, запись ошибок квот, остановка при отсутствии резерва. У нас `PI_MODEL` один на запуск. Вопрос: нужен ли per-task/per-step выбор модели с fallback и учётом пауз?
+4. **Plan-review как gate:** отдельные роли plan-reviewer и plan-simplicity проверяют, можно ли по плану выполнить задачу и принять результат, до начала реализации. У нас план подтверждает исполнитель (Reverse Briefing), независимой проверки плана нет. Вопрос: нужен ли нам gate «проверка плана до запуска сабагентов»?
+5. **Разделение исполнителей по видам работ:** worker / test-worker / super-worker / pilot-worker / explorers — отдельные agent-промпты с разными разрешениями и глубиной. Сравнить с нашей таблицей «Подбор исполнителя» (роли + скиллы): что даёт выделение test-worker и explorer-градаций (fast/hard) как отдельных сущностей?
+6. **Manifest и curated skills:** `manifest.json` описывает состав комплекта, `tests/test_manifest.py` проверяет целостность, `curated-skills.ts` ограничивает набор скиллов. Аналогия с нашей модульной системой и скиллами. Вопрос: нужен ли нам валидатор состава конфигурации (роли/скиллы/конвенции не разошлись с документацией)?
+7. **Документирование истории ошибки:** реальный сбой scout описан в README публично: причина → исправление → три новых сценария в тестах маршрутизатора. Сравнить с нашими ретроспективами и реестром ретро (RETRO-ROADMAP): теряются ли наши находки без публичного «истории ошибки» формата?
+
+**Связь с треком:** ближайшие аналоги — Agent Skills (#28, skill-pack поверх хост-агента), SwarmForge (#29, ролевая топология + handoff-протокол), bx-dev (#31, workflow-harness с ролями и merge-протоколом), pragmatic-orchestration (#38, skill suite поверх CLI-агентов). Отличия orchestration-flow-kit: это чистая конфигурация (Markdown-роли + TS-расширения) без собственного движка или CLI-обёртки — жизненный цикл, state и ошибки остаются в харнесе Pi; из всего трека сильнее всего давит на качество ревью (prepass, независимые раунды, quality-lens) и на экономику моделей (квоты, паузы, модальность). Единственный в треке комплект с публичной историей ошибки и тестами маршрутизатора на подставных ответах.
+
+**Предварительный вердикт тимлида (уточнить по итогам):** 🟡 заимствовать паттерны (prepass-ревью, формализованные review-раунды с лимитами, квотный маршрутизатор моделей, plan-review gate, manifest-валидатор состава, публичный формат «истории ошибки») / 🔴 не dependency (GPL-3.0; конфигурация поверх Pi без движка, в PHP-движок не встраивается; принятие комплекта означало бы смену процесса, а не интеграцию).
+
+## История изменений (Change History)
+| Дата | Автор | Изменение |
+| :--- | :--- | :--- |
+| 2026-12-18 10:39:54 UTC (1797590394) | Тимлид Алекс (pi@glm-5.3-flash~high) | Создание задачи |
+| 2026-12-18 | Тимлид Алекс (pi@glm-5.3-flash~high) | Заполнена постановка по итогам предварительного ресерча (снапшот main `a56997b` от 2026-12-18): методология эпика, 7 гипотез, противоречие «GitHub description vs README», предварительный вердикт. Исполнитель — Аналитик Шерлок (pi). |
