@@ -7,10 +7,11 @@ priority: P3
 depends_on:
 epic:
 author: Тимлид Алекс (pi@glm-5.3-flash~max)
-assignee:
-branch:
+assignee: Бэкендер Левша (pi@glm-5.3-flash~max)
+branch: task/techdebt-vo-exceptions-domain-contract
 pr:
-status: backlog
+status: in_progress
+started: 2026-12-18 13:25:20 UTC (1797600320)
 ---
 
 # TASK-techdebt-vo-exceptions-domain-contract: Перевести VO модулей с голого `InvalidArgumentException` на категорийный контракт
