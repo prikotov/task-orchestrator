@@ -3,7 +3,7 @@ type: chore
 created: 2026-12-18 05:43:01 UTC (1797572581)
 due: 
 started: 2026-12-18 05:43:02 UTC (1797572582)
-completed: 
+completed: 2026-12-18 05:48:12 UTC (1797572892)
 cancelled: 
 value: V2
 complexity: C2
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/todo-md-0.10.0-bump
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/589
+status: done
 ---
 
 # TASK-chore-deps-todo-md-0100: Обновить prikotov/todo-md до v0.10.0
@@ -74,3 +74,4 @@ php vendor/bin/todo-md validate
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-18 05:43:01 UTC (1797572581) | Тимлид Алекс (pi@glm-5.3-flash~high) | Создание задачи |
+| 2026-12-18 05:48:12 UTC (1797572892) | Тимлид Алекс (pi@glm-5.3-flash~high) | Завершение: PR #589 открыт, зависимости обновлены, задача переведена в done |
