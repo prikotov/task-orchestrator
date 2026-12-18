@@ -7,10 +7,11 @@ priority: P3
 depends_on:
 epic:
 author: Тимлид Алекс (pi)
-assignee: Бэкендер Левша (pi)
+assignee: Бэкендер Левша (pi@glm-5.3-flash~max)
 branch: task/git-identity-hardening
 pr:
 status: in_progress
+started: 2026-12-18 07:42:54 UTC (1797579774)
 ---
 
 # TASK-techdebt-git-identity-hardening: Усиление безопасности и стиля модуля GitIdentity
@@ -96,15 +97,63 @@ status: in_progress
       Конвенция Value Object предписывает фабричные методы с префиксом `createFrom*()` (а не `from*()`).
       `RepoSlugVo::fromString()` — формальное нарушение. Обновить все вызовы + тесты.
 
-- [ ] **CR-2 (из review PR #275) — VO бросают не тот тип исключения.**
-      Конвенция `core-patterns/value-object.md`: «При нарушении инвариантов выбрасывайте `InvalidArgumentException`.»
-      Реальность: все VO модуля GitIdentity (`AppIdVo`, `PrivateKeyVo`, `RepoSlugVo`, `InstallationIdVo`,
-      `JwtTokenVo`, `GitIdentityConfigVo`) бросают `InvalidConfigurationException extends GitIdentityException
-      extends \RuntimeException` — НЕ `InvalidArgumentException`. Остальные VO проекта корректно используют
-      `InvalidArgumentException`. Причина отклонения — осознанная унификация доменных исключений под
-      `GitIdentityException` (чтобы Application-хендлер ловил один базовый класс). Решить: либо VO →
-      `InvalidArgumentException` (+ `GitIdentityException implements DomainExceptionInterface`), либо
-      обновить конвенцию под доменные exception-деревья. Файлы: `src/Module/GitIdentity/Domain/ValueObject/*.php`.
+- [ ] **CR-2 (из review PR #275) — привести доменные исключения GitIdentity к категорийному контракту конвенций.**
+      **Принятое решение (финальное, без альтернатив):** модульное exception-дерево остаётся в
+      `Domain/Exception/` (как разрешает [exception.md](../docs/conventions/core-patterns/exception.md):
+      «Частные исключения располагаются в своём модуле, в соответствующем слое»), но получает
+      категорийный интерфейс, который требует действующая редакция
+      [value-object.md](../docs/conventions/core-patterns/value-object.md): «VO выбрасывает проектное
+      исключение, которое реализует `DomainExceptionInterface`; прямое `\InvalidArgumentException`
+      использовать запрещено». Проект этого интерфейса пока не имеет — создаём.
+      Порядок правок:
+      1. Создать `src/Common/Exception/DomainExceptionInterface.php` —
+         `TaskOrchestrator\Common\Exception\DomainExceptionInterface extends \Throwable`.
+         Только этот один интерфейс; остальные категории (`ValidationExceptionInterface` и т.п.)
+         не вводить — нет требования (запрет резерва по AGENTS.md).
+      2. `src/Module/GitIdentity/Domain/Exception/GitIdentityException.php`: добавить
+         `implements DomainExceptionInterface`; родителя НЕ менять (остаётся `\RuntimeException` —
+         дерево несёт и I/O-ошибки кеша из `TokenCacheInterface`, для которых
+         `RuntimeException` семантически верен). Актуализировать PHPDoc.
+      3. **VO НЕ менять.** Шесть из семи VO (`AppIdVo`, `PrivateKeyVo`, `RepoSlugVo`,
+         `InstallationIdVo`, `JwtTokenVo`, `GitIdentityConfigVo`) продолжают бросать
+         `InvalidConfigurationException extends GitIdentityException` — после шага 2 каждое
+         нарушение инварианта VO автоматически реализует `DomainExceptionInterface`, что и
+         требуется конвенцией. Седьмой VO `InstallationTokenVo` бросает `GitHubApiException`
+         (тоже наследник `GitIdentityException`) — не менять: пустой token в 200-ответе GitHub —
+         это повреждённый ответ API, семантика корректна; транзитивно тоже покрывается интерфейсом.
+      4. **Application и Presentation НЕ менять.** `ObtainTokenCommandHandler` продолжает ловить
+         один базовый класс `GitIdentityException` (проверено: это единственные catch данного типа —
+         второй в `FilesystemTokenCacheService`; ни один catch в проекте не ловит
+         `\RuntimeException` от этого модуля), CLI ловит `ObtainTokenFailedException`.
+      **Отклонённые варианты (зафиксировано, чтобы не переоткрывать):**
+      - «VO → голый `\InvalidArgumentException`» — отклонено: действующая редакция value-object.md
+        прямо запрещает прямое `\InvalidArgumentException` в VO (цитата «При нарушении инвариантов
+        выбрасывайте `InvalidArgumentException`» из старой постановки в конвенции больше не существует —
+        редакция изменена); кроме того, голый IAE перестал бы ловиться handler'ом и утёк бы через
+        boundary в Presentation — нарушение exception.md «наружу — только исключения слоя».
+      - «Править конвенцию под доменное exception-дерево» — отклонено: `docs/conventions` — внешняя
+        копия пакета `prikotov/coding-standard` (не трекается git этого репозитория), правка вне scope;
+        и не нужна: конвенция уже разрешает модульные частные исключения при наличии интерфейса.
+      - «Сменить родителя `GitIdentityException` на `\InvalidArgumentException`» — отклонено:
+        переклассифицирует I/O-ошибки кеша из runtime в logic-ошибки; для контракта ловли одного
+        базового класса пользы не даёт.
+      **Файлы к изменению:** `src/Common/Exception/DomainExceptionInterface.php` (новый),
+      `src/Module/GitIdentity/Domain/Exception/GitIdentityException.php`.
+      **Тесты:** новый unit-тест контракта дерева
+      `tests/Unit/Module/GitIdentity/Domain/Exception/GitIdentityExceptionTest.php`:
+      `assertInstanceOf(DomainExceptionInterface::class, ...)` для `GitIdentityException`,
+      `InvalidConfigurationException`, `GitHubApiException`. Существующие тесты VO
+      (`expectException(InvalidConfigurationException::class)`) и handler-тесты
+      (`expectException(ObtainTokenFailedException::class)`) проходят без правок.
+      **Проверка deptrac:** `make deptrac` — `GitIdentityException` остаётся в слое `DomainException`
+      (collector `Common\Module\...\Domain\Exception\.*`); новый интерфейс вне слоёв deptrac
+      (collector'а на `TaskOrchestrator\Common\Exception` нет), зависимость
+      `DomainException → Common\Exception` нарушений не создаёт; кастомные правила
+      (`CrossModuleDomainRule`, `ServiceContractDependencyRule`) не задействуют `Common\Exception`.
+      **Вне scope (известный техдолг, отдельной задачей):** 35 VO-файлов других модулей
+      (`AgentRole`, `AgentRunner`, `ChainDefinition`, `ChainExecution`, `DynamicLoop`) бросают
+      голый `InvalidArgumentException` — устаревший паттерн относительно действующей редакции
+      value-object.md. В этой задаче не трогаем («соседний код — не эталон», AGENTS.md).
 
 ### ⟫ Won't Have (Не будем делать)
 
@@ -121,7 +170,10 @@ status: in_progress
 2. [ ] L2: отсечь symlink в `resolvePrivateKey` (выбрать стратегию: запретить ИЛИ realpath); тест со symlink.
 3. [ ] L4: заменить `\RuntimeException` в `AgentTokenCommand` на типизированное исключение.
 4. [ ] INFO: переименовать `RepoSlugVo::fromString` → `createFromString`, обновить вызовы и тесты.
-5. [ ] Проверки: `vendor/bin/phpunit`, `vendor/bin/psalm`, `make deptrac` — зелёные, без регрессий.
+5. [ ] CR-2: создать `TaskOrchestrator\Common\Exception\DomainExceptionInterface`; добавить
+       `implements DomainExceptionInterface` в `GitIdentityException` (родителя не менять); VO,
+       Application и Presentation не трогать; unit-тест контракта дерева; `make deptrac` — зелёный.
+6. [ ] Проверки: `vendor/bin/phpunit`, `vendor/bin/psalm`, `make deptrac` — зелёные, без регрессий.
 
 ## 5. Definition of Done (Критерии приёмки)
 
@@ -129,6 +181,10 @@ status: in_progress
 - [ ] L2: symlink не позволяет обойти проверку прав PEM, есть тест.
 - [ ] L4: в CLI нет базовых PHP-исключений, используется типизированное.
 - [ ] INFO: `RepoSlugVo` фабрика переименована по конвенции, вызовы обновлены.
+- [ ] CR-2: `DomainExceptionInterface` создан в `src/Common/Exception/`, `GitIdentityException` его
+      реализует; VO не выбрасывают голый `\InvalidArgumentException`; handler продолжает ловить один
+      базовый класс `GitIdentityException`; есть unit-тест контракта дерева (interface instanceof для
+      `GitIdentityException` / `InvalidConfigurationException` / `GitHubApiException`).
 - [ ] `vendor/bin/phpunit`, `vendor/bin/psalm`, `make deptrac` — зелёные.
 - [ ] Нет регрессий в существующих тестах модуля GitIdentity (119 тестов из PR #275).
 
@@ -181,3 +237,4 @@ ls -la var/cache/git-identity/*.json
 | :--- | :--- | :--- |
 | 2026-06-20 | Тимлид Алекс (pi) | Создание задачи по итогам code review Пуаро (PR #275). Замечания L1/L2/L4/INFO вынесены из основного PR, чтобы не раздувать его scope. |
 | 2026-12-16 | Аналитик Шерлок (pi) | Нормализация формата акторов (author/assignee и строки «История изменений») к канону «роль (агент)» по задаче TASK-chore-todo-md-legacy-validation; содержание строк сохранено. |
+| 2026-12-18 | Аналитик Шерлок (pi) | Уточнение постановки (CR-2): зафиксировано финальное решение — VO GitIdentity не переводить на голый `InvalidArgumentException`; создать `TaskOrchestrator\Common\Exception\DomainExceptionInterface`, `GitIdentityException` реализует интерфейс (родитель `RuntimeException` сохранён); Application/Presentation без изменений; отклонённые варианты задокументированы в CR-2; скорректированы Implementation Plan и DoD. Основание: действующая редакция value-object.md запрещает прямое `InvalidArgumentException` в VO и требует исключение с `DomainExceptionInterface`; цитата старой редакции из постановки устарела. |
