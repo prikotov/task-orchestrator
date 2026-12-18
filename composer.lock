@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d6c11b90cfc33dc3664460ddfb43e488",
+    "content-hash": "e6be0e660544d0dc0ec5ab3a76d2b339",
     "packages": [
         {
             "name": "monolog/monolog",
@@ -7245,16 +7245,16 @@
         },
         {
             "name": "prikotov/todo-md",
-            "version": "v0.9.0",
+            "version": "v0.10.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/prikotov/todo-md.git",
-                "reference": "931b214bdc0a0cc12d3677d5d293a1b797b53dd1"
+                "reference": "b08e4f7a26b463800280aae0252268b074d836f5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/prikotov/todo-md/zipball/931b214bdc0a0cc12d3677d5d293a1b797b53dd1",
-                "reference": "931b214bdc0a0cc12d3677d5d293a1b797b53dd1",
+                "url": "https://api.github.com/repos/prikotov/todo-md/zipball/b08e4f7a26b463800280aae0252268b074d836f5",
+                "reference": "b08e4f7a26b463800280aae0252268b074d836f5",
                 "shasum": ""
             },
             "require": {
@@ -7289,10 +7289,10 @@
                 "todo"
             ],
             "support": {
-                "source": "https://github.com/prikotov/todo-md/tree/v0.9.0",
+                "source": "https://github.com/prikotov/todo-md/tree/v0.10.0",
                 "issues": "https://github.com/prikotov/todo-md/issues"
             },
-            "time": "2026-12-17T10:44:41+00:00"
+            "time": "2026-12-18T05:37:59+00:00"
         },
         {
             "name": "psalm/plugin-symfony",
