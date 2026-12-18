@@ -60,7 +60,7 @@ tests: ## Запустить все тесты
 phpcs: ## Запустить PHP_CodeSniffer
 	@echo
 	@echo "PHPCS:"
-	@vendor/bin/phpcs --standard=phpcs.xml.dist --no-colors -n src/ tests/ apps/console/tests/ 2>&1; ec=$$?; if [ "$$ec" -eq 0 ]; then echo "PHPCS: OK"; fi; exit $$ec
+	@vendor/bin/phpcs --standard=phpcs.xml.dist --no-colors -n src/ tests/ apps/console/src/ apps/console/tests/ 2>&1; ec=$$?; if [ "$$ec" -eq 0 ]; then echo "PHPCS: OK"; fi; exit $$ec
 
 .PHONY: md-links
 md-links: ## Валидация внутренних ссылок в Markdown
