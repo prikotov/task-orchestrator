@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\Factory;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Exception\DomainExceptionInterface;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ChainRetryPolicyVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ChainStepVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ConditionExpressionVo;
@@ -42,7 +43,7 @@ final readonly class ChainStepFactory
      * @param ConditionExpressionVo|null $when условное выражение выполнения шага
      * @param string|null $postStep путь к post_step hook-скрипту
      *
-     * @throws InvalidArgumentException если role отсутствует
+     * @throws DomainExceptionInterface если role отсутствует
      */
     public function createAgent(
         string $chainName,
@@ -60,7 +61,7 @@ final readonly class ChainStepFactory
         ?string $postStep = null,
     ): ChainStepVo {
         if ($role === '') {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Agent step "role" is required in chain "%s".', $chainName),
             );
         }
@@ -91,7 +92,7 @@ final readonly class ChainStepFactory
      * @param ConditionExpressionVo|null $when условное выражение выполнения шага
      * @param string|null $postStep путь к post_step hook-скрипту
      *
-     * @throws InvalidArgumentException если отсутствуют command или label
+     * @throws DomainExceptionInterface если отсутствуют command или label
      */
     public function createTool(
         string $chainName,
@@ -104,13 +105,13 @@ final readonly class ChainStepFactory
         ?string $postStep = null,
     ): ChainStepVo {
         if ($command === null || $command === '') {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Tool step must have "command" in chain "%s".', $chainName),
             );
         }
 
         if ($label === null || $label === '') {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Tool step must have "label" in chain "%s".', $chainName),
             );
         }
@@ -137,7 +138,7 @@ final readonly class ChainStepFactory
      * @param ConditionExpressionVo|null $when условное выражение выполнения шага
      * @param string|null $postStep путь к post_step hook-скрипту
      *
-     * @throws InvalidArgumentException если отсутствуют command или label
+     * @throws DomainExceptionInterface если отсутствуют command или label
      */
     public function createQualityGate(
         string $chainName,
@@ -149,13 +150,13 @@ final readonly class ChainStepFactory
         ?string $postStep = null,
     ): ChainStepVo {
         if ($command === null || $command === '') {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('quality_gate step must have "command" in chain "%s".', $chainName),
             );
         }
 
         if ($label === null || $label === '') {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('quality_gate step must have "label" in chain "%s".', $chainName),
             );
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject;
 
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\ChainConfigExceptionInterface;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidFallbackConfigException;
 
 /**
@@ -49,8 +50,9 @@ final readonly class FallbackConfigVo
      *        потребителей; задавать его одновременно с $commands запрещено
      *        (конфликт источников резерва).
      *
-     * @throws InvalidFallbackConfigException при пустом элементе цепочки,
-     *         не-строковом аргументе команды или конфликте $commands/$command.
+     * @throws ChainConfigExceptionInterface при элементе цепочки не-массиве
+     *         (nonListCommand), пустом элементе цепочки, не-строковом аргументе
+     *         команды или конфликте $commands/$command.
      */
     public function __construct(
         array $commands = [],

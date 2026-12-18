@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\GitIdentity\Domain\ValueObject;
 
+use TaskOrchestrator\Common\Exception\DomainExceptionInterface;
 use TaskOrchestrator\Common\Module\GitIdentity\Domain\Exception\InvalidConfigurationException;
 
 /**
@@ -20,6 +21,9 @@ final readonly class RepoSlugVo
      */
     private const string NAME_PATTERN = '/^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/';
 
+    /**
+     * @throws DomainExceptionInterface если owner или repo пусты либо не соответствуют GitHub-паттерну.
+     */
     public function __construct(private string $owner, private string $repo)
     {
         if ($owner === '' || $repo === '') {
@@ -40,7 +44,7 @@ final readonly class RepoSlugVo
     /**
      * Создаёт VO из строки `<owner>/<repo>`.
      *
-     * @throws InvalidConfigurationException если формат некорректен.
+     * @throws DomainExceptionInterface если формат некорректен.
      */
     public static function createFromString(string $slug): self
     {

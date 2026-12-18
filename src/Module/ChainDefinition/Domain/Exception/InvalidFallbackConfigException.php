@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception;
 
 use InvalidArgumentException;
+use TaskOrchestrator\Common\Exception\DomainExceptionInterface;
 
 /**
  * Нарушен инвариант конфигурации fallback-цепочки роли
@@ -17,9 +18,11 @@ use InvalidArgumentException;
  * {@see InvalidFixIterationsException}), и реализует
  * {@see ChainConfigExceptionInterface}: fallback-конфигурация — часть
  * конфигурации цепочек, «выбрасываем реализацию, ловим интерфейс»
- * (docs/conventions/core-patterns/exception.md).
+ * (docs/conventions/core-patterns/exception.md), а также
+ * {@see DomainExceptionInterface} — категорийный контракт конвенций о том,
+ * что каждое проектное исключение реализует категорийный `*Interface`.
  */
-final class InvalidFallbackConfigException extends InvalidArgumentException implements ChainConfigExceptionInterface
+final class InvalidFallbackConfigException extends InvalidArgumentException implements ChainConfigExceptionInterface, DomainExceptionInterface
 {
     /**
      * Элемент цепочки — пустая команда: команда резерва обязана содержать
