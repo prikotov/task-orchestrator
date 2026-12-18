@@ -15,7 +15,7 @@ use TaskOrchestrator\Common\Module\GitIdentity\Domain\ValueObject\RepoSlugVo;
 final class RepoSlugVoTest extends TestCase
 {
     #[Test]
-    public function fromStringParsesOwnerAndRepo(): void
+    public function createFromStringParsesOwnerAndRepo(): void
     {
         $vo = RepoSlugVo::createFromString('octocat/Hello-World');
 
@@ -25,7 +25,7 @@ final class RepoSlugVoTest extends TestCase
     }
 
     #[Test]
-    public function fromStringAllowsDotsDashesAndUnderscores(): void
+    public function createFromStringAllowsDotsDashesAndUnderscores(): void
     {
         $vo = RepoSlugVo::createFromString('my_org/my.repo_v2');
 
@@ -34,7 +34,7 @@ final class RepoSlugVoTest extends TestCase
     }
 
     #[Test]
-    public function fromStringTrimsSurroundingWhitespace(): void
+    public function createFromStringTrimsSurroundingWhitespace(): void
     {
         $vo = RepoSlugVo::createFromString('  octocat/Hello-World  ');
 
@@ -56,7 +56,7 @@ final class RepoSlugVoTest extends TestCase
      */
     #[Test]
     #[DataProvider('invalidSlugs')]
-    public function fromStringRejectsInvalidSlug(string $slug): void
+    public function createFromStringRejectsInvalidSlug(string $slug): void
     {
         $this->expectException(InvalidConfigurationException::class);
 

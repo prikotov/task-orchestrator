@@ -31,7 +31,10 @@ use TaskOrchestrator\Common\Module\GitIdentity\Domain\ValueObject\PrivateKeyVo;
  *
  * Fail-fast: при отсутствии обязательных данных, недоступности PEM-файла,
  * нарушении требований к правам доступа (chmod) или нечисловых значениях
- * выбрасывается {@see InvalidConfigurationException}. Диапазоны числовых
+ * выбрасывается {@see InvalidConfigurationException}. Права PEM-файла и его
+ * содержимое проверяются по реальному пути (realpath): симлинк не позволяет
+ * обойти требование chmod 0600; PEM обязан быть регулярным файлом (каталог,
+ * FIFO или устройство отвергаются как «file not found»). Диапазоны числовых
  * параметров и валидность URI дополнительно проверяются в {@see GitIdentityConfigVo}.
  */
 final class LoadGitIdentityConfigService implements LoadGitIdentityConfigServiceInterface
@@ -159,12 +162,23 @@ final class LoadGitIdentityConfigService implements LoadGitIdentityConfigService
             );
         }
 
-        if (!is_file($path)) {
+        // L2 (defense-in-depth): валидируем и читаем ровно тот файл, который
+        // получит приложение. realpath разрешает всю цепочку симлинков явно —
+        // эксплицитное разрешение ссылок вместо неявного следования по ним при
+        // is_file()/fileperms() — поэтому проверка прав 0600 и чтение относятся
+        // к одному и тому же реальному файлу. Ссылочные сетапы продолжают
+        // работать (поведение прозрачно), если целевой файл отвечает
+        // требованиям 0600.
+        $realPath = realpath($path);
+        // is_file() уже по разрешённому реальному пути: следования по ссылкам
+        // нет, а инвариант «PEM — регулярный файл» сохранён (каталог, FIFO или
+        // устройство не проходят — fail-fast вместо блокирующего чтения).
+        if ($realPath === false || !is_file($realPath)) {
             throw new InvalidConfigurationException(
                 sprintf('GitHub App private key file not found: %s', $path),
             );
         }
-        $perms = @fileperms($path);
+        $perms = @fileperms($realPath);
         if ($perms === false) {
             throw new InvalidConfigurationException(
                 sprintf('Cannot determine permissions of private key file: %s', $path),
@@ -176,7 +190,7 @@ final class LoadGitIdentityConfigService implements LoadGitIdentityConfigService
             );
         }
 
-        $content = @file_get_contents($path);
+        $content = @file_get_contents($realPath);
         if ($content === false || $content === '') {
             throw new InvalidConfigurationException(
                 sprintf('Failed to read private key file: %s', $path),

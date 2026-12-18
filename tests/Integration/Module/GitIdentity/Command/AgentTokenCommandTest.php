@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace TaskOrchestrator\Tests\Integration\Module\GitIdentity\Command;
 
 use DateTimeImmutable;
+use JsonException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Tester\ApplicationTester;
 use Symfony\Component\Console\Tester\CommandTester;
 use TaskOrchestrator\Common\Module\GitIdentity\Application\UseCase\Command\ObtainToken\ObtainTokenCommandHandler;
+use TaskOrchestrator\Common\Module\GitIdentity\Application\UseCase\Command\ObtainToken\ObtainTokenResultDto;
 use TaskOrchestrator\Common\Module\GitIdentity\Domain\ValueObject\InstallationIdVo;
 use TaskOrchestrator\Common\Module\GitIdentity\Infrastructure\Service\OpenSslSignJwtTokenService;
 use TaskOrchestrator\Console\Module\GitIdentity\Command\AgentTokenCommand;
@@ -176,6 +179,31 @@ final class AgentTokenCommandTest extends TestCase
             $this->now->modify('+3600 seconds')->getTimestamp(),
             $expiresAt->getTimestamp(),
         );
+    }
+
+    #[Test]
+    public function jsonRenderingFailureThrowsInvalidArgumentException(): void
+    {
+        // L4 (CR-2): внутренний инвариант Presentation — голый
+        // \InvalidArgumentException без подкласса и без интерфейса
+        // (exception.md, console-command.md). Публичный путь защищён
+        // TOKEN_SAFE_PATTERN (допустимые символы всегда корректный UTF-8),
+        // поэтому ветка кодирования вызывается напрямую через reflection с
+        // невалидным UTF-8 в значении токена.
+        $command = new AgentTokenCommand(BusTestFactory::commandBus($this->handler));
+        $result = new ObtainTokenResultDto("ghs_\xB1\x1Cbroken", $this->now->modify('+3600 seconds'), 424242);
+
+        $renderJson = new ReflectionMethod($command, 'renderJson');
+
+        try {
+            $renderJson->invoke($command, $result);
+            self::fail('Expected InvalidArgumentException on JSON encoding failure.');
+        } catch (\InvalidArgumentException $e) {
+            self::assertSame('Failed to render JSON output.', $e->getMessage());
+            self::assertInstanceOf(JsonException::class, $e->getPrevious());
+            // Секрет не просачивается в сообщение исключения.
+            self::assertStringNotContainsString('ghs_', $e->getMessage());
+        }
     }
 
     #[Test]
