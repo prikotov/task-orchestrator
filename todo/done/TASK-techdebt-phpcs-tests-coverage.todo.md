@@ -13,9 +13,9 @@ cost_fact:
 depends_on: 
 epic: 
 author: Аналитик Шерлок (pi)
-assignee: Бэкендер Тони (pi)
+assignee: Бэкендер Тони (pi@glm-5.3-flash~high)
 consultants: []
-reviewer: Ревьювер Бэка Пуаро (pi)
+reviewer: Ревьювер Бэка Пуаро (pi@deepseek-v4.1-flash-1017~max)
 approver: 
 informed: []
 branch: task/phpcs-tests-coverage
