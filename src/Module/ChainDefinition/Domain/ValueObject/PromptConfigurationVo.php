@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 
 /**
  * Value Object конфигурации промптов dynamic-цепочки.
@@ -41,7 +41,7 @@ final readonly class PromptConfigurationVo
             || trim($this->participantAppendPrompt) === ''
             || trim($this->participantUserPrompt) === ''
         ) {
-            throw new InvalidArgumentException('All prompt fields must be non-empty.');
+            throw new InvalidChainDefinitionException('All prompt fields must be non-empty.');
         }
     }
 

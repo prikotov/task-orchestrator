@@ -7,10 +7,12 @@ priority: P3
 depends_on:
 epic:
 author: Тимлид Алекс (pi@glm-5.3-flash~max)
-assignee:
-branch:
-pr:
-status: backlog
+assignee: Бэкендер Левша (pi@glm-5.3-flash~max)
+branch: task/techdebt-vo-exceptions-domain-contract
+pr: https://github.com/prikotov/task-orchestrator/pull/595
+status: done
+started: 2026-12-18 13:25:20 UTC (1797600320)
+completed: 2026-12-18 14:46:16 UTC (1797605176)
 ---
 
 # TASK-techdebt-vo-exceptions-domain-contract: Перевести VO модулей с голого `InvalidArgumentException` на категорийный контракт
@@ -100,27 +102,74 @@ catch-контракты не сломаны.
 
 ## 4. Implementation Plan (План реализации)
 
-*Заполняется исполнителем перед стартом. Ориентир:*
+*Заполнено исполнителем (Бэкендер Левша) перед стартом — Reverse Briefing 2026-12-18.*
 
-1. [ ] R1: карта catch-сайтов по пяти модулям (grep + чтение обработчиков Symfony).
-2. [ ] Решение по структуре: общий подход для всех пяти модулей (единый базовый механизм) или
-       per-module; зафиксировать в PR-описании ДО правок.
-3. [ ] По модулю (один коммит на модуль): базовое исключение + VO-замены + контракт-тест;
-       модульный порядок: AgentRole → AgentRunner → ChainDefinition → ChainExecution → DynamicLoop
-       (от меньшего к большему — уточнить по числу файлов).
-4. [ ] R4: обновление catch-сайтов по карте из шага 1.
-5. [ ] Проверки после каждого модуля: `vendor/bin/phpunit`, `vendor/bin/psalm`, `make deptrac`.
-6. [ ] Финал: `make check` — зелёный.
+1. [x] **R1: карта catch-сайтов (выполнена до правок).**
+   - Production `catch (InvalidArgumentException)` — ровно **2**, оба на CLI-границе:
+     `apps/console/.../OrchestrateCommand.php:169` и `RunCommand.php:89` — вокруг
+     `TaskComplexityResolverService` (Presentation-сервис бросает **свой** голый IAE —
+     разрешено конвенцией exception.md для валидации CLI-ввода). VO пяти модулей в
+     этих try-блоках не участвуют → контракты не затрагиваются.
+   - `catch (InvalidArgumentException)` в `src/` — **0**. Остальные `use InvalidArgumentException`
+     в Application/Infrastructure — собственные броски сервисов (вне scope задачи).
+   - `catch (\Throwable)` / `catch (\Exception)` (12 мест в Infrastructure/Presentation) —
+     класс-агностичны, тип не различают.
+   - Catch модульных баз: только `catch (AgentRoleException)` —
+     `ResolveRoleSkillsQueryHandler` (Application AgentRole, оборачивает в
+     `ResolveRoleSkillsFailedException`).
+   - Тестовые `expectException(InvalidArgumentException)` — ~59 мест по VO пяти модулей;
+     остаются валидными при наследовании модульного исключения от IAE
+     (PHPUnit expectException — instanceof-семантика).
+2. [x] **Решение по структуре — единый механизм для всех пяти модулей.** В каждом модуле
+   создаётся VO-дерево: базовое исключение в `Domain/Exception/`,
+   `extends \InvalidArgumentException implements DomainExceptionInterface`; VO бросают
+   базовый класс напрямую (инварианты семантически однородны — «недопустимое значение»;
+   типизированные потомки сейчас не требуются). Обоснование:
+   - Parent IAE = logic-семантика нарушения инвариантов (правило «runtime для I/O,
+     logic для инвариантов» из ревью PR #590); шаблон самой конвенции exception.md —
+     `WrongPhoneFormatException extends \InvalidArgumentException implements ...Interface`.
+   - Наследование от IAE сохраняет **все** существующие перехваты и тестовые ожидания
+     (R4 «тип исключения совместим»): ни один production catch не правится, тесты не ломаются.
+   - Существующие базы НЕ используются как тип броска VO (осознанно):
+     `AgentRoleException` (RuntimeException: дерево несёт I/O-ошибки; его catch в
+     `ResolveRoleSkillsQueryHandler` расширил бы перехват на VO-ошибки — изменение
+     поведения), `AgentException`/`OrchestratorException` (\DomainException — не
+     IAE-семейство, сломали бы ~41 тестовых `expectException(IAE)`).
+   - Имена: AgentRole → `InvalidAgentDefinitionException` (VO валидируют определения
+     роль/skill); AgentRunner → `InvalidRunnerPolicyException` (retry/circuit breaker);
+     ChainDefinition → `InvalidChainDefinitionException`; ChainExecution →
+     `ChainExecutionException` (имя свободно, S1); DynamicLoop → `DynamicLoopException`
+     (имя свободно, S1).
+3. [x] По модулю: базовое исключение + VO-замены (throw + `use` + `@throws`) + контракт-тест;
+   порядок: AgentRole → AgentRunner → ChainDefinition → ChainExecution → DynamicLoop.
+   Примечание: при переносе `use`-импортов сортировка доведена phpcbf
+   (Enum → Exception → ValueObject); инцидент race-condition (edit+sed по одному файлу
+   параллельно обнулили CircuitBreakerStateVo.php) исправлен восстановлением из git и
+   последовательным применением правок.
+4. [x] **R4: catch-сайты не требуют правок** — тип совместим по наследованию от IAE
+   (см. п. 1); ни один внешний перехват не потерян и не расширен.
+5. [x] Проверки после правок: `vendor/bin/phpunit` (2157 тестов, 7472 assertions, OK;
+   2 skipped — средовые, существовали до правок), `vendor/bin/psalm` (0 ошибок),
+   `make deptrac` (0 ошибок, 0 warnings), phpcs (0 ошибок).
+6. [x] Финал: `make check` — зелёный («✅ Все проверки завершены успешно»;
+   validate-language — warning mode по существующим документам docs/releases, не блокирует).
 
 ## 5. Definition of Done (Критерии приёмки)
 
-- [ ] `grep -rn "new InvalidArgumentException" src/Module/*/Domain/ValueObject/` — пусто (0 вхождений;
+- [x] `grep -rn "new InvalidArgumentException" src/Module/*/Domain/ValueObject/` — пусто (0 вхождений;
       было 95 в 35 файлах).
-- [ ] Каждый из пяти модулей имеет доменное исключение, реализующее `DomainExceptionInterface`,
-      с контракт-тестом.
-- [ ] Карта catch-сайтов составлена и применена; ни один внешний catch не потерян.
-- [ ] `make check` — зелёный (phpunit/psalm/deptrac/phpcs и прочие).
-- [ ] PHPDoc VO актуализирован.
+- [x] Каждый из пяти модулей имеет доменное исключение, реализующее `DomainExceptionInterface`,
+      с контракт-тестом: `InvalidAgentDefinitionException`, `InvalidRunnerPolicyException`,
+      `InvalidChainDefinitionException`, `ChainExecutionException`, `DynamicLoopException` —
+      контракт-тесты в `tests/Unit/Module/<Module>/Domain/Exception/` (по 3 теста: интерфейс,
+      logic-родитель IAE, репрезентативный VO-бросок).
+- [x] Карта catch-сайтов составлена и применена; ни один внешний catch не потерян
+      (правки catch-сайтов не потребовались: оба CLI-catch не пересекаются с вызовами VO,
+      остальные 59 тестовых `expectException(IAE)` остаются валидными по instanceof-наследованию).
+- [x] `make check` — зелёный (phpunit/psalm/deptrac/phpcs/phpstan/phpmd/md-links/validate-*).
+- [x] PHPDoc VO актуализирован по конвенции exception.md: `@throws` указывает интерфейс
+      `DomainExceptionInterface` (непрезентационные слои) — ConditionExpressionVo ×2, RoleConfigVo,
+      Facilitator/Participant RunContextVo; `use` модульных исключений сохранён (классы бросаются).
 
 ## 6. Verification (Самопроверка)
 
@@ -173,3 +222,5 @@ make check
 | Дата | Автор (роль) | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-18 | Тимлид Алекс (pi@glm-5.3-flash~max) | Создание задачи: техдолг, выявленный при уточнении CR-2 в PR #590 (вне-scope находка Шерлока + наблюдение ревью Пуаро). |
+| 2026-12-18 | Бэкендер Левша (pi@glm-5.3-flash~max) | Реализация: карта catch-сайтов (R1), единый механизм — пять VO-деревьев `extends \InvalidArgumentException implements DomainExceptionInterface` (35 VO-файлов, 95 бросков), 5 контракт-тестов (R3), план/DoD по факту; `make check` зелёный. Коммиты — за владельцем. |
+| 2026-12-18 14:42:00 UTC (1797604920) | Бэкендер Левша (pi@glm-5.3-flash~max) | Доработка по ревью N-1: @throws в шести VO переведён на интерфейс DomainExceptionInterface; уточнена формулировка DoD (V-1); верификационное ревью — апрув. |

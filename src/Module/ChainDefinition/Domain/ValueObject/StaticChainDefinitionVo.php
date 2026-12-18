@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject;
 
-use InvalidArgumentException;
 use Override;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ChainDefinitionInterface;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainTypeEnum;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\BudgetVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\RoleConfigVo;
 
@@ -65,7 +65,7 @@ final readonly class StaticChainDefinitionVo implements ChainDefinitionInterface
         ?int $timeout = null,
     ): self {
         if (count($steps) === 0) {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Chain "%s" must have at least one step.', $name),
             );
         }

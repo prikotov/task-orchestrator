@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\ChainExecution\Domain\Exception\ChainExecutionException;
 
 /**
  * Execution VO: описание quality gate для выполнения.
@@ -19,11 +19,11 @@ final readonly class ExecutionQualityGateVo
         private int $timeoutSeconds = 120,
     ) {
         if (trim($command) === '') {
-            throw new InvalidArgumentException('ExecutionQualityGateVo::command must not be empty.');
+            throw new ChainExecutionException('ExecutionQualityGateVo::command must not be empty.');
         }
 
         if (trim($label) === '') {
-            throw new InvalidArgumentException('ExecutionQualityGateVo::label must not be empty.');
+            throw new ChainExecutionException('ExecutionQualityGateVo::label must not be empty.');
         }
     }
 

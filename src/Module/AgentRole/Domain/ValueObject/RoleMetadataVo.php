@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\AgentRole\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\AgentRole\Domain\Exception\InvalidAgentDefinitionException;
 
 /**
  * Метаданные роли агента: результат разбора frontmatter файла роли.
@@ -29,7 +29,7 @@ final readonly class RoleMetadataVo
     ) {
         $filePath = trim($filePath);
         if ($filePath === '') {
-            throw new InvalidArgumentException(sprintf('Role "%s" file path must not be empty.', $name->value()));
+            throw new InvalidAgentDefinitionException(sprintf('Role "%s" file path must not be empty.', $name->value()));
         }
 
         $this->filePath = $filePath;

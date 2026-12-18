@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\AgentRole\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\AgentRole\Domain\Exception\InvalidAgentDefinitionException;
 
 /**
  * Имя skill (навыка) по стандарту Agent Skills.
@@ -30,23 +30,23 @@ final readonly class SkillNameVo
         $name = trim($name);
 
         if ($name === '') {
-            throw new InvalidArgumentException('Skill name must not be empty.');
+            throw new InvalidAgentDefinitionException('Skill name must not be empty.');
         }
 
         if (strlen($name) > self::MAX_LENGTH) {
-            throw new InvalidArgumentException(
+            throw new InvalidAgentDefinitionException(
                 sprintf('Skill name exceeds %d characters (%d).', self::MAX_LENGTH, strlen($name)),
             );
         }
 
         if (preg_match('/[^a-z0-9-]/u', $name) === 1) {
-            throw new InvalidArgumentException(
+            throw new InvalidAgentDefinitionException(
                 sprintf('Skill name "%s" contains invalid characters (only lowercase a-z, 0-9, hyphens allowed).', $name),
             );
         }
 
         if (str_starts_with($name, '-') || str_ends_with($name, '-') || str_contains($name, '--')) {
-            throw new InvalidArgumentException(
+            throw new InvalidAgentDefinitionException(
                 sprintf('Skill name "%s" must not start or end with a hyphen and must not contain consecutive hyphens.', $name),
             );
         }

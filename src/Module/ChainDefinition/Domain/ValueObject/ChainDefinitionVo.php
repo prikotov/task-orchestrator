@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject;
 
-use InvalidArgumentException;
 use LogicException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainTypeEnum;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 
 /**
  * Value Object определения цепочки оркестрации.
@@ -51,7 +51,7 @@ final readonly class ChainDefinitionVo
         private ?ChainRetryPolicyVo $defaultRetryPolicy,
     ) {
         if (!$this->areFixIterationsReferencesValid($this->steps, $this->fixIterations)) {
-            throw new InvalidArgumentException(sprintf(
+            throw new InvalidChainDefinitionException(sprintf(
                 'Chain "%s" has invalid fix-iterations references (unknown step or step in multiple groups).',
                 $this->shared->getName(),
             ));
@@ -188,7 +188,7 @@ final readonly class ChainDefinitionVo
         ChainTypeEnum $type,
     ): self {
         if (count($steps) === 0) {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Chain "%s" must have at least one step.', $name),
             );
         }
@@ -243,13 +243,13 @@ final readonly class ChainDefinitionVo
         ?int $maxTime = null,
     ): self {
         if ($facilitator === '') {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Dynamic chain "%s" must specify a facilitator role.', $name),
             );
         }
 
         if (count($participants) === 0) {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Dynamic chain "%s" must have at least one participant.', $name),
             );
         }
@@ -263,7 +263,7 @@ final readonly class ChainDefinitionVo
             || trim($participantAppendPrompt) === ''
             || trim($participantUserPrompt) === ''
         ) {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Dynamic chain "%s" must have non-empty prompts.', $name),
             );
         }

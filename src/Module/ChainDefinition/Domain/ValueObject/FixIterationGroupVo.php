@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 
 /**
  * Value Object группы итераций фикса (fix iteration group).
@@ -31,24 +31,24 @@ final readonly class FixIterationGroupVo
         private int $maxIterations = 3,
     ) {
         if ($group === '') {
-            throw new InvalidArgumentException('Fix iteration group name must not be empty.');
+            throw new InvalidChainDefinitionException('Fix iteration group name must not be empty.');
         }
 
         if (count($stepNames) < 2) {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Fix iteration group "%s" must have at least 2 step names, got %d.', $group, count($stepNames)),
             );
         }
 
         if ($maxIterations < 1) {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Fix iteration group "%s" max_iterations must be ≥ 1, got %d.', $group, $maxIterations),
             );
         }
 
         $unique = array_unique($stepNames);
         if (count($unique) !== count($stepNames)) {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Fix iteration group "%s" has duplicate step names.', $group),
             );
         }

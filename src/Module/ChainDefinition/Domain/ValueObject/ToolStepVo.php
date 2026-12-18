@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 
 /**
  * Value Object описания tool-шага для цепочки оркестрации.
@@ -27,15 +27,15 @@ final readonly class ToolStepVo
         private ?string $outputKey = null,
     ) {
         if (trim($command) === '') {
-            throw new InvalidArgumentException('ToolStepVo::command must not be empty.');
+            throw new InvalidChainDefinitionException('ToolStepVo::command must not be empty.');
         }
 
         if (trim($label) === '') {
-            throw new InvalidArgumentException('ToolStepVo::label must not be empty.');
+            throw new InvalidChainDefinitionException('ToolStepVo::label must not be empty.');
         }
 
         if ($outputKey !== null && trim($outputKey) === '') {
-            throw new InvalidArgumentException('ToolStepVo::outputKey must not be empty string.');
+            throw new InvalidChainDefinitionException('ToolStepVo::outputKey must not be empty string.');
         }
     }
 

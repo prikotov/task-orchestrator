@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\AgentRole\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\AgentRole\Domain\Exception\InvalidAgentDefinitionException;
 
 /**
  * Метаданные skill (навыка): результат разбора frontmatter файла SKILL.md.
@@ -33,12 +33,12 @@ final readonly class SkillMetadataVo
     ) {
         $description = trim($description);
         if ($description === '') {
-            throw new InvalidArgumentException(sprintf('Skill "%s" description must not be empty.', $name->value()));
+            throw new InvalidAgentDefinitionException(sprintf('Skill "%s" description must not be empty.', $name->value()));
         }
 
         $location = trim($location);
         if ($location === '') {
-            throw new InvalidArgumentException(sprintf('Skill "%s" location must not be empty.', $name->value()));
+            throw new InvalidAgentDefinitionException(sprintf('Skill "%s" location must not be empty.', $name->value()));
         }
 
         $this->description = $description;
