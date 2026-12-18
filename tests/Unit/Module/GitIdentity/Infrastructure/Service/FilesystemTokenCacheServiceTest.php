@@ -8,10 +8,12 @@ use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use TaskOrchestrator\Common\Module\GitIdentity\Domain\Exception\GitIdentityException;
 use TaskOrchestrator\Common\Module\GitIdentity\Domain\ValueObject\InstallationIdVo;
 use TaskOrchestrator\Common\Module\GitIdentity\Domain\ValueObject\InstallationTokenVo;
 use TaskOrchestrator\Common\Module\GitIdentity\Domain\ValueObject\RepoSlugVo;
 use TaskOrchestrator\Common\Module\GitIdentity\Infrastructure\Service\FilesystemTokenCacheService;
+use TaskOrchestrator\Tests\Unit\Module\GitIdentity\Infrastructure\Service\Stub\RecordingCacheStreamWrapper;
 
 #[CoversClass(FilesystemTokenCacheService::class)]
 final class FilesystemTokenCacheServiceTest extends TestCase
@@ -200,6 +202,88 @@ final class FilesystemTokenCacheServiceTest extends TestCase
     }
 
     #[Test]
+    public function tokenIsWrittenOnlyAfterPermissionsAreRestrictedTo0600(): void
+    {
+        // L1: доказывает порядок операций атомарной записи через stream wrapper:
+        // chmod(0600) обязан выполниться ДО первой записи данных в temp-файл.
+        $this->startRecordingWrapper(applyChmod: true);
+        $events = [];
+        $files = [];
+
+        try {
+            $cache = new FilesystemTokenCacheService(self::WRAPPER_SCHEME . '://tokens');
+            $token = new InstallationTokenVo('ghs_cached', new DateTimeImmutable('+1 hour'), $this->installationId);
+            $cache->writeInstallationToken($token, 3000);
+
+            // Фиксируем состояние ДО сброса wrapper в finally.
+            $events = RecordingCacheStreamWrapper::events();
+            $files = RecordingCacheStreamWrapper::files();
+        } finally {
+            $this->stopRecordingWrapper();
+        }
+
+        $chmodIndex = $this->firstEventIndex($events, 'chmod:');
+        $writeIndex = $this->firstEventIndex($events, 'write:');
+        self::assertNotFalse($chmodIndex, 'chmod must be applied to the temp file');
+        self::assertNotFalse($writeIndex, 'token payload must be written to the temp file');
+        self::assertLessThan($writeIndex, $chmodIndex, 'permissions must be 0600 before the token is written');
+
+        $finalKey = 'tokens/' . $this->installationId->cacheKey() . '.token.json';
+        self::assertArrayHasKey($finalKey, $files, 'atomic rename must persist the cache file');
+        self::assertSame(0o600, $files[$finalKey]['mode'] & 0o777, 'persisted cache file must be 0600');
+        foreach (array_keys($files) as $key) {
+            self::assertStringNotContainsString('.tmp.', $key, 'atomic write must not leave temp files');
+        }
+    }
+
+    #[Test]
+    public function tokenIsNotWrittenWhenPermissionsCannotBeRestricted(): void
+    {
+        // L1: chmod «успешен», но права не изменились (имитация экзотической ФС) —
+        // сервис обязан отказаться писать секрет (fail-fast), а не оставить токен
+        // в файле с открытыми правами.
+        $this->startRecordingWrapper(applyChmod: false);
+        $events = [];
+        $files = [];
+
+        try {
+            $cache = new FilesystemTokenCacheService(self::WRAPPER_SCHEME . '://tokens');
+            $token = new InstallationTokenVo('ghs_cached', new DateTimeImmutable('+1 hour'), $this->installationId);
+
+            try {
+                $cache->writeInstallationToken($token, 3000);
+                self::fail('Expected GitIdentityException when permissions cannot be restricted to 0600.');
+            } catch (GitIdentityException $e) {
+                self::assertStringContainsString('could not be restricted to 0600', $e->getMessage());
+                self::assertStringNotContainsString('ghs_cached', $e->getMessage());
+            }
+
+            // Фиксируем состояние ДО сброса wrapper в finally.
+            $events = RecordingCacheStreamWrapper::events();
+            $files = RecordingCacheStreamWrapper::files();
+        } finally {
+            $this->stopRecordingWrapper();
+        }
+
+        self::assertFalse(
+            $this->firstEventIndex($events, 'write:'),
+            'token payload must not be written when permissions are not 0600',
+        );
+        foreach ($files as $file) {
+            self::assertStringNotContainsString('ghs_cached', $file['data'], 'secret must never be stored');
+        }
+        // Temp-файл убран fail-fast-путём, финальный файл кеша не создан.
+        $tmpUnlinked = false;
+        foreach ($events as $event) {
+            if (str_starts_with($event, 'unlink:tokens/') && str_contains($event, '.token.json.tmp.')) {
+                $tmpUnlinked = true;
+                break;
+            }
+        }
+        self::assertTrue($tmpUnlinked, 'failed write must clean up the temp file');
+    }
+
+    #[Test]
     public function writeDoesNotLeaveTempFilesBehind(): void
     {
         $token = new InstallationTokenVo('ghs_cached', new DateTimeImmutable('+1 hour'), $this->installationId);
@@ -233,6 +317,34 @@ final class FilesystemTokenCacheServiceTest extends TestCase
             @chmod($readOnlyDir, 0o700);
             $this->removeDirectory($readOnlyDir);
         }
+    }
+
+    private const string WRAPPER_SCHEME = 'gitidrec';
+
+    private function startRecordingWrapper(bool $applyChmod): void
+    {
+        self::assertTrue(stream_wrapper_register(self::WRAPPER_SCHEME, RecordingCacheStreamWrapper::class));
+        RecordingCacheStreamWrapper::reset($applyChmod);
+    }
+
+    private function stopRecordingWrapper(): void
+    {
+        @stream_wrapper_unregister(self::WRAPPER_SCHEME);
+        RecordingCacheStreamWrapper::reset();
+    }
+
+    /**
+     * @param list<string> $events
+     */
+    private function firstEventIndex(array $events, string $prefix): int|false
+    {
+        foreach ($events as $index => $event) {
+            if (str_starts_with($event, $prefix)) {
+                return $index;
+            }
+        }
+
+        return false;
     }
 
     private function writeRaw(string $path, string $content): void

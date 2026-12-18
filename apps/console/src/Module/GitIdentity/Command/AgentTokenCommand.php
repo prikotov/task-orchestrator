@@ -136,6 +136,9 @@ final class AgentTokenCommand extends Command
         }
     }
 
+    /**
+     * @throws \InvalidArgumentException при невозможности сериализации вывода.
+     */
     private function renderJson(ObtainTokenResultDto $result): string
     {
         try {
@@ -148,8 +151,11 @@ final class AgentTokenCommand extends Command
                 JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
             );
         } catch (JsonException $e) {
-            // Не должно случиться для скалярных данных; оборачиваем в ошибку выполнения.
-            throw new \RuntimeException('Failed to render JSON output.', 0, $e);
+            // Внутренний инвариант Presentation: кодирование скалярных данных
+            // не должно падать; по конвенциям (exception.md, console-command.md)
+            // бросается \InvalidArgumentException — без подкласса и без catch,
+            // исключение доходит до обработчика как сигнал дефекта кода.
+            throw new \InvalidArgumentException('Failed to render JSON output.', 0, $e);
         }
     }
 }

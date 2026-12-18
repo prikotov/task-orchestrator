@@ -19,7 +19,9 @@ use TaskOrchestrator\Common\Module\GitIdentity\Domain\ValueObject\RepoSlugVo;
  *
  * Контракт E/I:
  *   - каталог кеша: права 0700 (создаётся при отсутствии);
- *   - файлы кеша: права 0600 (токены — секрет);
+ *   - файлы кеша: права 0600, выставляются ДО записи данных (токен — секрет,
+ *     окна с открытыми правами нет); chmod невозможен или не сработал —
+ *     fail-fast без записи секрета;
  *   - запись атомарна (temp file + rename) под flock;
  *   - повреждённый/частичный JSON обрабатывается gracefully (cache-miss → null).
  *
@@ -174,6 +176,29 @@ final class FilesystemTokenCacheService implements TokenCacheInterface
             );
         }
 
+        // L1 (defense-in-depth): права 0600 выставляются ДО записи данных.
+        // fopen('wb') создаёт файл с правами по umask (обычно 0644): если chmod
+        // выполнять после записи токена (как раньше), существует короткое окно,
+        // когда секрет доступен группе/остальным. При невозможности закрыть права
+        // — fail-fast: секрет в файл не пишется.
+        if (!@chmod($tmp, 0o600)) {
+            fclose($handle);
+            @unlink($tmp);
+            throw new GitIdentityException(
+                sprintf('Failed to restrict permissions of cache file: %s', $tmp),
+            );
+        }
+        // Верификация: chmod обязан реально сузить права (на экзотических ФС вызов
+        // может быть no-op). Пишем токен только в файл с гарантированными 0600.
+        $perms = @fileperms($tmp);
+        if ($perms === false || ($perms & 0o077) !== 0) {
+            fclose($handle);
+            @unlink($tmp);
+            throw new GitIdentityException(
+                sprintf('Cache file permissions could not be restricted to 0600: %s', $tmp),
+            );
+        }
+
         try {
             if (flock($handle, LOCK_EX)) {
                 ftruncate($handle, 0);
@@ -189,7 +214,6 @@ final class FilesystemTokenCacheService implements TokenCacheInterface
             fclose($handle);
         }
 
-        @chmod($tmp, 0o600);
         if (!@rename($tmp, $path)) {
             @unlink($tmp);
             throw new GitIdentityException(
