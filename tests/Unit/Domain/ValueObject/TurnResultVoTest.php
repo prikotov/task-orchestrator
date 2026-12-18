@@ -7,6 +7,7 @@ namespace TaskOrchestrator\Tests\Unit\Domain\ValueObject;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject\DynamicBudgetCheckVo;
 use TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject\TurnBreakVo;
 use TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject\TurnContinueVo;
 
@@ -67,7 +68,7 @@ final class TurnResultVoTest extends TestCase
     #[Test]
     public function turnBreakVoHoldsBudgetResult(): void
     {
-        $budgetCheck = new \TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject\DynamicBudgetCheckVo(
+        $budgetCheck = new DynamicBudgetCheckVo(
             shouldBreak: true,
             budgetExceeded: true,
             budgetLimit: 5.0,

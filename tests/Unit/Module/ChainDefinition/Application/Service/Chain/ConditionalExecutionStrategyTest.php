@@ -12,10 +12,11 @@ use Psr\Log\LoggerInterface;
 use TaskOrchestrator\Common\Module\ChainExecution\Application\Service\Chain\ConditionalExecutionStrategyService;
 use TaskOrchestrator\Common\Module\ChainExecution\Application\UseCase\Command\OrchestrateChain\OrchestrateChainCommand;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\Enum\ChainExecutionTypeEnum;
+use TaskOrchestrator\Common\Module\ChainExecution\Domain\Enum\ChainStepTypeEnum;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\Service\Chain\Hook\HookExecutorInterface;
+use TaskOrchestrator\Common\Module\ChainExecution\Domain\Service\ChainDefinition\ChainDefinitionProviderInterface;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\Service\Condition\EvaluateConditionServiceInterface;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\Service\ExecuteConditionalStepServiceInterface;
-use TaskOrchestrator\Common\Module\ChainExecution\Domain\Service\ChainDefinition\ChainDefinitionProviderInterface;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject\ConditionalStepResultVo;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject\ConditionExpressionVo;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject\ExecutionChainInfoVo;
@@ -173,7 +174,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
 
         $this->conditionEvaluator->expects($this->once())
             ->method('evaluate')
-            ->willReturnCallback(function (\TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject\ConditionExpressionVo $expr, array $ctx): bool {
+            ->willReturnCallback(function (ConditionExpressionVo $expr, array $ctx): bool {
                 return true;
             });
 
@@ -330,7 +331,7 @@ final class ConditionalExecutionStrategyTest extends TestCase
         $capturedContext = null;
         $this->conditionEvaluator->expects($this->once())
             ->method('evaluate')
-            ->willReturnCallback(function (\TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject\ConditionExpressionVo $expr, array $context) use (&$capturedContext): bool {
+            ->willReturnCallback(function (ConditionExpressionVo $expr, array $context) use (&$capturedContext): bool {
                 $capturedContext = $context;
 
                 return true;
@@ -531,8 +532,8 @@ final class ConditionalExecutionStrategyTest extends TestCase
     ): ExecutionStepVo {
         return new ExecutionStepVo(
             type: $isAgent
-                ? \TaskOrchestrator\Common\Module\ChainExecution\Domain\Enum\ChainStepTypeEnum::agent
-                : \TaskOrchestrator\Common\Module\ChainExecution\Domain\Enum\ChainStepTypeEnum::qualityGate,
+                ? ChainStepTypeEnum::agent
+                : ChainStepTypeEnum::qualityGate,
             role: $role,
             runner: $isAgent ? 'pi' : 'shell',
             tools: null,

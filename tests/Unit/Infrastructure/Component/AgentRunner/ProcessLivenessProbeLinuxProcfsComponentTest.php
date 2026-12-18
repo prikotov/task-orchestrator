@@ -8,13 +8,11 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\{
-    Dto\ProcessLivenessActiveProbeResultDto,
-    Dto\ProcessLivenessInactiveProbeResultDto,
-    Dto\ProcessLivenessSnapshotDto,
-    Dto\ProcessLivenessUnknownProbeResultDto,
-    ProcessLivenessProbeLinuxProcfsComponent,
-};
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\Dto\ProcessLivenessActiveProbeResultDto;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\Dto\ProcessLivenessInactiveProbeResultDto;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\Dto\ProcessLivenessSnapshotDto;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\Dto\ProcessLivenessUnknownProbeResultDto;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Component\ProcessLiveness\ProcessLivenessProbeLinuxProcfsComponent;
 
 #[CoversClass(ProcessLivenessProbeLinuxProcfsComponent::class)]
 final class ProcessLivenessProbeLinuxProcfsComponentTest extends TestCase

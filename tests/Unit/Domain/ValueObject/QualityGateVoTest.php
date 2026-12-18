@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Tests\Unit\Domain\ValueObject;
 
-use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\QualityGateVo;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\QualityGateVo;
 
 #[CoversClass(QualityGateVo::class)]
 final class QualityGateVoTest extends TestCase

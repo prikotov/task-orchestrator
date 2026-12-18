@@ -519,19 +519,19 @@ final class KernelIntegrationTest extends TestCase
      */
     private function isolateEnvVar(string $name, ?string $value): \Closure
     {
-        $hadServer = \array_key_exists($name, $_SERVER);
+        $hadServer = array_key_exists($name, $_SERVER);
         $server = $_SERVER[$name] ?? null;
-        $hadEnv = \array_key_exists($name, $_ENV);
+        $hadEnv = array_key_exists($name, $_ENV);
         $env = $_ENV[$name] ?? null;
-        $getenv = \getenv($name); // false, когда переменная не задана
+        $getenv = getenv($name); // false, когда переменная не задана
 
         if ($value === null) {
             unset($_SERVER[$name], $_ENV[$name]);
-            \putenv($name);
+            putenv($name);
         } else {
             $_SERVER[$name] = $value;
             $_ENV[$name] = $value;
-            \putenv($name . '=' . $value);
+            putenv($name . '=' . $value);
         }
 
         return static function () use ($name, $hadServer, $server, $hadEnv, $env, $getenv): void {
@@ -546,9 +546,9 @@ final class KernelIntegrationTest extends TestCase
                 unset($_ENV[$name]);
             }
             if ($getenv !== false) {
-                \putenv($name . '=' . $getenv);
+                putenv($name . '=' . $getenv);
             } else {
-                \putenv($name);
+                putenv($name);
             }
         };
     }

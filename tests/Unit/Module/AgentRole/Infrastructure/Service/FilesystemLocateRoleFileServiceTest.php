@@ -164,7 +164,7 @@ final class FilesystemLocateRoleFileServiceTest extends TestCase
         file_put_contents($path, '---' . "\n" . 'role: stub' . "\n" . '---' . "\n" . '# stub');
 
         $real = realpath($path);
-        \assert($real !== false);
+        assert($real !== false);
 
         return $real;
     }

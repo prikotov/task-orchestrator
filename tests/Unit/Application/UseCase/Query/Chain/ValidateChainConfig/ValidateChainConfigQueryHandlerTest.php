@@ -15,6 +15,7 @@ use TaskOrchestrator\Common\Module\ChainDefinition\Application\Mapper\ChainConfi
 use TaskOrchestrator\Common\Module\ChainDefinition\Application\UseCase\Query\Chain\ValidateChainConfig\ValidateChainConfigQuery;
 use TaskOrchestrator\Common\Module\ChainDefinition\Application\UseCase\Query\Chain\ValidateChainConfig\ValidateChainConfigQueryHandler;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ChainDefinitionInterface;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainStepTypeEnum;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainTypeEnum;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\ChainNotFoundException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidFixIterationsException;
@@ -219,7 +220,7 @@ final class ValidateChainConfigQueryHandlerTest extends TestCase
         $stepRef = new ReflectionClass(ChainStepVo::class);
         /** @var ChainStepVo $step */
         $step = $stepRef->newInstanceWithoutConstructor();
-        $stepRef->getProperty('type')->setValue($step, \TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainStepTypeEnum::agent);
+        $stepRef->getProperty('type')->setValue($step, ChainStepTypeEnum::agent);
         $stepRef->getProperty('role')->setValue($step, '');
 
         $ref->getProperty('steps')->setValue($instance, [$step]);

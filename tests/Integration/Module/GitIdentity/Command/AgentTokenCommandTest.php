@@ -15,8 +15,8 @@ use TaskOrchestrator\Common\Module\GitIdentity\Application\UseCase\Command\Obtai
 use TaskOrchestrator\Common\Module\GitIdentity\Domain\ValueObject\InstallationIdVo;
 use TaskOrchestrator\Common\Module\GitIdentity\Infrastructure\Service\OpenSslSignJwtTokenService;
 use TaskOrchestrator\Console\Module\GitIdentity\Command\AgentTokenCommand;
-use TaskOrchestrator\Tests\Integration\Module\GitIdentity\Stub\FixedClockService;
 use TaskOrchestrator\Tests\Double\Component\BusTestFactory;
+use TaskOrchestrator\Tests\Integration\Module\GitIdentity\Stub\FixedClockService;
 use TaskOrchestrator\Tests\Integration\Module\GitIdentity\Stub\InMemoryTokenCache;
 use TaskOrchestrator\Tests\Integration\Module\GitIdentity\Stub\StubGitIdentityConfigLoader;
 use TaskOrchestrator\Tests\Integration\Module\GitIdentity\Stub\StubRequestInstallationTokenService;

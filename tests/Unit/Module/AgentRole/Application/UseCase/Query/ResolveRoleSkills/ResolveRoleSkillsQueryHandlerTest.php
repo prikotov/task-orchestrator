@@ -13,9 +13,9 @@ use TaskOrchestrator\Common\Module\AgentRole\Application\UseCase\Query\ResolveRo
 use TaskOrchestrator\Common\Module\AgentRole\Application\UseCase\Query\ResolveRoleSkills\ResolveRoleSkillsQueryHandler;
 use TaskOrchestrator\Common\Module\AgentRole\Domain\Exception\RoleArgumentNotFoundException;
 use TaskOrchestrator\Common\Module\AgentRole\Domain\Service\FormatSkillCatalogServiceInterface;
+use TaskOrchestrator\Common\Module\AgentRole\Domain\Service\LoadRoleFrontmatterServiceInterface;
 use TaskOrchestrator\Common\Module\AgentRole\Domain\Service\ResolveRoleArgumentServiceInterface;
 use TaskOrchestrator\Common\Module\AgentRole\Domain\Service\ResolveRoleSkillsServiceInterface;
-use TaskOrchestrator\Common\Module\AgentRole\Domain\Service\LoadRoleFrontmatterServiceInterface;
 use TaskOrchestrator\Common\Module\AgentRole\Domain\ValueObject\RoleMetadataVo;
 use TaskOrchestrator\Common\Module\AgentRole\Domain\ValueObject\RoleNameVo;
 use TaskOrchestrator\Common\Module\AgentRole\Domain\ValueObject\SkillMetadataVo;
