@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\DynamicLoop\Domain\Exception\DynamicLoopException;
 
 /**
  * Value Object конфигурации dynamic-цикла.
@@ -70,13 +70,13 @@ final readonly class DynamicLoopConfigVo
         ?int $maxTime = null,
     ): self {
         if ($facilitator === '') {
-            throw new InvalidArgumentException(
+            throw new DynamicLoopException(
                 sprintf('Dynamic chain "%s" must specify a facilitator role.', $name),
             );
         }
 
         if (count($participants) === 0) {
-            throw new InvalidArgumentException(
+            throw new DynamicLoopException(
                 sprintf('Dynamic chain "%s" must have at least one participant.', $name),
             );
         }

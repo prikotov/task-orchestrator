@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\DynamicLoop\Domain\Exception\DynamicLoopException;
 
 /**
  * Value Object конфигурации промптов dynamic-цикла.
@@ -33,7 +33,7 @@ final readonly class DynamicLoopPromptConfigVo
             || trim($this->participantAppendPrompt) === ''
             || trim($this->participantUserPrompt) === ''
         ) {
-            throw new InvalidArgumentException('All prompt fields must be non-empty.');
+            throw new DynamicLoopException('All prompt fields must be non-empty.');
         }
     }
 

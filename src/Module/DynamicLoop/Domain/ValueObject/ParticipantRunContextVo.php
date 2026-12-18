@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Exception\DomainExceptionInterface;
+use TaskOrchestrator\Common\Module\DynamicLoop\Domain\Exception\DynamicLoopException;
 
 /**
  * Контекст одного запуска участника в dynamic-цикле.
@@ -31,7 +32,7 @@ final readonly class ParticipantRunContextVo
      * @param DynamicLoopRetryPolicyVo|null $retryPolicy политика transient-retry для шага
      *        (пробрасывается в AgentRunner). null — retry выключен.
      *
-     * @throws InvalidArgumentException если timeout не положительный
+     * @throws DomainExceptionInterface если timeout не положительный
      */
     public function __construct(
         private string $brainstormSystemPrompt,
@@ -47,7 +48,7 @@ final readonly class ParticipantRunContextVo
         private ?DynamicLoopRetryPolicyVo $retryPolicy = null,
     ) {
         if ($this->timeout <= 0) {
-            throw new InvalidArgumentException('Participant run timeout must be positive.');
+            throw new DynamicLoopException('Participant run timeout must be positive.');
         }
     }
 
