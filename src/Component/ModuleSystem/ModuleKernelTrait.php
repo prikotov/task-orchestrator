@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Component\ModuleSystem;
 
-use RuntimeException;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use TaskOrchestrator\Common\Component\ModuleSystem\DependencyInjection\ModuleCompilerPass;
 use TaskOrchestrator\Common\Component\ModuleSystem\DependencyInjection\ModuleServiceRegistrar;
 use TaskOrchestrator\Common\Component\ModuleSystem\DependencyInjection\TwigCompilerPass;
+use TaskOrchestrator\Common\Component\ModuleSystem\Exception\InvalidModuleClassException;
+use TaskOrchestrator\Common\Component\ModuleSystem\Exception\ModuleClassNotFoundException;
 use TaskOrchestrator\Common\Component\ModuleSystem\Extension\TranslationInterface;
 use TaskOrchestrator\Common\Component\ModuleSystem\Extension\TwigInterface;
+use TaskOrchestrator\Common\Exception\ConfigurationExceptionInterface;
 
 /**
  * Поддержка модульной системы в Symfony Kernel.
@@ -35,7 +37,7 @@ trait ModuleKernelTrait
     /**
      * @param array<string, array<string, bool>> $modules реестр модулей (класс => окружения)
      *
-     * @throws RuntimeException если класс модуля не существует или не реализует ModuleInterface
+     * @throws ConfigurationExceptionInterface если класс модуля не существует или не реализует ModuleInterface
      */
     private function registerModules(ContainerBuilder $container, array $modules): void
     {
@@ -45,14 +47,12 @@ trait ModuleKernelTrait
             }
 
             if (!class_exists($class)) {
-                throw new RuntimeException(sprintf('Class %s does not exist', $class));
+                throw new ModuleClassNotFoundException($class);
             }
 
             $module = new $class();
             if (!$module instanceof ModuleInterface) {
-                throw new RuntimeException(
-                    sprintf('Module must implement %s interface', ModuleInterface::class),
-                );
+                throw new InvalidModuleClassException();
             }
 
             // PHAR-safe регистратор сервисов модуля: auto-discovery через

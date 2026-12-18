@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Service\Connectivity;
 
 use Override;
-use RuntimeException;
+use TaskOrchestrator\Common\Exception\ConfigurationExceptionInterface;
+use TaskOrchestrator\Common\Exception\InfrastructureExceptionInterface;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\CommandSlotResolutionFailedException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Service\Connectivity\CommandSlotResolverInterface;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Service\Connectivity\ConnectivityCommandResolverInterface;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\CommandSlotResolutionVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ConnectivityResolvedCommandVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ConnectivityRoleTargetVo;
+use TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Exception\ConnectivityCommandProfileException;
+use TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Exception\TempPromptFileException;
 
 /**
  * Собирает production-like argv (массив аргументов) для проверки запуска роли из chains.yaml.
@@ -27,11 +30,11 @@ use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\Connectivi
  * позиционным аргументом, если слот финального промпта в команде отсутствует.
  *
  * Повтор слота финального промпта — ошибка (CR-3: guard выполняет компонент
- * модуля AgentRunner; здесь — только оборачивание в RuntimeException с
- * контекстом роли): реальные потребители (раннеры, watch-subagent.sh) отклоняют
- * дубль до запуска, валидация не должна одобрять профиль, который молча не
- * запустится. Fail-fast — до создания temp-файлов (probe-фаза: карта слотов и
- * guard по команде без значений).
+ * модуля AgentRunner; здесь — только оборачивание в
+ * ConnectivityCommandProfileException с контекстом роли): реальные потребители
+ * (раннеры, watch-subagent.sh) отклоняют дубль до запуска, валидация не должна
+ * одобрять профиль, который молча не запустится. Fail-fast — до создания
+ * temp-файлов (probe-фаза: карта слотов и guard по команде без значений).
  */
 final readonly class ProductionLikeConnectivityCommandResolverService implements ConnectivityCommandResolverInterface
 {
@@ -50,6 +53,13 @@ PROMPT;
     ) {
     }
 
+    /**
+     * Резолвит команду connectivity-пробы для роли: guard слот-контракта,
+     * temp-файлы промптов, подстановка значений.
+     *
+     * @throws ConfigurationExceptionInterface нарушен слот-контракт командного профиля
+     * @throws InfrastructureExceptionInterface при отказе файловой операции с temp-файлом
+     */
     #[Override]
     public function resolve(ConnectivityRoleTargetVo $target): ConnectivityResolvedCommandVo
     {
@@ -117,13 +127,16 @@ PROMPT;
     }
 
     /**
-     * Резолв слотов с оборачиванием нарушения слот-контракта в RuntimeException
-     * с контекстом роли (CR-3: guard выполняет компонент модуля AgentRunner;
-     * текст, тип и previous сохранены — детали из структурированного исключения).
+     * Резолв слотов с оборачиванием нарушения слот-контракта в
+     * {@see ConnectivityCommandProfileException} с контекстом роли
+     * (CR-3: guard выполняет компонент модуля AgentRunner; текст, детали
+     * и previous сохранены — сообщение формируется из структурированного
+     * исключения). Нарушение детерминировано: невалидный командный профиль
+     * отвергается fail-fast до запуска, категория — конфигурация.
      *
      * @param list<string> $command
      *
-     * @throws RuntimeException нарушен guard-инвариант слот-контракта
+     * @throws ConfigurationExceptionInterface нарушен слот-контракт командного профиля
      */
     private function resolveWithRoleContext(
         ConnectivityRoleTargetVo $target,
@@ -143,20 +156,20 @@ PROMPT;
             );
         } catch (CommandSlotResolutionFailedException $e) {
             if ($e->occurrenceCount !== null) {
-                throw new RuntimeException(sprintf(
+                throw new ConnectivityCommandProfileException(sprintf(
                     'Command of role "%s" contains the %s slot %d times: duplicate user prompt slot '
                     . 'is rejected by real consumers (fail-fast before launch). Keep the slot at most once.',
                     $target->getRoleName(),
                     $e->slotName ?? 'unknown',
                     $e->occurrenceCount,
-                ), previous: $e);
+                ), $e);
             }
 
-            throw new RuntimeException(sprintf(
+            throw new ConnectivityCommandProfileException(sprintf(
                 'Command of role "%s": %s',
                 $target->getRoleName(),
                 $e->getMessage(),
-            ), previous: $e);
+            ), $e);
         }
     }
 
@@ -174,7 +187,7 @@ PROMPT;
     {
         $path = tempnam(sys_get_temp_dir(), sprintf('to-connectivity-%s-', $kind));
         if ($path === false) {
-            throw new RuntimeException(sprintf('Failed to create temporary %s prompt file.', $kind));
+            throw new TempPromptFileException(sprintf('Failed to create temporary %s prompt file.', $kind));
         }
 
         if (file_put_contents($path, $content . PHP_EOL) === false) {
@@ -182,7 +195,7 @@ PROMPT;
                 unlink($path);
             }
 
-            throw new RuntimeException(sprintf('Failed to write temporary %s prompt file: %s', $kind, $path));
+            throw new TempPromptFileException(sprintf('Failed to write temporary %s prompt file: %s', $kind, $path));
         }
 
         return $path;

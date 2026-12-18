@@ -8,8 +8,8 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Service\Chain\ResolveYamlDynamicPromptsServiceInterface;
+use TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Exception\PromptFileReadException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Service\Chain\ResolveYamlDynamicPromptsService;
 
 /**
@@ -19,7 +19,7 @@ use TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Service\Chain\
  * Покрывает: инлайн-тексты, чтение файлов относительно каталога YAML,
  * trim содержимого файла, fail-fast на отсутствующих/пустых ключах и
  * ошибке чтения prompt-файла (file_exists проходит, file_get_contents
- * возвращает false — ветка readFile() с RuntimeException).
+ * возвращает false — ветка readFile() с PromptFileReadException).
  */
 #[CoversClass(ResolveYamlDynamicPromptsService::class)]
 final class ResolveYamlDynamicPromptsServiceTest extends TestCase
@@ -146,7 +146,7 @@ final class ResolveYamlDynamicPromptsServiceTest extends TestCase
         self::assertTrue(stream_wrapper_register(self::UNREADABLE_SCHEME, UnreadablePromptFileStream::class));
 
         try {
-            $this->expectException(RuntimeException::class);
+            $this->expectException(PromptFileReadException::class);
             $this->expectExceptionMessage(
                 sprintf('Failed to read prompt file: %s://dir/prompt.md', self::UNREADABLE_SCHEME),
             );

@@ -6,7 +6,6 @@ namespace TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service;
 
 use Override;
 use Psr\Log\LoggerInterface;
-use RuntimeException;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\Service\AgentRunnerInterface;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\Service\MetricsCollectorInterface;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\Service\RetryingAgentRunnerServiceInterface;
@@ -14,6 +13,7 @@ use TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject\AgentResultVo;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject\AgentRunRequestVo;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject\ErrorClassificationVo;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject\RetryPolicyVo;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Exception\AgentRunErrorException;
 use Throwable;
 
 /**
@@ -78,7 +78,7 @@ final readonly class RetryingAgentRunnerService implements RetryingAgentRunnerSe
                     return $result;
                 }
 
-                $lastThrowable = new RuntimeException(
+                $lastThrowable = new AgentRunErrorException(
                     $result->getErrorMessage() ?? 'Unknown agent error',
                 );
                 $this->recordErrorAndLog($runnerName, $attempt, $lastThrowable);

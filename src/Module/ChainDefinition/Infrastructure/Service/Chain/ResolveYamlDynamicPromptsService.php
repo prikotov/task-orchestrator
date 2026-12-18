@@ -6,8 +6,9 @@ namespace TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Service\
 
 use InvalidArgumentException;
 use Override;
-use RuntimeException;
+use TaskOrchestrator\Common\Exception\InfrastructureExceptionInterface;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Service\Chain\ResolveYamlDynamicPromptsServiceInterface;
+use TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Exception\PromptFileReadException;
 
 /**
  * Реализация резолва prompt-конфигурации dynamic-цепочки из raw YAML
@@ -71,13 +72,15 @@ final readonly class ResolveYamlDynamicPromptsService implements ResolveYamlDyna
 
     /**
      * Читает содержимое файла с проверкой на ошибку чтения.
+     *
+     * @throws InfrastructureExceptionInterface если файл существует, но чтение не удалось
      */
     private function readFile(string $path): string
     {
         $content = file_get_contents($path);
 
         if ($content === false) {
-            throw new RuntimeException(sprintf('Failed to read prompt file: %s', $path));
+            throw new PromptFileReadException($path);
         }
 
         return $content;
