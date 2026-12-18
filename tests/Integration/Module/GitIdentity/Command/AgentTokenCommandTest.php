@@ -199,6 +199,8 @@ final class AgentTokenCommandTest extends TestCase
             $renderJson->invoke($command, $result);
             self::fail('Expected InvalidArgumentException on JSON encoding failure.');
         } catch (\InvalidArgumentException $e) {
+            // Строгий замок: подкласс не должен проходить (инвариант L4/CR-2).
+            self::assertSame(\InvalidArgumentException::class, $e::class);
             self::assertSame('Failed to render JSON output.', $e->getMessage());
             self::assertInstanceOf(JsonException::class, $e->getPrevious());
             // Секрет не просачивается в сообщение исключения.

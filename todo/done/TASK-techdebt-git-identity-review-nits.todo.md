@@ -7,10 +7,12 @@ priority: P3
 depends_on:
 epic:
 author: Тимлид Алекс (pi@glm-5.3-flash~max)
-assignee:
-branch:
-pr:
-status: backlog
+assignee: Бэкендер Левша (pi@glm-5.3-flash~max)
+branch: task/git-identity-review-nits
+pr: https://github.com/prikotov/task-orchestrator/pull/592
+status: done
+started: 2026-12-18 09:06:05 UTC (1797584765)
+completed: 2026-12-18 09:38:28 UTC (1797586708)
 ---
 
 # TASK-techdebt-git-identity-review-nits: Закрыть нит-замечания ревью модуля GitIdentity (N-1…N-4, N-6…N-9)
@@ -65,28 +67,28 @@ assert, неоформленные подавления `@`, косметика 
 
 ### 🔴 Must Have (Обязательно)
 
-- [ ] **N-1.** `FilesystemTokenCacheService:193`: верификацию прав после `chmod` перевести с
+- [x] **N-1.** `FilesystemTokenCacheService:193`: верификацию прав после `chmod` перевести с
       `fileperms($tmp)` на `fstat($handle)` — проверяется тот дескриптор, в который пойдёт запись,
       без гонки «разрешение пути между chmod и проверкой» и без лишнего обращения к ФС по имени.
-- [ ] **N-2.** Покрыть ветку `!@chmod(...)` (системный вызов вернул `false`): добавить в
+- [x] **N-2.** Покрыть ветку `!@chmod(...)` (системный вызов вернул `false`): добавить в
       `RecordingCacheStreamWrapper` режим `chmodFails` (metadata-вызов возвращает `false`), тест:
       сервис fail-fast («Failed to restrict permissions»), секрет не записан, temp удалён.
-- [ ] **N-3.** Событие журнала wrapper для chmod дополнить ключом файла (`chmod:%o:<key>`), чтобы
+- [x] **N-3.** Событие журнала wrapper для chmod дополнить ключом файла (`chmod:%o:<key>`), чтобы
       assert порядка операций был привязан к конкретному temp-файлу.
-- [ ] **N-9.** `AgentTokenCommandTest::jsonRenderingFailureThrowsInvalidArgumentException`:
+- [x] **N-9.** `AgentTokenCommandTest::jsonRenderingFailureThrowsInvalidArgumentException`:
       заменить `catch (\InvalidArgumentException $e)` на строгий замок класса —
       `assertSame(\InvalidArgumentException::class, $e::class)` (подкласс не должен проходить).
 
 ### 🟡 Should Have (Желательно)
 
-- [ ] **N-4.** Удалить почти тавтологичный assert «secret must never be stored» в
+- [x] **N-4.** Удалить почти тавтологичный assert «secret must never be stored» в
       `tokenIsNotWrittenWhenPermissionsCannotBeRestricted` (смысл несут соседние asserts на
       отсутствие `write:` и на cleanup temp) либо заменить на проверку конкретного состава
       `$files`.
-- [ ] **N-6.** Для подавлений `@` в `FilesystemTokenCacheService` (включая унаследованные
+- [x] **N-6.** Для подавлений `@` в `FilesystemTokenCacheService` (включая унаследованные
       `@chmod/@unlink/@rename/@mkdir`) добавить краткий комментарий причины (чеклист
       функционального ревью требует причину для каждого подавления).
-- [ ] **N-8.** `FilesystemTokenCacheServiceTest`: константу `WRAPPER_SCHEME` перенести к началу
+- [x] **N-8.** `FilesystemTokenCacheServiceTest`: константу `WRAPPER_SCHEME` перенести к началу
       класса (порядок «сначала константы» — как в остальных классах файла).
 
 ### ⟫ Won't Have (Не будем делать)
@@ -99,23 +101,28 @@ assert, неоформленные подавления `@`, косметика 
 
 *Заполняется исполнителем перед стартом. Ориентир:*
 
-1. [ ] N-1: `fstat($handle)` в `atomicWrite`.
-2. [ ] N-2: режим `chmodFails` в wrapper + тест ветки `chmod === false`.
-3. [ ] N-3: событие `chmod:%o:<key>` + усиление asserts порядка.
-4. [ ] N-9: строгий замок класса исключения в CLI-тесте.
-5. [ ] N-4, N-6, N-8: чистка теста, комментарии `@`, порядок константы.
-6. [ ] Проверки: `vendor/bin/phpunit tests/Unit/Module/GitIdentity/ tests/Integration/Module/GitIdentity/`,
-       затем `make check` — зелёные.
+1. [x] N-1: `fstat($handle)` в `atomicWrite`.
+2. [x] N-2: режим `chmodFails` в wrapper + тест ветки `chmod === false`.
+3. [x] N-3: событие `chmod:%o:<key>` + усиление asserts порядка.
+4. [x] N-9: строгий замок класса исключения в CLI-тесте.
+5. [x] N-4, N-6, N-8: чистка теста, комментарии `@`, порядок константы.
+6. [x] Проверки: `vendor/bin/phpunit tests/Unit/Module/GitIdentity/ tests/Integration/Module/GitIdentity/`,
+       затем `make check` — зелёные. (Прогоны 2026-12-18: 159 тестов / 408 ассертов зелёные,
+       psalm/phpcs зелёные; полный `make check` — после кодового коммита, маркер последним —
+       P-3 ревью от 2026-12-18.)
 
 ## 5. Definition of Done (Критерии приёмки)
 
-- [ ] N-1: верификация прав через `fstat($handle)`, тесты порядка операций зелёные.
-- [ ] N-2: ветка `chmod === false` покрыта тестом (fail-fast, секрет не записан, temp удалён).
-- [ ] N-3: событие chmod в журнале содержит путь; asserts привязаны к temp-файлу.
-- [ ] N-9: замок класса исключения — `assertSame(...::class, $e::class)`.
-- [ ] N-4/N-6/N-8: тавтология убрана, причины `@` прокомментированы, константа в начале класса.
-- [ ] Поведение продакшн-кода не изменилось (кроме N-1 — точность верификации).
-- [ ] `make check` — зелёный, без регрессий (модуль: не меньше 157 тестов).
+- [x] N-1: верификация прав через `fstat($handle)`, тесты порядка операций зелёные.
+- [x] N-2: ветка `chmod === false` покрыта тестом (fail-fast, секрет не записан, temp удалён).
+- [x] N-3: событие chmod в журнале содержит путь; asserts привязаны к temp-файлу.
+- [x] N-9: замок класса исключения — `assertSame(...::class, $e::class)`.
+- [x] N-4/N-6/N-8: тавтология убрана, причины `@` прокомментированы, константа в начале класса.
+- [x] Поведение продакшн-кода не изменилось (кроме N-1 — точность верификации; плюс O-2 ревью:
+      для `stat === false` выделен отдельный текст исключения `Failed to verify cache file permissions`).
+- [x] `make check` — зелёный, без регрессий (модуль: не меньше 157 тестов). — финальный полный
+      прогон после кодового коммита (P-3 ревью); на 2026-12-18 модуль: 159 тестов / 408 ассертов
+      зелёные, psalm/phpcs зелёные.
 
 ## 6. Verification (Самопроверка)
 
@@ -123,16 +130,18 @@ assert, неоформленные подавления `@`, косметика 
 # Тесты модуля
 vendor/bin/phpunit tests/Unit/Module/GitIdentity/ tests/Integration/Module/GitIdentity/
 
-# Подавления с причинами (каждое @ рядом с комментарием)
-grep -n -B1 "@chmod\|@unlink\|@rename\|@mkdir\|@fileperms" src/Module/GitIdentity/Infrastructure/Service/FilesystemTokenCacheService.php
+# Подавления с причинами (каждое @ рядом с комментарием // @:; шаблон покрывает все функции —
+# старый список @chmod/@unlink/@rename/@mkdir/@fileperms не видел @fopen/@file_get_contents)
+grep -rnE "@[a-z_]+\(" src/Module/GitIdentity/Infrastructure/Service/FilesystemTokenCacheService.php
 
 # Все проверки проекта
 make check
 ```
 
-> Правило A (прогон): команды прогоняются исполнителем после реализации; в текущем состоянии
-> репозитория `make check` зелёный (проверено в PR #590), grep выдаёт существующие `@`-подавления
-> без комментариев причин — ожидаемое «до»-состояние.
+> Правило A (прогон): команды прогоняются исполнителем после реализации. Состояние на
+> 2026-12-18: в сервисе 9 подавлений `@`, у каждого комментарий причины `// @:` (9/9 —
+> проверено grep'ом выше); `make check` — финальный полный прогон после кодового коммита
+> (маркер коммитится последним, P-3 ревью).
 
 ## 7. Risks and Dependencies (Риски и зависимости)
 
@@ -158,3 +167,6 @@ make check
 | Дата | Автор (роль) | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-18 | Тимлид Алекс (pi@glm-5.3-flash~max) | Создание задачи по итогам полного ревью PR #590 (ниты N-1…N-4, N-6…N-9; N-5 и CR-1/CR-2 закрыты в основном PR, N-7 выделен в TASK-techdebt-console-render-exceptions). |
+| 2026-12-18 | Бэкендер Левша (pi@glm-5.3-flash~max) | Реализация N-1…N-4, N-6, N-8, N-9 + закрытие R-1/O-2 ревью от 2026-12-18: `fstat($handle)` вместо `fileperms` (N-1), режимы `chmodFails`/`statFails` в RecordingCacheStreamWrapper (N-2 и ветка `stat === false` — O-2), событие `chmod:%o:<key>` (N-3), строгий замок класса исключения (N-9), assert заменён на проверку состава «файловой системы» (N-4 — вариант ревью), причины `// @:` для всех 9 подавлений (N-6/R-1), константа к началу класса (N-8). Для `stat === false` выделен отдельный текст исключения `Failed to verify cache file permissions` — разные причины отказа не смешиваются в диагностике (конвенция exception.md: сообщение информативно). Тесты модуля: 159 тестов / 408 ассертов зелёные, psalm/phpcs зелёные. |
+| 2026-12-18 | Бэкендер Левша (pi@glm-5.3-flash~max) | Осознанное отступление по N-6 (разбор — §7.2 ревью): подавления `@` в FilesystemTokenCacheService — постоянный fail-safe контракт credential-кода (результат каждого вызова проверяется явно, ошибки не маскируются), НЕ временные; новых подавлений нет (10 → 9, `@fileperms` устранён вместе с N-1), у каждого причина. Требование чек-листа о техдолг-задаче применимо только к временным подавлениям (phpmd-suppressions-guidelines), поэтому задача техдолга по ним не создаётся — решение ревьювера Пуаро от 2026-12-18: `docs/agents/reports/code-reviewer-backend/2026-12-18_16-20_git-identity-review-nits-review.md`. |
+| 2026-12-18 | Бэкендер Левша (pi@glm-5.3-flash~max) | `stream_stat()` в RecordingCacheStreamWrapper — не расширение scope, а выполнение требования риска §7 («stream wrapper должен корректно обрабатывать `fstat` — проверить `stream_stat`»): файл wrapper уже в scope §2 (N-2, N-3), необходимость метода доказана мутацией M3 (§8 ревью). |

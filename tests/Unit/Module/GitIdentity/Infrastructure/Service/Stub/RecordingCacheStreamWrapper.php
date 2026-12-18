@@ -15,6 +15,12 @@ namespace TaskOrchestrator\Tests\Unit\Module\GitIdentity\Infrastructure\Service\
  * Режим `applyChmod = false` имитирует файловую систему, где chmod не
  * изменяет фактические права (вызов успешен, состояние нет): сервис обязан
  * отказаться писать секрет.
+ * Режим `chmodFails = true` имитирует сбой системного вызова chmod
+ * (stream_metadata возвращает false): сервис обязан уйти в fail-fast
+ * до записи секрета.
+ * Режим `statFails = true` имитирует отказ чтения метаданных открытого
+ * файла (stream_stat возвращает false): сервис не может проверить права
+ * дескриптора и обязан уйти в fail-fast до записи секрета.
  */
 final class RecordingCacheStreamWrapper
 {
@@ -29,17 +35,28 @@ final class RecordingCacheStreamWrapper
     /** Применять ли chmod к состоянию (false — chmod фиксируется, но не действует). */
     private static bool $applyChmod = true;
 
+    /** Возвращать ли false из stream_metadata на chmod (имитация сбоя системного вызова). */
+    private static bool $chmodFails = false;
+
+    /** Возвращать ли false из stream_stat на fstat (имитация отказа чтения метаданных). */
+    private static bool $statFails = false;
+
     public $context;
 
     private string $currentKey = '';
 
     private int $position = 0;
 
-    public static function reset(bool $applyChmod = true): void
-    {
+    public static function reset(
+        bool $applyChmod = true,
+        bool $chmodFails = false,
+        bool $statFails = false,
+    ): void {
         self::$events = [];
         self::$files = [];
         self::$applyChmod = $applyChmod;
+        self::$chmodFails = $chmodFails;
+        self::$statFails = $statFails;
     }
 
     /** @return list<string> */
@@ -122,12 +139,28 @@ final class RecordingCacheStreamWrapper
         self::$events[] = 'close';
     }
 
+    /**
+     * Информация об открытом файле: вызывается fstat() на дескрипторе
+     * (в отличие от url_stat(), работающего по пути).
+     */
+    public function stream_stat(): array|false
+    {
+        if (self::$statFails) {
+            return false;
+        }
+
+        return isset(self::$files[$this->currentKey]) ? self::statFor($this->currentKey) : false;
+    }
+
     public function stream_metadata(string $path, int $option, mixed $value): bool
     {
         if ($option !== STREAM_META_ACCESS) {
             return false;
         }
-        self::$events[] = sprintf('chmod:%o', $value);
+        self::$events[] = sprintf('chmod:%o:%s', $value, $this->key($path));
+        if (self::$chmodFails) {
+            return false;
+        }
         if (self::$applyChmod && isset(self::$files[$this->key($path)])) {
             self::$files[$this->key($path)]['mode'] = 0o100000 | $value;
         }
