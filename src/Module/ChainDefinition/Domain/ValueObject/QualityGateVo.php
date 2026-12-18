@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 
 /**
  * Value Object описания quality gate для шага цепочки.
@@ -25,11 +25,11 @@ final readonly class QualityGateVo
         private int $timeoutSeconds = 120,
     ) {
         if (trim($command) === '') {
-            throw new InvalidArgumentException('QualityGateVo::command must not be empty.');
+            throw new InvalidChainDefinitionException('QualityGateVo::command must not be empty.');
         }
 
         if (trim($label) === '') {
-            throw new InvalidArgumentException('QualityGateVo::label must not be empty.');
+            throw new InvalidChainDefinitionException('QualityGateVo::label must not be empty.');
         }
     }
 

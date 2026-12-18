@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 
 /**
  * Resolved command (разрешённая команда) проверки запуска ролей из chains.yaml с production-like argv.
@@ -21,21 +21,21 @@ final readonly class ConnectivityResolvedCommandVo
         private array $cleanupPaths = [],
     ) {
         if (trim($this->roleName) === '') {
-            throw new InvalidArgumentException('Connectivity resolved command role name must not be empty.');
+            throw new InvalidChainDefinitionException('Connectivity resolved command role name must not be empty.');
         }
 
         if ($this->command === []) {
-            throw new InvalidArgumentException(sprintf('Role "%s" resolved command must not be empty.', $this->roleName));
+            throw new InvalidChainDefinitionException(sprintf('Role "%s" resolved command must not be empty.', $this->roleName));
         }
 
         $executable = $this->command[0];
         if ($executable === '') {
-            throw new InvalidArgumentException(sprintf('Role "%s" resolved command executable must not be empty.', $this->roleName));
+            throw new InvalidChainDefinitionException(sprintf('Role "%s" resolved command executable must not be empty.', $this->roleName));
         }
 
         foreach ($this->cleanupPaths as $path) {
             if ($path === '') {
-                throw new InvalidArgumentException(sprintf('Role "%s" cleanup path must not be empty.', $this->roleName));
+                throw new InvalidChainDefinitionException(sprintf('Role "%s" cleanup path must not be empty.', $this->roleName));
             }
         }
     }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 
 
 
@@ -32,11 +32,11 @@ final readonly class BudgetVo
         private array $perRoleBudgets = [],
     ) {
         if ($maxCostTotal !== null && $maxCostTotal < 0.0) {
-            throw new InvalidArgumentException('maxCostTotal must be >= 0 or null.');
+            throw new InvalidChainDefinitionException('maxCostTotal must be >= 0 or null.');
         }
 
         if ($maxCostPerStep !== null && $maxCostPerStep < 0.0) {
-            throw new InvalidArgumentException('maxCostPerStep must be >= 0 or null.');
+            throw new InvalidChainDefinitionException('maxCostPerStep must be >= 0 or null.');
         }
     }
 
