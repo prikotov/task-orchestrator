@@ -7,7 +7,7 @@ priority: P3
 depends_on:
 epic:
 author: Тимлид Алекс (pi@glm-5.3-flash~max)
-assignee: Бэкендер Тони (pi@deepseek-v4.1-flash-1214~high)
+assignee: Бэкендер Тони (pi@glm-5.3-flash~high)
 branch: task/techdebt-console-render-exceptions
 pr: https://github.com/prikotov/task-orchestrator/pull/594
 status: done
@@ -198,4 +198,4 @@ make check
 | Дата | Автор (роль) | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-18 | Тимлид Алекс (pi@glm-5.3-flash~max) | Создание задачи по итогам полного ревью PR #590 (замечание N-7, близнец L4). |
-| 2026-12-18 | Бэкендер Тони (pi@deepseek-v4.1-flash-1214~high) | Reverse Briefing; R1–R3, S1, S2 выполнены: обе замены на голый `\InvalidArgumentException`, тест-замки в `RoleSkillsCommandTest` и `InstallBecomeRoleServiceTest`; `make check` зелёный. |
+| 2026-12-18 | Бэкендер Тони (pi@glm-5.3-flash~high) | Reverse Briefing; R1–R3, S1, S2 выполнены: обе замены на голый `\InvalidArgumentException`, тест-замки в `RoleSkillsCommandTest` и `InstallBecomeRoleServiceTest`; `make check` зелёный. |
