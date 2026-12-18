@@ -175,6 +175,9 @@ final class RoleSkillsCommand extends Command
         }
     }
 
+    /**
+     * @throws \InvalidArgumentException при невозможности сериализации вывода.
+     */
     private function renderJson(ResolveRoleSkillsResultDto $result): string
     {
         try {
@@ -195,7 +198,11 @@ final class RoleSkillsCommand extends Command
                 JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
             );
         } catch (JsonException $e) {
-            throw new \RuntimeException('Failed to render JSON output.', 0, $e);
+            // Внутренний инвариант Presentation: кодирование скалярных данных
+            // не должно падать; по конвенциям (exception.md, console-command.md)
+            // бросается \InvalidArgumentException — без подкласса и без catch,
+            // исключение доходит до обработчика как сигнал дефекта кода.
+            throw new \InvalidArgumentException('Failed to render JSON output.', 0, $e);
         }
     }
 }
