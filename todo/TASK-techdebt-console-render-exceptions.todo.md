@@ -7,10 +7,11 @@ priority: P3
 depends_on:
 epic:
 author: Тимлид Алекс (pi@glm-5.3-flash~max)
-assignee:
-branch:
+assignee: Бэкендер Тони (pi@deepseek-v4.1-flash-1214~high)
+branch: task/techdebt-console-render-exceptions
 pr:
-status: backlog
+status: in_progress
+started: 2026-12-18 12:43:17 UTC (1797597797)
 ---
 
 # TASK-techdebt-console-render-exceptions: Убрать голые `\RuntimeException` в Console-рендеринге (близнец L4)
