@@ -7,10 +7,10 @@ priority: P3
 depends_on:
 epic:
 author: Тимлид Алекс (pi)
-assignee:
-branch:
+assignee: Бэкендер Левша (pi)
+branch: task/git-identity-hardening
 pr:
-status: backlog
+status: in_progress
 ---
 
 # TASK-techdebt-git-identity-hardening: Усиление безопасности и стиля модуля GitIdentity
