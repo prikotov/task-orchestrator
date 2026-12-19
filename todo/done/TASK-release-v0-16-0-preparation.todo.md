@@ -3,7 +3,7 @@ type: chore
 created: 2026-12-19 11:05:42 UTC (1797678342)
 due: 
 started: 2026-12-19 11:23:18 UTC (1797679398)
-completed: 
+completed: 2026-12-19 11:48:11 UTC (1797680891)
 cancelled: 
 value: V2
 complexity: C2
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: release/0.16.0
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/600
+status: done
 ---
 
 # TASK-release-v0-16-0-preparation: Подготовить релиз v0.16.0
@@ -54,8 +54,8 @@ status: in_progress
 - [x] Версия `0.16.0` (minor): в диапазоне `v0.15.1..HEAD` есть `feat` и несовместимые изменения (breaking → minor для 0.x по SemVer).
 - [x] `CHANGELOG.md`: секция `[0.16.0] - 2026-12-19` с compare-ссылкой `v0.15.1...v0.16.0`, короткой summary-строкой, явной фиксацией несовместимости и категориями; состав сверен с `git log v0.15.1..HEAD` — `feat`/`fix`/breaking не потеряны (добавлены отсутствовавшие в `[Unreleased]` #486, #487, #530, #533/#534, #539, #543, #547, #558–#560, #561–#564, #582, #584, #590/#592 и агрегированные обновления зависимостей).
 - [x] `docs/releases/v0.16.0/release-plan.md` по шаблону `docs/git-workflow/templates/release-plan.template.md`.
-- [x] Предрелизные проверки зелёные: `composer validate --strict`, `vendor/bin/phpunit`, `vendor/bin/psalm`, `vendor/bin/deptrac`, `make phar-smoke PHAR_EXPECTED_VERSION=dev`, `make phar-e2e` (все зелёные, Box доступен — [отчёт о подготовке](../docs/agents/reports/system-analyst/2026-12-19_18-17_release-v0-16-0-preparation.md)).
-- [ ] PR `release/0.16.0` → `main` создан (метка агента, CI), задача переведена в `done` до апрува.
+- [x] Предрелизные проверки зелёные: `composer validate --strict`, `vendor/bin/phpunit`, `vendor/bin/psalm`, `vendor/bin/deptrac`, `make phar-smoke PHAR_EXPECTED_VERSION=dev`, `make phar-e2e` (все зелёные, Box доступен — [отчёт о подготовке](../../docs/agents/reports/system-analyst/2026-12-19_18-17_release-v0-16-0-preparation.md)).
+- [x] PR `release/0.16.0` → `main` создан (метка агента, CI), задача переведена в `done` до апрува: https://github.com/prikotov/task-orchestrator/pull/600
 ### ⚫ Won't Have (Не будем делать)
 - Изменение кода в `src/` и `tests/`, слияние PR и публикация тега в рамках подготовки, правка опубликованных тегов.
 
@@ -64,13 +64,13 @@ status: in_progress
 2. [x] Вырезать секцию `[0.16.0]` из `[Unreleased]` в `CHANGELOG.md` со сверкой состава диапазона.
 3. [x] Создать `docs/releases/v0.16.0/release-plan.md`.
 4. [x] Прогнать предрелизные проверки.
-5. [ ] Создать PR `release/0.16.0` → `main`.
+5. [x] Создать PR `release/0.16.0` → `main` — https://github.com/prikotov/task-orchestrator/pull/600.
 
 ## 5. Критерии приёмки (Definition of Done)
 - [x] `CHANGELOG.md` содержит секцию `[0.16.0] - 2026-12-19`; состав `feat`/`fix`/breaking соответствует диапазону `v0.15.1..HEAD`; секция `[Unreleased]` удалена (пустая) по принятому образцу.
 - [x] `docs/releases/v0.16.0/release-plan.md` содержит метаданные, состав, риски и несовместимость (с действиями для потребителей), порядок публикации, проверки до/после публикации, действия при проблеме.
 - [x] Предрелизные проверки зелёные (composer validate --strict, phpunit, psalm, deptrac, phar-smoke, phar-e2e).
-- [ ] PR `release/0.16.0` → `main` создан и ждёт апрува владельца.
+- [x] PR `release/0.16.0` → `main` создан и ждёт апрува владельца: https://github.com/prikotov/task-orchestrator/pull/600.
 
 ## 6. Самопроверка (Verification)
 ```bash
@@ -89,9 +89,9 @@ php vendor/bin/todo-md validate
 - Зависимость: слияние PR и публикация тега — только по явному подтверждению владельца; до апрува задача остаётся в `in_progress`/`review`.
 
 ## 8. Источники (Sources)
-- [x] [RELEASE-POLICY.md](../docs/releases/RELEASE-POLICY.md)
-- [x] [release.md](../docs/git-workflow/release.md)
-- [x] Образцы прошлых релизов: [release-plan.md v0.15.1](../docs/releases/v0.15.1/release-plan.md), задача `todo/done/TASK-release-v0-14-1-preparation.todo.md`
+- [x] [RELEASE-POLICY.md](../../docs/releases/RELEASE-POLICY.md)
+- [x] [release.md](../../docs/git-workflow/release.md)
+- [x] Образцы прошлых релизов: [release-plan.md v0.15.1](../../docs/releases/v0.15.1/release-plan.md), задача `todo/done/TASK-release-v0-14-1-preparation.todo.md`
 
 ## 9. Комментарии (Comments)
 
