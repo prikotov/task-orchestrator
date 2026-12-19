@@ -7,7 +7,7 @@ namespace TaskOrchestrator\Tests\Unit\Infrastructure\Service\Chain;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
+use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Exception\InvalidSessionDataException;
 use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Service\ChainSessionLogger;
 use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Service\ChainSessionWriter;
 
@@ -54,7 +54,7 @@ final class ChainSessionWriterResumeComplexityTest extends TestCase
         file_put_contents($jsonPath, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
         // Assert: resume без complexity падает, C3 по умолчанию не подставляется
-        $this->expectException(RuntimeException::class);
+        $this->expectException(InvalidSessionDataException::class);
         $this->expectExceptionMessage('Invalid complexity value in session.json of ' . $sessionDir . ': expected integer 0-5 (C0-C5).');
 
         // Act

@@ -7,8 +7,8 @@ namespace TaskOrchestrator\Tests\Unit\Infrastructure\Service\Chain;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 use TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject\DynamicRoundResultVo;
+use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Exception\AuditLogException;
 use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Service\JsonlAuditLogger;
 use const JSON_THROW_ON_ERROR;
 
@@ -230,15 +230,15 @@ final class JsonlAuditLoggerTest extends TestCase
     }
 
     #[Test]
-    public function throwsRuntimeExceptionWhenDirectoryNotWritable(): void
+    public function throwsAuditLogExceptionWhenDirectoryNotWritable(): void
     {
         $logger = new JsonlAuditLogger('/proc/impossible/path/audit.jsonl');
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AuditLogException::class);
         $this->expectExceptionMessage('Unable to create audit log directory');
 
         // Without the @ operator (forbidden by PHPMD), mkdir() emits a benign
-        // E_WARNING on the unwritable path before the fail-fast RuntimeException
+        // E_WARNING on the unwritable path before the fail-fast AuditLogException
         // is thrown; suppress it for the duration of this assertion.
         set_error_handler(static fn (): bool => true);
 

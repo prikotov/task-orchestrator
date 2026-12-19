@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Service;
 
 use DateTimeImmutable;
-use RuntimeException;
+use TaskOrchestrator\Common\Exception\InfrastructureExceptionInterface;
 use TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject\DynamicLoopBudgetVo;
 use TaskOrchestrator\Common\Module\DynamicLoop\Domain\ValueObject\DynamicLoopSessionStateVo;
+use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Exception\InvalidSessionDataException;
+use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Exception\NoActiveSessionException;
+use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Exception\SessionNotFoundException;
 
 /**
  * Запись событий сессии оркестрации.
@@ -55,6 +58,8 @@ final class ChainSessionWriter
      * удаление любого сброса ниже роняет ChainSessionWriterStateResetTest.
      *
      * @param list<string> $participants
+     *
+     * @throws InfrastructureExceptionInterface при отказе файловой операции
      */
     public function startSession(string $chainName, string $topic, string $facilitator, array $participants, int $maxRounds, int $complexity): string
     {
@@ -86,6 +91,8 @@ final class ChainSessionWriter
      *
      * Модельные поля и кэш-токены попадают в session.json; null/0 — отсутствие
      * данных (раннер их не сообщил), при resume старых сессий читаются как «н/д».
+     *
+     * @throws InfrastructureExceptionInterface при отказе файловой операции
      */
     public function logRound(
         int $step,
@@ -144,6 +151,11 @@ final class ChainSessionWriter
         $this->roundFiles[$step] = $roundData;
     }
 
+    /**
+     * Завершает активную сессию (session.json → completed, result.md).
+     *
+     * @throws InfrastructureExceptionInterface при отказе файловой операции
+     */
     public function completeSession(?string $synthesis, float $totalTime, int $totalInputTokens, int $totalOutputTokens, float $totalCost, int $totalSteps, string $reason = 'facilitator_done'): void
     {
         $this->assertActiveSession();
@@ -156,6 +168,11 @@ final class ChainSessionWriter
         ));
     }
 
+    /**
+     * Сохраняет бюджет сессии в session.json (если сессия активна).
+     *
+     * @throws InfrastructureExceptionInterface при отказе файловой операции
+     */
     public function setBudget(?DynamicLoopBudgetVo $budget): void
     {
         $this->budget = $budget;
@@ -164,6 +181,13 @@ final class ChainSessionWriter
         }
     }
 
+    /**
+     * Помечает сессию прерванной (session.json → interrupted, result.md).
+     *
+     * Без активной сессии — no-op (возврат без записи).
+     *
+     * @throws InfrastructureExceptionInterface при отказе файловой операции
+     */
     public function interruptSession(string $reason = ''): void
     {
         if ($this->currentSessionDir === null) {
@@ -204,18 +228,19 @@ final class ChainSessionWriter
      * Обязательные system/user/role приводятся к объявленной форме string:
      * не-строка (включая null) эквивалентна отсутствию ключа — fallback ''.
      *
-     * @throws RuntimeException если каталог не найден или session.json повреждён
+     * @throws InfrastructureExceptionInterface если каталог не найден,
+     *         session.json повреждён или отказала файловая операция
      */
     public function resumeSession(string $sessionDir): void
     {
         if (!is_dir($sessionDir)) {
-            throw new RuntimeException(sprintf('Session directory not found: %s', $sessionDir));
+            throw new SessionNotFoundException($sessionDir);
         }
         $real = realpath($sessionDir);
         $this->currentSessionDir = $real !== false ? $real : $sessionDir;
         $data = json_decode($this->storage->readFile($this->currentSessionDir . '/session.json'), true);
         if ($data === null) {
-            throw new RuntimeException(sprintf('Invalid session.json in %s', $sessionDir));
+            throw new InvalidSessionDataException(sprintf('Invalid session.json in %s', $sessionDir));
         }
         $this->chainName = $data['chain'] ?? '';
         $this->facilitator = $data['facilitator'] ?? '';
@@ -229,7 +254,7 @@ final class ChainSessionWriter
         $this->budget = isset($data['budget']) && is_array($data['budget']) ? DynamicLoopBudgetVo::createFromArray($data['budget']) : null;
         $complexity = $data['complexity'] ?? null;
         if (!is_int($complexity) || $complexity < 0 || $complexity > 5) {
-            throw new RuntimeException(sprintf(
+            throw new InvalidSessionDataException(sprintf(
                 'Invalid complexity value in session.json of %s: expected integer 0-5 (C0-C5).',
                 $sessionDir,
             ));
@@ -245,6 +270,11 @@ final class ChainSessionWriter
         );
     }
 
+    /**
+     * Записывает context-файл активной сессии.
+     *
+     * @throws InfrastructureExceptionInterface если сессия не активна или отказала файловая операция
+     */
     public function writeContextFile(string $name, string $content): string
     {
         $this->assertActiveSession();
@@ -253,6 +283,11 @@ final class ChainSessionWriter
         return $this->currentSessionDir . '/' . $name;
     }
 
+    /**
+     * Записывает prompt-файл шага активной сессии.
+     *
+     * @throws InfrastructureExceptionInterface если сессия не активна или отказала файловая операция
+     */
     public function writePromptFile(int $step, int $round, string $role, string $content, string $suffix): string
     {
         $this->assertActiveSession();
@@ -271,6 +306,8 @@ final class ChainSessionWriter
      * восстанавливает записанное значение лишь до ближайшего logInvocation().
      *
      * @param array<string, mixed> $invocation
+     *
+     * @throws InfrastructureExceptionInterface при отказе файловой операции
      */
     public function logInvocation(array $invocation): void
     {
@@ -280,6 +317,11 @@ final class ChainSessionWriter
         }
     }
 
+    /**
+     * Обновляет счётчик завершённых шагов в session.json (если сессия активна).
+     *
+     * @throws InfrastructureExceptionInterface при отказе файловой операции
+     */
     public function updateSessionState(int $completedRounds): void
     {
         if ($this->currentSessionDir !== null) {
@@ -303,7 +345,7 @@ final class ChainSessionWriter
     private function assertActiveSession(): void
     {
         if ($this->currentSessionDir === null) {
-            throw new RuntimeException('No active session. Call startSession() first.');
+            throw new NoActiveSessionException();
         }
     }
 
@@ -394,7 +436,7 @@ final class ChainSessionWriter
     private function writeSessionJson(string $status, int $completedSteps, string $reason = ''): void
     {
         if ($this->complexity === null) {
-            throw new RuntimeException('No active session. Call startSession() first.');
+            throw new NoActiveSessionException();
         }
 
         $now = (new DateTimeImmutable('now'))->format('Y-m-d\TH:i:sP');
