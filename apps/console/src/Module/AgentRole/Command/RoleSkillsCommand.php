@@ -13,8 +13,8 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use TaskOrchestrator\Common\Module\AgentRole\Application\Dto\SkillDto;
 use TaskOrchestrator\Common\Component\QueryBus\QueryBusComponentInterface;
+use TaskOrchestrator\Common\Module\AgentRole\Application\Dto\SkillDto;
 use TaskOrchestrator\Common\Module\AgentRole\Application\Exception\ResolveRoleSkillsFailedException;
 use TaskOrchestrator\Common\Module\AgentRole\Application\UseCase\Query\ResolveRoleSkills\ResolveRoleSkillsQuery;
 use TaskOrchestrator\Common\Module\AgentRole\Application\UseCase\Query\ResolveRoleSkills\ResolveRoleSkillsResultDto;
@@ -133,7 +133,7 @@ final class RoleSkillsCommand extends Command
             $bases[] = $cwd;
         }
 
-        if (\is_string($logicalPwd) && $logicalPwd !== '') {
+        if (is_string($logicalPwd) && $logicalPwd !== '') {
             $bases[] = $logicalPwd;
         }
 
