@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\AgentRunner\Domain\ValueObject;
 
+use TaskOrchestrator\Common\Exception\DomainExceptionInterface;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\Enum\CommandProfileSlotEnum;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\Enum\SlotResolvePolicyEnum;
 use TaskOrchestrator\Common\Module\AgentRunner\Domain\Exception\InvalidCommandProfileException;
@@ -113,7 +114,7 @@ final readonly class CommandProfileVo
      *
      * @return list<string> команда после подстановки всех вхождений всех слотов
      *
-     * @throws InvalidCommandProfileException нарушен guard-инвариант политики
+     * @throws DomainExceptionInterface нарушен guard-инвариант политики
      */
     public function resolveSlots(CommandProfileSlotValuesVo $values, SlotResolvePolicyEnum $policy): array
     {
@@ -142,7 +143,7 @@ final readonly class CommandProfileVo
      * Guard-инварианты внутри сценария: повтор `@user-prompt` и слот без
      * резолвнутого значения (strict) — fail-fast до сборки.
      *
-     * @throws InvalidCommandProfileException нарушен guard-инвариант strict-политики
+     * @throws DomainExceptionInterface нарушен guard-инвариант strict-политики
      */
     public function buildResolvePlan(CommandProfileSlotValuesVo $values): CommandProfileResolvePlanVo
     {
@@ -181,7 +182,7 @@ final readonly class CommandProfileVo
      *
      * @return list<string> команда после доставки всех переданных значений
      *
-     * @throws InvalidCommandProfileException повтор `@user-prompt`, неизвестный runner
+     * @throws DomainExceptionInterface повтор `@user-prompt`, неизвестный runner
      *         или доставка парой недоставляемого слота
      */
     public function resolveSlotsEnsuringDelivery(CommandProfileSlotValuesVo $values, string $runnerName): array
@@ -229,7 +230,7 @@ final readonly class CommandProfileVo
      * слота в одном элементе — тоже дубль). Скан — по авторскому профилю,
      * до любых подстановок.
      *
-     * @throws InvalidCommandProfileException слот встречается более одного раза
+     * @throws DomainExceptionInterface слот встречается более одного раза
      *
      * @return int число вхождений слота в авторском профиле (1 — после успешной проверки)
      */
@@ -248,7 +249,7 @@ final readonly class CommandProfileVo
      * Fail-fast на слот без резолвнутого значения: литерал слота не уходит в CLI
      * (раннер получил бы, например, `--system-prompt '@system-prompt'`).
      *
-     * @throws InvalidCommandProfileException слот присутствует в профиле, но значение не резолвнуто
+     * @throws DomainExceptionInterface слот присутствует в профиле, но значение не резолвнуто
      */
     private function assertSlotsResolvable(CommandProfileSlotValuesVo $values): CommandProfileSlotValuesVo
     {
@@ -361,7 +362,7 @@ final readonly class CommandProfileVo
      * append-слот при codex — сырым содержимым, TOML-экранируется внутри
      * модуля; при pi и для остальных слотов значения проходят как есть.
      *
-     * @throws InvalidCommandProfileException неизвестный runner
+     * @throws DomainExceptionInterface неизвестный runner
      */
     private function prepareValuesForRunner(CommandProfileSlotValuesVo $values, string $runnerName): CommandProfileSlotValuesVo
     {
@@ -391,7 +392,7 @@ final readonly class CommandProfileVo
      *
      * @return list<string>
      *
-     * @throws InvalidCommandProfileException неизвестный runner или недоставляемый слот
+     * @throws DomainExceptionInterface неизвестный runner или недоставляемый слот
      */
     private function buildDeliveryPair(CommandProfileSlotEnum $slot, string $value, string $runnerName): array
     {

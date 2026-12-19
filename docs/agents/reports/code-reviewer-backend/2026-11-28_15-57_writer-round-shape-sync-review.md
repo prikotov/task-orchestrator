@@ -36,7 +36,7 @@
 | [tests/Unit/Infrastructure/Service/Chain/ChainSessionWriterParticipantMetricsTest.php](../../../../tests/Unit/Infrastructure/Service/Chain/ChainSessionWriterParticipantMetricsTest.php) | `:231–232` — комментарий + `assertArrayNotHasKey('invocation', $round)` | Обратная совместимость старой записи (DS §5, «при желании усилить») | ✅ |
 | [todo/TASK-techdebt-writer-round-shape-drift.todo.md](../../../../todo/done/TASK-techdebt-writer-round-shape-drift.todo.md) | План п.3–5 `[x]`, запись в Истории изменений | След реализации | 🟡 неполно — CR-1 |
 | [docs/agents/team-retro/2026-11-28_11-27-getroundfiles-contract-task.md](../../team-retro/2026-11-28_11-27-getroundfiles-contract-task.md) | `:65` — ссылка `todo/backlog/…` → `todo/…` | Починка битой ссылки, обнаруженной в DS §7 | ✅ правомерно, но требует повтора после done-переноса (CR-2) |
-| [.make-check.json](../../../../.make-check.json) | 1 строка | Маркер локального `make check` (`commit` = `c8002e98`) | 🟡 штатный артефакт, требует перегенерации (CR-2) |
+| `.make-check.json` | 1 строка | Маркер локального `make check` (`commit` = `c8002e98`) | 🟡 штатный артефакт, требует перегенерации (CR-2) |
 
 Ветка создана от актуального `main` (`git merge-base HEAD main` = `61313645` = `origin/main`), в ней 2 docs-коммита. Признаков стекового PR нет. Секретов и посторонних файлов нет: `grep` по diff на `ghs_*`, `PRIVATE KEY`, `password`, `secret` — пусто; `git diff --check` — чисто.
 
@@ -225,7 +225,7 @@
 
 ### 🟡 CR-2 (обязательно до PR). Порядок финализации: `done` → ссылка в ретро на `todo/done/` → `make check` → маркер последним коммитом
 
-**Файлы/строки:** [.make-check.json:1](../../../../.make-check.json); [docs/agents/team-retro/2026-11-28_11-27-getroundfiles-contract-task.md:65](../../team-retro/2026-11-28_11-27-getroundfiles-contract-task.md); [todo/TASK-techdebt-writer-round-shape-drift.todo.md:22,23](../../../../todo/done/TASK-techdebt-writer-round-shape-drift.todo.md) (`pr:`, `status:`).
+**Файлы/строки:** `.make-check.json:1`; [docs/agents/team-retro/2026-11-28_11-27-getroundfiles-contract-task.md:65](../../team-retro/2026-11-28_11-27-getroundfiles-contract-task.md); [todo/TASK-techdebt-writer-round-shape-drift.todo.md:22,23](../../../../todo/done/TASK-techdebt-writer-round-shape-drift.todo.md) (`pr:`, `status:`).
 
 **Что не так:**
 

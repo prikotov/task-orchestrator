@@ -7,6 +7,7 @@ namespace TaskOrchestrator\Tests\Unit\Domain\Factory;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Factory\ChainStepFactory;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ChainRetryPolicyVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ChainStepVo;
@@ -92,7 +93,7 @@ final class ChainStepFactoryTest extends TestCase
         // (сообщение 'Agent step must have a role.' без имени цепочки). Соответствует
         // factory.md — фабрика централизует guard-инварианты. Для role=null/absent
         // сообщение идентично оригиналу.
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidChainDefinitionException::class);
         $this->expectExceptionMessage('Agent step "role" is required in chain "test_chain".');
 
         $this->factory->createAgent(
@@ -248,7 +249,7 @@ final class ChainStepFactoryTest extends TestCase
     #[Test]
     public function createToolRequiresCommandWithCurrentMessage(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidChainDefinitionException::class);
         $this->expectExceptionMessage('Tool step must have "command" in chain "test_chain".');
 
         $this->factory->createTool(
@@ -261,7 +262,7 @@ final class ChainStepFactoryTest extends TestCase
     #[Test]
     public function createToolRequiresLabelWithCurrentMessage(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidChainDefinitionException::class);
         $this->expectExceptionMessage('Tool step must have "label" in chain "test_chain".');
 
         $this->factory->createTool(
@@ -347,7 +348,7 @@ final class ChainStepFactoryTest extends TestCase
     #[Test]
     public function createQualityGateRequiresCommandWithCurrentMessage(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidChainDefinitionException::class);
         $this->expectExceptionMessage('quality_gate step must have "command" in chain "test_chain".');
 
         $this->factory->createQualityGate(
@@ -360,7 +361,7 @@ final class ChainStepFactoryTest extends TestCase
     #[Test]
     public function createQualityGateRequiresLabelWithCurrentMessage(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidChainDefinitionException::class);
         $this->expectExceptionMessage('quality_gate step must have "label" in chain "test_chain".');
 
         $this->factory->createQualityGate(

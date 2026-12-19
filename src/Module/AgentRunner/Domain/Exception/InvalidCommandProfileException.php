@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TaskOrchestrator\Common\Module\AgentRunner\Domain\Exception;
 
 use InvalidArgumentException;
+use TaskOrchestrator\Common\Exception\DomainExceptionInterface;
 
 /**
  * Нарушен инвариант слот-контракта командного профиля роли
@@ -14,12 +15,15 @@ use InvalidArgumentException;
  * уходить в CLI) или неизвестный runner для доставки значения слота.
  *
  * Наследует InvalidArgumentException — совместимость с контрактом потребителей
- * слот-логики (раннеры pi/codex исторически бросают InvalidArgumentException).
- * Носит структурированные детали ({@see $slotName}, {@see $occurrenceCount}):
- * Application-слой транслирует исключение в собственное с сохранением деталей,
- * чтобы чужие модули не видели доменных исключений AgentRunner.
+ * слот-логики (раннеры pi/codex исторически бросают InvalidArgumentException)
+ * — и реализует {@see DomainExceptionInterface}: категорийный контракт конвенций,
+ * «выбрасываем реализацию, ловим интерфейс»
+ * (docs/conventions/core-patterns/exception.md). Носит структурированные детали
+ * ({@see $slotName}, {@see $occurrenceCount}): Application-слой транслирует
+ * исключение в собственное с сохранением деталей, чтобы чужие модули не видели
+ * доменных исключений AgentRunner.
  */
-final class InvalidCommandProfileException extends InvalidArgumentException
+final class InvalidCommandProfileException extends InvalidArgumentException implements DomainExceptionInterface
 {
     public function __construct(
         string $message,

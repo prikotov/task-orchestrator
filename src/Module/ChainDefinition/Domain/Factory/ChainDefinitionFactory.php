@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\ChainDefinition\Domain\Factory;
 
-use InvalidArgumentException;
+use TaskOrchestrator\Common\Exception\DomainExceptionInterface;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainTypeEnum;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\ChainConfigExceptionInterface;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidFixIterationsException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Specification\Chain\FixIterationsReferenceIntegritySpecification;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\BudgetVo;
@@ -26,8 +28,13 @@ use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\StaticChai
  * ConditionalChainDefinitionVo, DynamicChainDefinitionVo): централизует guard-проверки
  * инвариантов и через DI получает доменную спецификацию fix-итераций.
  *
- * Фабрика кидает fail-fast domain-исключение {@see InvalidFixIterationsException} при
- * нарушении инварианта ссылочной целостности fix-итераций. Сообщение остаётся generic
+ * Фабрика кидает fail-fast domain-исключения двух типов:
+ * {@see InvalidFixIterationsException} при нарушении инварианта ссылочной целостности
+ * fix-итераций и {@see InvalidChainDefinitionException} (реализует
+ * {@see \TaskOrchestrator\Common\Exception\DomainExceptionInterface}) при нарушении
+ * фабричных guard-инвариантов: цепочка без шагов; пустые role/command/label шага;
+ * не задан фасилитатор или нет участников dynamic-цепочки. Сообщение
+ * InvalidFixIterationsException остаётся generic
  * (без имени группы/шага), но исключение несёт raw-входные данные, чтобы validate-путь
  * мог получить детальную диагностику (имя группы, имя шага) через единый источник —
  * коллектор {@see \TaskOrchestrator\Common\Module\ChainDefinition\Domain\Service\Chain\CollectFixIterationsViolationsServiceInterface}.
@@ -52,8 +59,8 @@ final readonly class ChainDefinitionFactory
      * @param list<FixIterationGroupVo> $fixIterations
      * @param array<string, RoleConfigVo> $roles per-role конфигурация
      *
-     * @throws InvalidFixIterationsException если нарушен инвариант ссылочной целостности fix-итераций
-     * @throws InvalidArgumentException если шагов нет (chain без шагов)
+     * @throws ChainConfigExceptionInterface если нарушен инвариант ссылочной целостности fix-итераций
+     * @throws DomainExceptionInterface если шагов нет (chain без шагов)
      */
     public function createFromSteps(
         string $name,
@@ -66,7 +73,7 @@ final readonly class ChainDefinitionFactory
         ?int $timeout = null,
     ): StaticChainDefinitionVo {
         if (count($steps) === 0) {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Chain "%s" must have at least one step.', $name),
             );
         }
@@ -88,8 +95,8 @@ final readonly class ChainDefinitionFactory
      * @param list<FixIterationGroupVo> $fixIterations
      * @param array<string, RoleConfigVo> $roles per-role конфигурация
      *
-     * @throws InvalidFixIterationsException если нарушен инвариант ссылочной целостности fix-итераций
-     * @throws InvalidArgumentException если шагов нет (chain без шагов)
+     * @throws ChainConfigExceptionInterface если нарушен инвариант ссылочной целостности fix-итераций
+     * @throws DomainExceptionInterface если шагов нет (chain без шагов)
      */
     public function createFromConditionalSteps(
         string $name,
@@ -102,7 +109,7 @@ final readonly class ChainDefinitionFactory
         ?int $timeout = null,
     ): ConditionalChainDefinitionVo {
         if (count($steps) === 0) {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Chain "%s" must have at least one step.', $name),
             );
         }
@@ -123,7 +130,7 @@ final readonly class ChainDefinitionFactory
      * @param list<string> $participants
      * @param array<string, RoleConfigVo> $roles per-role конфигурация
      *
-     * @throws InvalidArgumentException если не задан фасилитатор, нет участников или пустые промпты
+     * @throws DomainExceptionInterface если не задан фасилитатор, нет участников или пустые промпты
      */
     public function createFromDynamic(
         string $name,
@@ -145,13 +152,13 @@ final readonly class ChainDefinitionFactory
         ?int $maxTime = null,
     ): DynamicChainDefinitionVo {
         if ($facilitator === '') {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Dynamic chain "%s" must specify a facilitator role.', $name),
             );
         }
 
         if (count($participants) === 0) {
-            throw new InvalidArgumentException(
+            throw new InvalidChainDefinitionException(
                 sprintf('Dynamic chain "%s" must have at least one participant.', $name),
             );
         }
@@ -187,7 +194,7 @@ final readonly class ChainDefinitionFactory
      * @param list<ChainStepVo> $steps
      * @param list<FixIterationGroupVo> $fixIterations
      *
-     * @throws InvalidFixIterationsException если спецификация не выполнена
+     * @throws ChainConfigExceptionInterface если спецификация не выполнена
      */
     private function assertStepBasedInvariant(string $name, array $steps, array $fixIterations): void
     {
