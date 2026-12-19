@@ -93,20 +93,19 @@ final class LocalCheckProofRepoFixture
         return $this->headSha();
     }
 
-    public function stage(string ...$relativePaths): void
-    {
-        $this->git('add', ...$relativePaths);
-    }
-
     /**
-     * Маркер .make-check.json в формате, который читает bin/local-check-proof.
+     * Финальный коммит PR с трейлером Local-Check-Proof в теле сообщения
+     * (TASK-build-local-check-proof-trailer: доказательство локального
+     * make check живёт в коммите, а не в файле .make-check.json). Трейлер
+     * передаётся вторым -m — попадает в тело, а не в subject (трейлер в
+     * subject не принимается), и потому проверяет построчный поиск по телу.
+     * Возвращает sha коммита.
      */
-    public function writeMarker(string $checkedSha): void
+    public function commitTrailer(string $checkedSha, string $subject = 'docs(todo): refresh local check proof'): string
     {
-        $this->write(
-            '.make-check.json',
-            sprintf('{"commit":"%s","epoch":0,"utc":"1970-01-01 00:00:00"}%s', $checkedSha, PHP_EOL),
-        );
+        $this->git('commit', '--allow-empty', '-m', $subject, '-m', sprintf('Local-Check-Proof: %s', $checkedSha));
+
+        return $this->headSha();
     }
 
     public function headSha(): string

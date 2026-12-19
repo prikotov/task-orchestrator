@@ -37,6 +37,10 @@
 # Локальные артефакты интеграционных тестов (fixtures pre-push hook — build/test-fixtures)
 /build/
 
+# След локального make check теперь в теле финального коммита (трейлер
+# Local-Check-Proof); локальные остатки старого файлового маркера не коммитятся.
+/.make-check.json
+
 
 # TasK API access for knowledge-extraction skill (token — secret, cache — session-local)
 /.task_token.json
