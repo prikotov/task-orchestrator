@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace TaskOrchestrator\Common\Component\ModuleSystem\DependencyInjection;
 
 use Override;
-use RuntimeException;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use TaskOrchestrator\Common\Component\ModuleSystem\Exception\DuplicateTemplateNamespaceException;
+use TaskOrchestrator\Common\Component\ModuleSystem\Exception\DuplicateTemplatePathException;
+use TaskOrchestrator\Common\Exception\ConfigurationExceptionInterface;
 
 /**
  * Регистрирует Twig-пути модуля в контейнере.
@@ -32,15 +34,18 @@ final class TwigCompilerPass implements CompilerPassInterface
     ) {
     }
 
+    /**
+     * @throws ConfigurationExceptionInterface при дубликате базового Twig-пути или namespace
+     */
     #[Override]
     public function process(ContainerBuilder $container): void
     {
         if (array_key_exists($this->defaultTemplatePath, $this->additionalPathMap)) {
-            throw new RuntimeException('Duplicate template path');
+            throw new DuplicateTemplatePathException();
         }
 
         if (in_array($this->defaultTwigNamespace, $this->additionalPathMap, true)) {
-            throw new RuntimeException('Duplicate template namespace');
+            throw new DuplicateTemplateNamespaceException();
         }
 
         $container->prependExtensionConfig(

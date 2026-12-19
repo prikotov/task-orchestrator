@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\Service\Audit\ChainResultAuditDto;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\Service\Audit\StepAuditStatusDto;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject\ChainRunResultVo;
+use TaskOrchestrator\Common\Module\ChainExecution\Infrastructure\Exception\AuditLogException;
 use TaskOrchestrator\Common\Module\ChainExecution\Infrastructure\Service\Audit\JsonlAuditLoggerService;
 use const JSON_THROW_ON_ERROR;
 
@@ -145,5 +146,25 @@ final class JsonlAuditLoggerTest extends TestCase
         $record = json_decode(trim($content), true, 512, JSON_THROW_ON_ERROR);
 
         self::assertSame('error', $record['status']);
+    }
+
+    #[Test]
+    public function throwsAuditLogExceptionWhenDirectoryNotWritable(): void
+    {
+        $logger = new JsonlAuditLoggerService('/proc/impossible/path/audit.jsonl');
+
+        $this->expectException(AuditLogException::class);
+        $this->expectExceptionMessage('Unable to create audit log directory');
+
+        // Без оператора @ (запрещён PHPMD) mkdir() излучает нейтральный
+        // E_WARNING на недоступном пути перед fail-fast AuditLogException;
+        // глушим его на время проверки.
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            $logger->logChainStart('test', 'Task');
+        } finally {
+            restore_error_handler();
+        }
     }
 }

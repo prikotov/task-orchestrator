@@ -8,12 +8,12 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 use TaskOrchestrator\Common\Component\QueryBus\QueryBusComponentInterface;
 use TaskOrchestrator\Common\Module\AgentRunner\Application\UseCase\Query\CommandProfile\ResolveSlots\ResolveSlotsQuery;
 use TaskOrchestrator\Common\Module\AgentRunner\Application\UseCase\Query\CommandProfile\ResolveSlots\ResolveSlotsQueryHandler;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ConnectivityResolvedCommandVo;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\ValueObject\ConnectivityRoleTargetVo;
+use TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Exception\ConnectivityCommandProfileException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Infrastructure\Service\Connectivity\ProductionLikeConnectivityCommandResolverService;
 use TaskOrchestrator\Common\Module\ChainDefinition\Integration\Service\AgentRunner\CommandSlotResolverService;
 
@@ -167,7 +167,7 @@ final class ProductionLikeConnectivityCommandResolverServiceTest extends TestCas
         // watch-subagent.sh); validate:connectivity не должен одобрять профиль,
         // который молча не запустится (ложное зелёное хуже отсутствия проверки).
         // Fail-fast происходит до создания temp-файлов — cleanup не требуется.
-        $this->expectException(RuntimeException::class);
+        $this->expectException(ConnectivityCommandProfileException::class);
         $this->expectExceptionMessage('@user-prompt');
         $this->expectExceptionMessage('2 times');
 

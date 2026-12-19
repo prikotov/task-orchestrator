@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Pi;
 
-use RuntimeException;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Exception\StreamCreationFailedException;
 use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Pi\ValueObject\PiErrorStateVo;
 
 /**
@@ -393,7 +393,7 @@ final class PiJsonlParser
             'w+',
         );
         if ($stream === false) {
-            throw new RuntimeException('Unable to create pi text_delta fallback stream.');
+            throw new StreamCreationFailedException('Unable to create pi text_delta fallback stream.');
         }
 
         $this->textDeltaFallbackStream = $stream;

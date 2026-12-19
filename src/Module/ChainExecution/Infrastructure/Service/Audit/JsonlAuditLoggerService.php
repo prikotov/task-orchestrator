@@ -7,10 +7,11 @@ namespace TaskOrchestrator\Common\Module\ChainExecution\Infrastructure\Service\A
 use DateTimeImmutable;
 use DateTimeZone;
 use Override;
-use RuntimeException;
+use TaskOrchestrator\Common\Exception\InfrastructureExceptionInterface;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\Service\Audit\ChainResultAuditDto;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\Service\Chain\Audit\JsonlAuditLoggerServiceInterface;
 use TaskOrchestrator\Common\Module\ChainExecution\Domain\ValueObject\ChainRunResultVo;
+use TaskOrchestrator\Common\Module\ChainExecution\Infrastructure\Exception\AuditLogException;
 use const FILE_APPEND;
 use const LOCK_EX;
 
@@ -110,12 +111,14 @@ final readonly class JsonlAuditLoggerService implements JsonlAuditLoggerServiceI
 
     /**
      * @param array<string, mixed> $data
+     *
+     * @throws InfrastructureExceptionInterface если каталог создать или запись дописать не удалось
      */
     private function append(array $data): void
     {
         $dir = dirname($this->logFilePath);
         if (!is_dir($dir) && !mkdir($dir, 0777, true) && !is_dir($dir)) {
-            throw new RuntimeException(
+            throw new AuditLogException(
                 sprintf('Unable to create audit log directory: %s', $dir),
             );
         }
@@ -125,7 +128,7 @@ final readonly class JsonlAuditLoggerService implements JsonlAuditLoggerServiceI
         $bytes = file_put_contents($this->logFilePath, $json . "\n", FILE_APPEND | LOCK_EX);
 
         if ($bytes === false) {
-            throw new RuntimeException(
+            throw new AuditLogException(
                 sprintf('Unable to write audit log to: %s', $this->logFilePath),
             );
         }

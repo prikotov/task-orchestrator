@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Service;
 
-use RuntimeException;
+use TaskOrchestrator\Common\Exception\InfrastructureExceptionInterface;
+use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Exception\SessionFileStorageException;
 
 /**
  * Абстракция файловых операций для сессии оркестрации.
@@ -16,33 +17,39 @@ final class ChainSessionFileStorage
 {
     /**
      * Создаёт директорию рекурсивно.
+     *
+     * @throws InfrastructureExceptionInterface если директорию создать не удалось
      */
     public function createDirectory(string $path): void
     {
         if (!is_dir($path) && !mkdir($path, 0755, true) && !is_dir($path)) {
-            throw new RuntimeException(sprintf('Failed to create directory: %s', $path));
+            throw new SessionFileStorageException(sprintf('Failed to create directory: %s', $path));
         }
     }
 
     /**
      * Записывает содержимое в файл.
+     *
+     * @throws InfrastructureExceptionInterface если запись не удалась
      */
     public function writeFile(string $path, string $content): void
     {
         if (file_put_contents($path, $content) === false) {
-            throw new RuntimeException(sprintf('Failed to write file: %s', $path));
+            throw new SessionFileStorageException(sprintf('Failed to write file: %s', $path));
         }
     }
 
     /**
      * Читает содержимое файла.
+     *
+     * @throws InfrastructureExceptionInterface если чтение не удалось
      */
     public function readFile(string $path): string
     {
         $content = file_get_contents($path);
 
         if ($content === false) {
-            throw new RuntimeException(sprintf('Failed to read file: %s', $path));
+            throw new SessionFileStorageException(sprintf('Failed to read file: %s', $path));
         }
 
         return $content;

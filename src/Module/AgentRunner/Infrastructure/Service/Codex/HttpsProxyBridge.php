@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Service\Codex;
 
 use InvalidArgumentException;
-use RuntimeException;
+use TaskOrchestrator\Common\Exception\InfrastructureExceptionInterface;
+use TaskOrchestrator\Common\Module\AgentRunner\Infrastructure\Exception\ProxyBridgeStartFailedException;
 
 /**
  * PHP HTTPS→HTTP прокси-мост для CodexAgentRunner.
@@ -49,7 +50,8 @@ final class HttpsProxyBridge
      * Дескриптор процесса proc_open.
      *
      * PHPStan считает false в @var неиспользуемым (ветка false proc_open бросает
-     * RuntimeException до присвоения) и требует сузить тип до resource|null, но
+     * ProxyBridgeStartFailedException — наследник RuntimeException — до присвоения)
+     * и требует сузить тип до resource|null, но
      * сужённый docblock ломает Psalm: guard'ы is_resource() дают
      * DocblockTypeContradiction и RedundantConditionGivenDocblockType.
      * Оставляем resource|false|null как единый контракт для обоих анализаторов;
@@ -121,7 +123,7 @@ final class HttpsProxyBridge
      *
      * @return string Локальный URL моста (http://127.0.0.1:<port>)
      *
-     * @throws RuntimeException если не удалось запустить мост или прочитать порт
+     * @throws InfrastructureExceptionInterface если не удалось запустить мост или прочитать порт
      */
     public function start(): string
     {
@@ -141,7 +143,7 @@ final class HttpsProxyBridge
         $process = proc_open($command, $descriptors, $pipes, null, $env);
 
         if ($process === false) {
-            throw new RuntimeException('Failed to start HTTPS proxy bridge process.');
+            throw new ProxyBridgeStartFailedException('Failed to start HTTPS proxy bridge process.');
         }
 
         $this->process = $process;
@@ -158,7 +160,7 @@ final class HttpsProxyBridge
 
         if ($portLine === null) {
             $this->killProcess();
-            throw new RuntimeException(
+            throw new ProxyBridgeStartFailedException(
                 'HTTPS proxy bridge failed to start: could not read port from stdout.',
             );
         }
