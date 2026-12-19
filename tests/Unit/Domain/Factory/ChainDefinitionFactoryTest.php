@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Enum\ChainTypeEnum;
+use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidChainDefinitionException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Exception\InvalidFixIterationsException;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Factory\ChainDefinitionFactory;
 use TaskOrchestrator\Common\Module\ChainDefinition\Domain\Specification\Chain\FixIterationsReferenceIntegritySpecification;
@@ -104,7 +105,7 @@ final class ChainDefinitionFactoryTest extends TestCase
     #[Test]
     public function createFromStepsThrowsOnEmptySteps(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidChainDefinitionException::class);
         $this->expectExceptionMessage('Chain "empty" must have at least one step');
 
         $this->factory->createFromSteps(
@@ -117,7 +118,7 @@ final class ChainDefinitionFactoryTest extends TestCase
     #[Test]
     public function createFromConditionalStepsThrowsOnEmptySteps(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidChainDefinitionException::class);
         $this->expectExceptionMessage('Chain "empty" must have at least one step');
 
         $this->factory->createFromConditionalSteps(
@@ -130,7 +131,7 @@ final class ChainDefinitionFactoryTest extends TestCase
     #[Test]
     public function createFromDynamicThrowsOnEmptyFacilitator(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidChainDefinitionException::class);
         $this->expectExceptionMessage('must specify a facilitator role');
 
         $this->factory->createFromDynamic(
@@ -152,7 +153,7 @@ final class ChainDefinitionFactoryTest extends TestCase
     #[Test]
     public function createFromDynamicThrowsOnEmptyParticipants(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidChainDefinitionException::class);
         $this->expectExceptionMessage('at least one participant');
 
         $this->factory->createFromDynamic(
