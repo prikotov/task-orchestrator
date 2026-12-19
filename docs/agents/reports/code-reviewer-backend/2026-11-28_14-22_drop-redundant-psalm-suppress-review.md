@@ -31,7 +31,7 @@
 | [src/Module/DynamicLoop/Domain/Service/Dynamic/RunDynamicLoopService.php](../../../../src/Module/DynamicLoop/Domain/Service/Dynamic/RunDynamicLoopService.php) | −4 строки (97–100 в версии `HEAD`) | Удалён PHPDoc-блок `/** @techdebt … @psalm-suppress ArgumentTypeCoercion */` над `initExecution()` | ✅ целевая правка |
 | [docs/agents/reports/code-reviewer-backend/2026-11-28_10-19_getroundfiles-contract-review.md](2026-11-28_10-19_getroundfiles-contract-review.md) | 1 строка (296) | Ссылка на файл задачи: `todo/backlog/…` → `todo/…` | ✅ правомерно, путь валиден |
 | [docs/agents/team-retro/2026-11-28_11-27-getroundfiles-contract-task.md](../../team-retro/2026-11-28_11-27-getroundfiles-contract-task.md) | 1 строка (65) | Та же ссылка: `todo/backlog/…` → `todo/…` | ✅ правомерно, путь валиден |
-| [.make-check.json](../../../../.make-check.json) | 1 строка | Маркер локального прогона `make check` (`commit` = `55fd11c1`) | 🟡 артефакт штатный, но требует перегенерации (CR-1) |
+| `.make-check.json` | 1 строка | Маркер локального прогона `make check` (`commit` = `55fd11c1`) | 🟡 артефакт штатный, но требует перегенерации (CR-1) |
 
 База ветки — актуальный `main` (`git merge-base HEAD origin/main` = `569fdd06`), в ветке ровно один коммит (`55fd11c1`, старт задачи). Признаков стекового PR нет.
 
@@ -139,7 +139,7 @@
 
 ### 🟡 CR-1 (обязательно до PR). Финализация ветки: порядок «done → ссылки → `make check` → маркер последним коммитом»
 
-**Файлы/строки:** [.make-check.json:1](../../../../.make-check.json); [docs/agents/reports/code-reviewer-backend/2026-11-28_10-19_getroundfiles-contract-review.md:296](2026-11-28_10-19_getroundfiles-contract-review.md); [docs/agents/team-retro/2026-11-28_11-27-getroundfiles-contract-task.md:65](../../team-retro/2026-11-28_11-27-getroundfiles-contract-task.md).
+**Файлы/строки:** `.make-check.json:1`; [docs/agents/reports/code-reviewer-backend/2026-11-28_10-19_getroundfiles-contract-review.md:296](2026-11-28_10-19_getroundfiles-contract-review.md); [docs/agents/team-retro/2026-11-28_11-27-getroundfiles-contract-task.md:65](../../team-retro/2026-11-28_11-27-getroundfiles-contract-task.md).
 
 **Что не так:**
 

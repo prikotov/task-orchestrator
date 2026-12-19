@@ -60,7 +60,7 @@ tests: ## Запустить все тесты
 phpcs: ## Запустить PHP_CodeSniffer
 	@echo
 	@echo "PHPCS:"
-	@vendor/bin/phpcs --standard=phpcs.xml.dist --no-colors -n src/ tests/ apps/console/tests/ 2>&1; ec=$$?; if [ "$$ec" -eq 0 ]; then echo "PHPCS: OK"; fi; exit $$ec
+	@vendor/bin/phpcs --standard=phpcs.xml.dist --no-colors -n src/ tests/ apps/console/src/ apps/console/tests/ 2>&1; ec=$$?; if [ "$$ec" -eq 0 ]; then echo "PHPCS: OK"; fi; exit $$ec
 
 .PHONY: md-links
 md-links: ## Валидация внутренних ссылок в Markdown
@@ -120,14 +120,15 @@ check: ## Запустить все проверки (phpstan + deptrac + psalm 
 	@${MAKE} --no-print-directory phpstan deptrac psalm phpmd phpcs md-links validate-todo validate-roles validate-language tests && \
 		{ echo; echo "✅ Все проверки завершены успешно."; } || \
 		{ echo; echo "❌ Проверки завершены с ошибками."; exit 1; }
-	@# Маркер локального прогона для CI (job local-check верифицирует след, а не запускает проверки):
-	@# SHA проверенного коммита + время одной парой (POSIX-разбор, без bash-only heredoc).
-	@ts=$$(date -u '+%s %Y-%m-%d %H:%M:%S') && \
-		printf '{"commit":"%s","epoch":%s,"utc":"%s"}\n' "$$(git rev-parse HEAD)" "$${ts%% *}" "$${ts#* }" > .make-check.json && \
-		echo "🖊️ Маркер .make-check.json обновлён (проверен $$(git rev-parse --short HEAD)) — закоммить его последним коммитом PR."
+	@# Доказательство локального прогона для CI — трейлер в теле финального коммита PR
+	@# (job local-check верифицирует след, а не запускает проверки): печатаем готовую
+	@# строку с SHA проверенного HEAD. Финальный (docs/todo) коммит создаётся после
+	@# кодовых — строку-трейлер скопируй в его сообщение.
+	@echo; echo "🖊️ Добавь в тело финального коммита PR (после кодовых) строку-трейлер (проверен $$(git rev-parse --short HEAD)):"
+	@echo "Local-Check-Proof: $$(git rev-parse HEAD)"
 
 .PHONY: local-check-proof
-local-check-proof: ## CI: верифицировать маркер локального make check (BASE_SHA=<sha базы PR>)
+local-check-proof: ## CI: верифицировать трейлер локального make check (BASE_SHA=<sha базы PR>)
 	@bin/local-check-proof "$(BASE_SHA)"
 
 ########

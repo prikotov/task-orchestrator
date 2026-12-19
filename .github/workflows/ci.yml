@@ -11,8 +11,9 @@ jobs:
   # job (name:), а при отсутствии name: — с id. Любая смена id или добавление name:
   # ломает required checks до синхронной правки branch protection (зона владельца).
   # Полный прогон PHPUnit удалён (владелец, 2026-12-05): дубликат локального
-  # make check. Полнота тестов = локальный make check + маркер .make-check.json
-  # (job local-check); здесь — только средовой smoke: liveness на точном PHP 8.4.
+  # make check. Полнота тестов = локальный make check + трейлер Local-Check-Proof
+  # в теле финального коммита PR (job local-check); здесь — только средовой smoke:
+  # liveness на точном PHP 8.4.
   test:
     runs-on: ubuntu-latest
     steps:
@@ -91,12 +92,13 @@ jobs:
   local-check:
     name: Local make check proof (marker)
     # CI не запускает проверки (владелец, 2026-11-26; подтверждено 2026-11-30 —
-    # «проверки локально, Actions не нагружаем») — верифицирует маркер локального
-    # make check; логика в bin/local-check-proof (цель Makefile: local-check-proof).
+    # «проверки локально, Actions не нагружаем») — верифицирует трейлер
+    # Local-Check-Proof из тела финального коммита PR (раньше — файл-маркер
+    # .make-check.json); логика в bin/local-check-proof (цель Makefile: local-check-proof).
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      # Чекаут именно head PR: при merge-checkout HEAD^ — база, а не родитель маркерного коммита.
+      # Чекаут именно head PR: при merge-checkout HEAD^ — база, а не родитель коммита с трейлером.
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}

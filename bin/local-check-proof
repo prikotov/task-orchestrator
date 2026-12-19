@@ -2,14 +2,17 @@
 # CI-верификация следа локального make check (владелец, 2026-11-26: CI не запускает
 # проверки — проверяет, что локальный прогон был). Вызывается Makefile-целью
 # local-check-proof и pre-push-хуком (установка: make hooks-install) на PR с правками
-# кода: маркер .make-check.json, записанный make check при успехе, должен ссылаться
-# на последний кодовый коммит ветки (родитель HEAD; маркер коммитится последним
-# коммитом PR). Для docs/todo-only PR make check не требуется — маркер не
-# проверяется. Локальная автоматическая проверка перед пушем — pre-push-хук
-# (make hooks-install), ручная — make local-check-proof BASE_SHA=<sha>.
-# Проверка по SHA — устойчива к скачкам часов; время в маркере CI не читается.
-# Скрипт cwd-независим: маркер и diff читаются от корня репозитория, поэтому
-# хук и ручной вызов работают из любого подкаталога. TASK-build-doc-checks-ci.
+# кода: финальный коммит PR (docs/todo, создаётся после кодовых) несёт в теле
+# строку-трейлер "Local-Check-Proof: <sha>", напечатанную make check, и этот sha
+# должен равняться последнему кодовому коммиту ветки (HEAD^). Доказательство в
+# теле коммита, а не в файле .make-check.json (TASK-build-local-check-proof-trailer,
+# 2026-12-18): тело не участвует в diff, поэтому параллельные PR не конфликтуют.
+# Для docs/todo-only PR make check не требуется — трейлер не проверяется.
+# Локальная автоматическая проверка перед пушем — pre-push-хук (make hooks-install),
+# ручная — make local-check-proof BASE_SHA=<sha>.
+# Проверка по SHA — устойчива к скачкам часов. Скрипт cwd-независим: тело коммита
+# и diff читаются от корня репозитория, поэтому хук и ручной вызов работают из
+# любого подкаталога.
 set -eu
 
 root=$(git rev-parse --show-toplevel 2>/dev/null) || {
@@ -24,21 +27,33 @@ changed=$(git diff --name-only "$BASE_SHA...HEAD")
 code='^(src/|apps/|tests/|config/|bin/|\.todo-md\.php$|Makefile$|composer\.(json|lock)$|phpunit\.xml\.dist$|psalm\.xml$|phpcs\.xml\.dist$|phpmd\.xml$|depfile\.yaml$|\.coding-standard\.php$|\.md-links\.php$|phpstan\.neon\.dist$|phpmd\.baseline\.xml$)'
 
 if ! printf '%s\n' "$changed" | grep -Eq "$code"; then
-    echo "Правок кода нет (доки/todo) — make check не требуется, маркер не проверяется."
+    echo "Правок кода нет (доки/todo) — make check не требуется, трейлер не проверяется."
     exit 0
 fi
 
-if [ ! -f .make-check.json ]; then
-    echo "::error::В PR правки кода, но .make-check.json отсутствует. Запусти make check на актуальном HEAD и закоммить обновлённый маркер последним коммитом."
+# Трейлер ищется построчно только в теле HEAD-коммита (%b — subject-строка
+# исключена): трейлер в subject не считается доказательством. При git commit
+# с несколькими -m трейлер из второго -m попадает в тело и находится.
+# Требуется ровно одна строка формата "Local-Check-Proof: <40 hex>".
+trailer_pattern='^Local-Check-Proof: [0-9a-f]{40}$'
+body=$(git log -1 --format=%b)
+
+count=$(printf '%s\n' "$body" | grep -cE "$trailer_pattern" || true)
+if [ "$count" -eq 0 ]; then
+    echo "::error::В PR правки кода, но в теле HEAD-коммита нет строки \"Local-Check-Proof: <40 hex>\". Порядок: кодовые коммиты -> make check -> скопируй напечатанный трейлер в тело финального (docs/todo) коммита PR."
+    exit 1
+fi
+if [ "$count" -gt 1 ]; then
+    echo "::error::В теле HEAD-коммита несколько строк Local-Check-Proof ($count) — оставь ровно одну."
     exit 1
 fi
 
-checked_sha=$(python3 -c 'import json; print(json.load(open(".make-check.json"))["commit"])')
+checked_sha=$(printf '%s\n' "$body" | grep -E "$trailer_pattern" | sed 's/^Local-Check-Proof: //')
 previous_commit=$(git rev-parse HEAD^)
 
 if [ "$checked_sha" != "$previous_commit" ]; then
-    echo "::error::Маркер ссылается на $checked_sha, а последний кодовый коммит ветки — $previous_commit. Перезапусти make check и закоммить маркер заново последним коммитом."
+    echo "::error::Трейлер ссылается на $checked_sha, а последний кодовый коммит ветки (HEAD^) — $previous_commit. Перезапусти make check на актуальном HEAD и внеси свежий трейлер в финальный коммит."
     exit 1
 fi
 
-echo "Локальный make check подтверждён: маркер ссылается на $previous_commit."
+echo "Локальный make check подтверждён: трейлер ссылается на $previous_commit."
