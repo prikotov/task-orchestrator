@@ -14,15 +14,17 @@ use Symfony\Component\Process\Process;
  * Интеграционные тесты локальной проверки перед пушем: pre-push-хук
  * (установка — Makefile-цель hooks-install) и bin/local-check-proof.
  *
- * Проверяются сценарии пуша: (а) правки кода без маркера .make-check.json —
- * блокируются; (б) правки только docs/todo — проходят (make check не
- * требуется); (в) маркер последним коммитом со ссылкой на HEAD^ — проходит;
- * (г) маркер последним, но со ссылкой на другой коммит (не родителя HEAD) —
- * блокируется; (д) репозиторий в пути с пробелом — проверка проходит
- * (кавычки в exec хука обязательны); плюс поведение установщика: создание,
- * идемпотентность, чужой хук не перезаписывается, отказ при отключённых
- * хуках (core.hooksPath=/dev/null), понятная ошибка при неопределённой базе
- * сравнения.
+ * Проверяются сценарии пуша: (а) правки кода без трейлера Local-Check-Proof
+ * в теле HEAD-коммита — блокируются; (б) правки только docs/todo — проходят
+ * (make check не требуется); (в) финальный коммит с трейлером на HEAD^ —
+ * проходит; (г) трейлер на другой коммит (не родителя HEAD) — блокируется;
+ * (д) дубликат или неверный формат трейлера — блокируется; (е) трейлер в
+ * subject-строке (вне тела) и старый файл-маркер .make-check.json с верным
+ * sha — блокируются; (ж) репозиторий
+ * в пути с пробелом — проверка проходит (кавычки в exec хука обязательны);
+ * плюс поведение установщика: создание, идемпотентность, чужой хук не
+ * перезаписывается, отказ при отключённых хуках (core.hooksPath=/dev/null),
+ * понятная ошибка при неопределённой базе сравнения.
  *
  * bin/local-check-proof в фикстуре реальный; Makefile копируется из проекта,
  * цель hooks-install запускается настоящим make — проверяется фактическая
@@ -142,7 +144,7 @@ final class LocalCheckProofHooksTest extends TestCase
     }
 
     #[Test]
-    public function prePushBlocksCodeChangeWithoutMarker(): void
+    public function prePushBlocksCodeChangeWithoutTrailer(): void
     {
         $this->installHook();
         $this->repo->commitFile('src/Example.php', "<?php\n", 'feat: code change');
@@ -150,7 +152,7 @@ final class LocalCheckProofHooksTest extends TestCase
         $process = $this->runHook();
 
         self::assertSame(1, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
-        self::assertStringContainsString('.make-check.json', $process->getOutput());
+        self::assertStringContainsString('Local-Check-Proof', $process->getOutput());
         self::assertStringContainsString('make check', $process->getOutput());
     }
 
@@ -167,13 +169,11 @@ final class LocalCheckProofHooksTest extends TestCase
     }
 
     #[Test]
-    public function prePushAllowsMarkerAsLastCommitReferencingParent(): void
+    public function prePushAllowsTrailerAsLastCommitReferencingParent(): void
     {
         $this->installHook();
         $codeSha = $this->repo->commitFile('src/Example.php', "<?php\n", 'feat: code change');
-        $this->repo->writeMarker($codeSha);
-        $this->repo->stage('.make-check.json');
-        $this->repo->git('commit', '-m', 'chore(check): refresh local check proof');
+        $this->repo->commitTrailer($codeSha);
 
         $process = $this->runHook();
 
@@ -182,26 +182,88 @@ final class LocalCheckProofHooksTest extends TestCase
     }
 
     #[Test]
-    public function prePushRejectsMarkerNotReferencingParent(): void
+    public function prePushRejectsTrailerNotReferencingParent(): void
     {
         $this->installHook();
-        // Маркер записан на HEAD~2 (первый кодовый коммит) и закоммичен последним:
-        // след «есть», но сверка checked_sha == HEAD^ обязана отклонить пуш.
+        // Трейлер указывает на HEAD~2 (первый кодовый коммит), финальный коммит
+        // создан после второго кодового: след «есть», но сверка с HEAD^ обязана
+        // отклонить пуш.
         $staleSha = $this->repo->commitFile('src/First.php', "<?php\n", 'feat: first code change');
         $this->repo->commitFile('src/Second.php', "<?php\n", 'feat: second code change');
-        $this->repo->writeMarker($staleSha);
-        $this->repo->stage('.make-check.json');
-        $this->repo->git('commit', '-m', 'chore(check): refresh local check proof');
+        $this->repo->commitTrailer($staleSha);
 
         $process = $this->runHook();
 
         self::assertSame(1, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
-        self::assertStringContainsString('Маркер ссылается на', $process->getOutput());
+        self::assertStringContainsString('Трейлер ссылается на', $process->getOutput());
         self::assertStringContainsString('make check', $process->getOutput());
     }
 
     #[Test]
-    public function prePushVerifiesMarkerInRepositoryPathWithSpaces(): void
+    public function prePushRejectsDuplicateTrailer(): void
+    {
+        $this->installHook();
+        $codeSha = $this->repo->commitFile('src/Example.php', "<?php\n", 'feat: code change');
+        $trailer = sprintf('Local-Check-Proof: %s', $codeSha);
+        $this->repo->git('commit', '--allow-empty', '-m', 'docs(todo): duplicate trailer', '-m', $trailer, '-m', $trailer);
+
+        $process = $this->runHook();
+
+        self::assertSame(1, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+        self::assertStringContainsString('несколько строк Local-Check-Proof', $process->getOutput());
+    }
+
+    #[Test]
+    public function prePushRejectsMalformedTrailer(): void
+    {
+        $this->installHook();
+        // Строка не подходит под формат <40 hex> — приравнивается к отсутствию
+        // трейлера: блокировка с подсказкой полного порядка действий.
+        $this->repo->commitFile('src/Example.php', "<?php\n", 'feat: code change');
+        $this->repo->git('commit', '--allow-empty', '-m', 'docs(todo): short sha', '-m', 'Local-Check-Proof: abc123');
+
+        $process = $this->runHook();
+
+        self::assertSame(1, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+        self::assertStringContainsString('нет строки', $process->getOutput());
+        self::assertStringContainsString('Local-Check-Proof: <40 hex>', $process->getOutput());
+    }
+
+    #[Test]
+    public function prePushRejectsLegacyMarkerFile(): void
+    {
+        $this->installHook();
+        // Старая механика: .make-check.json с верным sha последнего кодового
+        // коммита (HEAD^). Контракт миграции: файл больше не источник истины —
+        // доказательство ищется только в теле коммита, поэтому пуш блокируется.
+        $codeSha = $this->repo->commitFile('src/Example.php', "<?php\n", 'feat: code change');
+        $marker = sprintf("{\n  \"commit\": \"%s\"\n}\n", $codeSha);
+        $this->repo->commitFile('.make-check.json', $marker, 'chore: write local check marker');
+
+        $process = $this->runHook();
+
+        self::assertSame(1, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+        self::assertStringContainsString('нет строки', $process->getOutput());
+        self::assertStringContainsString('Local-Check-Proof: <40 hex>', $process->getOutput());
+    }
+
+    #[Test]
+    public function prePushRejectsTrailerInSubjectOnly(): void
+    {
+        $this->installHook();
+        // Трейлер в subject-строке (один -m) не принимается: доказательство
+        // ищется построчно только в теле коммита (%b), subject исключён.
+        $codeSha = $this->repo->commitFile('src/Example.php', "<?php\n", 'feat: code change');
+        $this->repo->git('commit', '--allow-empty', '-m', sprintf('Local-Check-Proof: %s', $codeSha));
+
+        $process = $this->runHook();
+
+        self::assertSame(1, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+        self::assertStringContainsString('нет строки', $process->getOutput());
+    }
+
+    #[Test]
+    public function prePushVerifiesTrailerInRepositoryPathWithSpaces(): void
     {
         // Репозиторий в пути с пробелом: кавычки в exec хука ("$root/...") и cd
         // в скрипте обязательны — без них shell разорвёт путь и хук упадёт.
@@ -212,9 +274,7 @@ final class LocalCheckProofHooksTest extends TestCase
 
         $this->installHook();
         $codeSha = $this->repo->commitFile('src/Example.php', "<?php\n", 'feat: code change');
-        $this->repo->writeMarker($codeSha);
-        $this->repo->stage('.make-check.json');
-        $this->repo->git('commit', '-m', 'chore(check): refresh local check proof');
+        $this->repo->commitTrailer($codeSha);
 
         $process = $this->runHook();
 
@@ -248,13 +308,11 @@ final class LocalCheckProofHooksTest extends TestCase
     }
 
     #[Test]
-    public function prePushVerifiesMarkerFromSubdirectory(): void
+    public function prePushVerifiesTrailerFromSubdirectory(): void
     {
         $this->installHook();
         $codeSha = $this->repo->commitFile('src/Example.php', "<?php\n", 'feat: code change');
-        $this->repo->writeMarker($codeSha);
-        $this->repo->stage('.make-check.json');
-        $this->repo->git('commit', '-m', 'chore(check): refresh local check proof');
+        $this->repo->commitTrailer($codeSha);
 
         $process = $this->runHook($this->repo->root . '/src');
 
