@@ -4,7 +4,7 @@
 **Дата первоисточника:** 2026-10-15; авторы: Addy Osmani, Morgan Westlee Lunt, Qing Wang (Member of Technical Staff)  
 **Дата анализа:** 2026-12-20  
 **Эпик:** [EPIC-research-orchestration-articles](../../../todo/EPIC-research-orchestration-articles.todo.md)  
-**Задача:** [TASK-research-anthropic-code-review](../../../todo/TASK-research-anthropic-code-review.todo.md)  
+**Задача:** [TASK-research-anthropic-code-review](../../../todo/done/TASK-research-anthropic-code-review.todo.md)  
 **Аналитик:** Аналитик (Шерлок)
 
 ---

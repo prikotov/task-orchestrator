@@ -59,7 +59,7 @@
 |---|---|
 | `docs/research/orchestration-articles/osinara-agent-memory-research.md` | новый (research-отчёт) |
 | `docs/research/orchestration-articles-summary.md` | обновлён (строка #10 частей 1–2, счётчик 10/N, абзац кросс-сравнения части 3, #74–#78, тренд 15, дата шапки) |
-| `todo/TASK-research-osinara-agent-memory.todo.md` | обновлён (чекбоксы §3/§4/§5, история изменений; started/assignee/branch/status — от оркестратора при взятии) |
+| `todo/done/TASK-research-osinara-agent-memory.todo.md` | обновлён (чекбоксы §3/§4/§5, история изменений; started/assignee/branch/status — от оркестратора при взятии) |
 | `docs/agents/reports/system-analyst/2026-12-20_14-15_research-osinara-agent-memory.md` | новый (этот отчёт) |
 
 Коммиты и push не выполнялись — по постановке их делает тимлид. Статус задачи — `in_progress`; перевод в `done` и перенос в `todo/done/` — после зелёного CI, штатным порядком.

@@ -4,7 +4,7 @@
 **Дата первоисточника:** 2026-11-06; команда Engineering; автор Lance Martin (редакционная поддержка: Caitlin Love, Tom Chivers, Rebecca Hiscott, Jake Eaton, Blake Wilson)  
 **Дата анализа:** 2026-12-20  
 **Эпик:** [EPIC-research-orchestration-articles](../../../todo/EPIC-research-orchestration-articles.todo.md)  
-**Задача:** [TASK-research-anthropic-agent-memory](../../../todo/TASK-research-anthropic-agent-memory.todo.md)  
+**Задача:** [TASK-research-anthropic-agent-memory](../../../todo/done/TASK-research-anthropic-agent-memory.todo.md)  
 **Аналитик:** Аналитик (Шерлок)
 
 ---

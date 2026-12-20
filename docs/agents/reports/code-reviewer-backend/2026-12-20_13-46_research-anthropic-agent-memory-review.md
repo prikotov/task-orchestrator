@@ -2,7 +2,7 @@
 
 **Роль:** Ревьювер Бэка Пуаро (code_reviewer_backend_puaro)
 **Дата:** 2026-12-20
-**Объект:** незакоммиченное рабочее дерево ветки `task/research-anthropic-agent-memory` (HEAD `989260d3`, собственных коммитов у ветки нет). Состав набора: новый `docs/research/orchestration-articles/anthropic-agent-memory-research.md` (267 строк), новая локальная копия первоисточника `docs/research/orchestration-articles/sources/anthropic-agent-memory.html` (252 567 байт), правки `docs/research/orchestration-articles-summary.md` (+15/−1), правки `todo/TASK-research-anthropic-agent-memory.todo.md`, новый отчёт `docs/agents/reports/system-analyst/2026-12-20_13-32_research-anthropic-agent-memory.md`. Постановка — `todo/TASK-research-anthropic-agent-memory.todo.md`, методология эпика — `todo/EPIC-research-orchestration-articles.todo.md`.
+**Объект:** незакоммиченное рабочее дерево ветки `task/research-anthropic-agent-memory` (HEAD `989260d3`, собственных коммитов у ветки нет). Состав набора: новый `docs/research/orchestration-articles/anthropic-agent-memory-research.md` (267 строк), новая локальная копия первоисточника `docs/research/orchestration-articles/sources/anthropic-agent-memory.html` (252 567 байт), правки `docs/research/orchestration-articles-summary.md` (+15/−1), правки `todo/done/TASK-research-anthropic-agent-memory.todo.md`, новый отчёт `docs/agents/reports/system-analyst/2026-12-20_13-32_research-anthropic-agent-memory.md`. Постановка — `todo/done/TASK-research-anthropic-agent-memory.todo.md`, методология эпика — `todo/EPIC-research-orchestration-articles.todo.md`.
 **Задача:** TASK-research-anthropic-agent-memory
 
 ---
@@ -29,7 +29,7 @@
 | Проверка | Результат | Доказательство |
 | :--- | :--- | :--- |
 | Полнота 6 критериев методологии эпика | ✅ все 6 присутствуют, содержательны | `anthropic-agent-memory-research.md:38-45` — таблица К1…К6; состав и порядок совпадают с методологией эпика `todo/EPIC-research-orchestration-articles.todo.md:79-90`; сумма — `:47` |
-| Сумма 17/18 и её согласованность | ✅ везде 17/18, К4 ⚠️ | отчёт `:47`; сводная таблица `orchestration-articles-summary.md:32` (∑**17**, К4 ⚠️); задача `todo/TASK-research-anthropic-agent-memory.todo.md:66`; отчёт аналитика `:13`. Легенда (`orchestration-articles-summary.md:14-17`): 5×✅(3)+⚠️(2)=17 из 18 |
+| Сумма 17/18 и её согласованность | ✅ везде 17/18, К4 ⚠️ | отчёт `:47`; сводная таблица `orchestration-articles-summary.md:32` (∑**17**, К4 ⚠️); задача `todo/done/TASK-research-anthropic-agent-memory.todo.md:66`; отчёт аналитика `:13`. Легенда (`orchestration-articles-summary.md:14-17`): 5×✅(3)+⚠️(2)=17 из 18 |
 | Идентичность локальной копии | ✅ | `sha256sum docs/research/orchestration-articles/sources/anthropic-agent-memory.html` = `0eeb13b69009138a402a4dc8255fdc62e061641345d8af0e3a081642bba93929` — совпадает с отчётом `:22`, `:263`, задачей `:70`, `:89`, `:130` |
 | Полнота копии первоисточника | ✅ статья сохранена целиком | 252 567 байт; `<title>The components of agent memory \ Anthropic</title>`; `article:published_time` = `2026-11-06T00:00:00.000Z`; блок acknowledgments («Written by Lance Martin with editorial guidance from Caitlin Love, Tom Chivers, Rebecca Hiscott, Jake Eaton, and Blake Wilson») присутствует; документ закрыт `</html>` |
 | Метаданные первоисточника | ✅ дословно | Engineering, `Published Nov 6, 2026`, автор Lance Martin + 5 редакторов, топики Agents / Context engineering / Agent memory — всё совпадает с отчётом `:3-4`. Отчётная дата `2026-11-06` совпадает с `published_time` |
@@ -113,11 +113,11 @@
 
 Утверждение «первая в треке валидация процессного контура «по построению»» соседствует со строкой #8 (`:45`), где зафиксировано, что статья о код-ревью «подтверждает 6 из 9 сопоставленных осей» ретро-контура, — то есть валидация процессного контура в треке уже была. Либо уточнить квалификацию («первая валидация контура **памяти** — ретро как dreaming-аналог»), либо снять слово «первая».
 
-### N-5. `todo/TASK-research-anthropic-agent-memory.todo.md:5` против `:129-131` — две конвенции времени в одном файле
+### N-5. `todo/done/TASK-research-anthropic-agent-memory.todo.md:5` против `:129-131` — две конвенции времени в одном файле
 
 `started: 2026-12-20 06:23:55 UTC (1797747835)` — UTC с меткой; строки истории `2026-12-20 13:33:53 (1797748433)` и `13:38:50 (1797748730)` — локальное время без метки (подразумеваемый offset +07:00). `docs/todo-md/reference/DATES.md` допускает обе формы, но CLI (`start`/`done`/`history`) пишет `UTC`. Для одной задачи — одна конвенция; предлагаю привести историю к UTC (эпохи при этом не меняются).
 
-### N-6. `todo/TASK-research-anthropic-agent-memory.todo.md:23` — `status: in_progress` при закрытых Must/Should/DoD
+### N-6. `todo/done/TASK-research-anthropic-agent-memory.todo.md:23` — `status: in_progress` при закрытых Must/Should/DoD
 
 Все чекбоксы §3–§5 закрыты (`:64-96`), в истории есть запись «Задача выполнена» (`:130`), а статус остался `in_progress`. `docs/todo-md/reference/STATUSES.md:16` определяет `review` как «результат на проверке до передачи на приёмку», и работа передана именно на ревью. Либо перевести штатно (`php vendor/bin/todo-md review TASK-research-anthropic-agent-memory` — переход атомарный, с переносом и валидацией), либо в §9 задачи явно зафиксировать, что статус меняет тимлид вместе с PR (сейчас это сказано только в отчёте аналитика `:72`).
 
@@ -187,7 +187,7 @@
 
 **Метод:** точечная статическая проверка только тех фрагментов, где стояли R-1, R-2 и N-1…N-5, N-7; независимый перепрогон двух обязательных проверок. N-6 (`status: in_progress`) не проверялся — зона тимлида. Файлы набора не правил.
 
-**Состав набора на момент проверки:** `anthropic-agent-memory-research.md` (268 строк), `orchestration-articles-summary.md` (+15/−1), `todo/TASK-research-anthropic-agent-memory.todo.md` (+64/−31 в диффе против `HEAD`), аналитический отчёт `2026-12-20_13-32_…` и новый отчёт о доработке `2026-12-20_13-54_research-anthropic-agent-memory-review-fixes.md`. SHA-256 локальной копии первоисточника не изменился (`0eeb13b6…93929`).
+**Состав набора на момент проверки:** `anthropic-agent-memory-research.md` (268 строк), `orchestration-articles-summary.md` (+15/−1), `todo/done/TASK-research-anthropic-agent-memory.todo.md` (+64/−31 в диффе против `HEAD`), аналитический отчёт `2026-12-20_13-32_…` и новый отчёт о доработке `2026-12-20_13-54_research-anthropic-agent-memory-review-fixes.md`. SHA-256 локальной копии первоисточника не изменился (`0eeb13b6…93929`).
 
 ### 8.1. Результаты по замечаниям
 
@@ -200,7 +200,7 @@
 | **N-3** | «117 содержательных строк» не воспроизводится | ✅ **закрыто** | `research.md:264` (§12 п.2): «все разделы статьи от эпиграфа до acknowledgments, без пропусков» — числа нет; п.2 аналитического отчёта — тоже без числа. Число осталось только в §12 п.6 как цитата снятого утверждения с пометкой «непроверяемое» |
 | **N-4** | «Первая в треке валидация процессного контура» | ✅ **закрыто** | `summary.md:62` и `:166` (тренд 14), аналитический отчёт «Главные находки»: «первая валидация контура **памяти** «по построению»». `grep -rn "первая в треке валидация" docs/` — только в отчётах ревью/доработки |
 | **N-5** | Две конвенции времени в файле задачи | ✅ **закрыто** | Все пять строк истории — UTC с меткой: `04:04:04 UTC`, `06:23:55 UTC`, `06:33:53 UTC`, `06:38:50 UTC`, `06:53:37 UTC`; эпохи пересчитаны независимо (`date -u -d @…`) и совпадают с настенным временем UTC минута-в-минуту (`1794197044` → 2026-11-09 04:04:04 UTC и т. д.) — при нормализации они не менялись |
-| **N-7** | Отступление по К5 не зафиксировано в файле задачи | ✅ **закрыто** | `todo/TASK-research-anthropic-agent-memory.todo.md:125` — абзац «Отступление по К5 (осознанное, зафиксировано 2026-12-20 по ревью Пуаро)»: набор эпика (AgentRunner, ChainExecution, DynamicLoop, GitIdentity) против набора постановки (AgentRunner, ChainExecution, ChainDefinition, DynamicLoop), причина исключения `GitIdentity`, явная отметка «не пропуск», «оценка 17/18 не меняется» |
+| **N-7** | Отступление по К5 не зафиксировано в файле задачи | ✅ **закрыто** | `todo/done/TASK-research-anthropic-agent-memory.todo.md:125` — абзац «Отступление по К5 (осознанное, зафиксировано 2026-12-20 по ревью Пуаро)»: набор эпика (AgentRunner, ChainExecution, DynamicLoop, GitIdentity) против набора постановки (AgentRunner, ChainExecution, ChainDefinition, DynamicLoop), причина исключения `GitIdentity`, явная отметка «не пропуск», «оценка 17/18 не меняется» |
 
 ### 8.2. Перепрогон проверок
 

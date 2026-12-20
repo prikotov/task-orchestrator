@@ -69,7 +69,7 @@
 | `docs/research/orchestration-articles/anthropic-agent-memory-research.md` | untracked | R-1 (§1, §2 К6, §11), N-2 (§1, §5, §9, §10, §12 п.5), N-3 (§12 п.2), новый §12 п.6 о доработке |
 | `docs/research/orchestration-articles-summary.md` | tracked (+) | R-2 и N-4 (Часть 3), R-1 (Часть 3, тренд 14), N-1 (строка #9), N-2 (backlog #70) |
 | `docs/agents/reports/system-analyst/2026-12-20_13-32_research-anthropic-agent-memory.md` | untracked | R-1 (блок вердикта), N-2 (×2), N-3, N-4 |
-| `todo/TASK-research-anthropic-agent-memory.todo.md` | tracked | N-5 (3 строки истории), N-7 (§9), DoD (повторный прогон), запись в «Истории изменений» (2026-12-20 06:53:37 UTC / 1797749617, append-only) |
+| `todo/done/TASK-research-anthropic-agent-memory.todo.md` | tracked | N-5 (3 строки истории), N-7 (§9), DoD (повторный прогон), запись в «Истории изменений» (2026-12-20 06:53:37 UTC / 1797749617, append-only) |
 
 `status: in_progress` (N-6) — намеренно не менялся (зона тимлида).
 

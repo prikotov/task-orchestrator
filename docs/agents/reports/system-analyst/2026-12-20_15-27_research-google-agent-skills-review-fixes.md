@@ -119,7 +119,7 @@ Research-отчёт §0: «двойная сверка 20+ контрольны�
 |---|---|---|
 | `docs/research/orchestration-articles/google-agent-skills-research.md` | untracked | R-1 (§12), R-2 (§1, §8.1 ×2, §11, §13), N-1 (`:4`, §4, §6, §7, §9), N-2 (§2 К4, §3.4, §3.6, §6, §9, §12, §14), N-3 (§4), N-4 (§1, §3.2, §4, §8.1, §8.2 G1 и «Покрытие К5»), N-5 (§10), N-6 (§0), §14 п. 8 — запись о доработке |
 | `docs/research/orchestration-articles-summary.md` | tracked | R-1 (backlog #84), R-2 (Часть 2 строка #11), N-1 (Часть 2 строка #11), N-2 (Часть 2 строка #11 ×4, backlog #80, backlog #81) |
-| `todo/TASK-research-google-agent-skills.todo.md` | tracked | N-1 (§2), N-7 (§9 абзац), N-8 (SMART), N-10 (§4, §5), «История изменений» — запись 08:27:48 UTC (append-only) |
+| `todo/done/TASK-research-google-agent-skills.todo.md` | tracked | N-1 (§2), N-7 (§9 абзац), N-8 (SMART), N-10 (§4, §5), «История изменений» — запись 08:27:48 UTC (append-only) |
 | `docs/agents/reports/system-analyst/2026-12-20_14-57_research-google-agent-skills.md` | untracked, **переименован** из `2026-12-20_07-57_…` | R-2 (п. 7, блок `apply` ×2), N-2 (п. 2, пункт #81), N-4 (п. 5, п. 6), N-10 (самоссылка) |
 | `docs/agents/reports/code-reviewer-backend/2026-12-20_15-12_research-google-agent-skills-review.md` | untracked | только цель markdown-ссылки в шапке (после переименования по N-10); текст ревью не менялся |
 

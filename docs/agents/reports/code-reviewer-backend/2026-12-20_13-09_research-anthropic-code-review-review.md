@@ -2,7 +2,7 @@
 
 **Роль:** Ревьювер Бэка Пуаро (code_reviewer_backend_puaro)
 **Дата:** 2026-12-20
-**Объект:** незакоммиченное рабочее дерево ветки `task/research-anthropic-code-review` (собственных коммитов ветка не имеет; база — `1e9f7e11` = `main`): новый `docs/research/orchestration-articles/anthropic-code-review-research.md`, новая локальная копия первоисточника `docs/research/orchestration-articles/sources/anthropic-code-review.html`, правки `docs/research/orchestration-articles-summary.md`, `todo/TASK-research-anthropic-code-review.todo.md`, `todo/EPIC-research-orchestration-articles.todo.md`, новый отчёт `docs/agents/reports/system-analyst/2026-12-20_12-49_research-anthropic-code-review.md`; постановка `todo/TASK-research-anthropic-code-review.todo.md`, методология эпика `todo/EPIC-research-orchestration-articles.todo.md`
+**Объект:** незакоммиченное рабочее дерево ветки `task/research-anthropic-code-review` (собственных коммитов ветка не имеет; база — `1e9f7e11` = `main`): новый `docs/research/orchestration-articles/anthropic-code-review-research.md`, новая локальная копия первоисточника `docs/research/orchestration-articles/sources/anthropic-code-review.html`, правки `docs/research/orchestration-articles-summary.md`, `todo/done/TASK-research-anthropic-code-review.todo.md`, `todo/EPIC-research-orchestration-articles.todo.md`, новый отчёт `docs/agents/reports/system-analyst/2026-12-20_12-49_research-anthropic-code-review.md`; постановка `todo/done/TASK-research-anthropic-code-review.todo.md`, методология эпика `todo/EPIC-research-orchestration-articles.todo.md`
 **Задача:** TASK-research-anthropic-code-review
 
 ---
@@ -59,7 +59,7 @@
 
 ### R-3. `anthropic-code-review-research.md:42, :226, :231` — критерий К5 оценён ✅, но 2 из 4 компонентов маппинга не закрыты
 
-Методология эпика (`todo/EPIC-research-orchestration-articles.todo.md:88`) определяет К5 как «соответствие компонентам task-orchestrator (**AgentRunner, ChainExecution, DynamicLoop, GitIdentity**)», то же — In-Scope эпика (`:45`) и план задачи (`todo/TASK-research-anthropic-code-review.todo.md:81`). DoD задачи требует маппинга «со ссылками на конкретные файлы».
+Методология эпика (`todo/EPIC-research-orchestration-articles.todo.md:88`) определяет К5 как «соответствие компонентам task-orchestrator (**AgentRunner, ChainExecution, DynamicLoop, GitIdentity**)», то же — In-Scope эпика (`:45`) и план задачи (`todo/done/TASK-research-anthropic-code-review.todo.md:81`). DoD задачи требует маппинга «со ссылками на конкретные файлы».
 
 Фактически:
 
@@ -115,7 +115,7 @@
 
 ## 6. Соответствие Definition of Done
 
-| Пункт DoD (`todo/TASK-research-anthropic-code-review.todo.md:87-93`) | Оценка |
+| Пункт DoD (`todo/done/TASK-research-anthropic-code-review.todo.md:87-93`) | Оценка |
 | :--- | :--- |
 | Первоисточник скачан через прокси; копия в `sources/` зафиксирована | ✅ файл есть, SHA-256 совпадает с заявленным |
 | Отчёт создан, все 6 критериев оценены | ✅ таблица К1–К6, сумма 17/18 |

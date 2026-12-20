@@ -47,7 +47,7 @@
 | `docs/research/orchestration-articles/anthropic-code-review-research.md` | новый |
 | `docs/research/orchestration-articles/sources/anthropic-code-review.html` | новый (локальная копия первоисточника) |
 | `docs/research/orchestration-articles-summary.md` | обновлён (строка #8, #58–#67, тренд 13) |
-| `todo/TASK-research-anthropic-code-review.todo.md` | обновлён (чекбоксы §3/§4, DoD, примечание самопроверки) |
+| `todo/done/TASK-research-anthropic-code-review.todo.md` | обновлён (чекбоксы §3/§4, DoD, примечание самопроверки) |
 | `todo/EPIC-research-orchestration-articles.todo.md` | обновлён (только метаданные эпика — правки тимлида, вне скоупа задачи; см. примечание ниже) |
 | `docs/agents/reports/system-analyst/2026-12-20_12-49_research-anthropic-code-review.md` | новый (этот отчёт) |
 

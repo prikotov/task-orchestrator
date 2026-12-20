@@ -4,7 +4,7 @@
 **Дата первоисточника:** 15.08.2026; Eve 0.32.0 · PostgreSQL + pgvector · E5-small 384d; ветка `fix/memory-review-agent-collision · 1004d58`  
 **Дата анализа:** 2026-12-20  
 **Эпик:** [EPIC-research-orchestration-articles](../../../todo/EPIC-research-orchestration-articles.todo.md)  
-**Задача:** [TASK-research-osinara-agent-memory](../../../todo/TASK-research-osinara-agent-memory.todo.md)  
+**Задача:** [TASK-research-osinara-agent-memory](../../../todo/done/TASK-research-osinara-agent-memory.todo.md)  
 **Аналитик:** Аналитик (Шерлок)
 
 ---

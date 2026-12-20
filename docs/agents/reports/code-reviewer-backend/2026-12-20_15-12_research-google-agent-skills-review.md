@@ -2,7 +2,7 @@
 
 **Роль:** Ревьювер Бэка Пуаро (code_reviewer_backend_puaro)
 **Дата:** 2026-12-20
-**Объект:** незакоммиченное рабочее дерево ветки `task/research-google-agent-skills` (HEAD `818b8fd0`; ветка создана от эпик-ветки `task/research-orchestration-articles` и содержит три коммита предыдущих research-задач — `989260d3` (#8, код-ревью), `a5bcbe79` (#9, память Anthropic), `818b8fd0` (#10, память Osinara), — не входящих в `main`; см. O-6). Состав набора: новый [research-отчёт](../../../research/orchestration-articles/google-agent-skills-research.md) (347 строк); правки [сводной таблицы](../../../research/orchestration-articles-summary.md) (+12/−2; 186 строк); правки [файла задачи](../../../../todo/TASK-research-google-agent-skills.todo.md) (+30/−28; 135 строк); новый [аналитический отчёт](../system-analyst/2026-12-20_14-57_research-google-agent-skills.md) (72 строки; переименован 2026-12-20 по N-10 из `2026-12-20_07-57_…`, ссылка обновлена исполнителем). Первоисточник `docs/research/orchestration-articles/sources/google-agent-skills-ru.pdf` уже в репозитории (423 199 байт, 46 страниц letter, PDF 1.7, SHA-256 `4c6c0068c26cbe954980f07ba31eb3fc9110faf27a31898884fdc87b4b42fc2a`), в этом наборе не изменялся.
+**Объект:** незакоммиченное рабочее дерево ветки `task/research-google-agent-skills` (HEAD `818b8fd0`; ветка создана от эпик-ветки `task/research-orchestration-articles` и содержит три коммита предыдущих research-задач — `989260d3` (#8, код-ревью), `a5bcbe79` (#9, память Anthropic), `818b8fd0` (#10, память Osinara), — не входящих в `main`; см. O-6). Состав набора: новый [research-отчёт](../../../research/orchestration-articles/google-agent-skills-research.md) (347 строк); правки [сводной таблицы](../../../research/orchestration-articles-summary.md) (+12/−2; 186 строк); правки [файла задачи](../../../../todo/done/TASK-research-google-agent-skills.todo.md) (+30/−28; 135 строк); новый [аналитический отчёт](../system-analyst/2026-12-20_14-57_research-google-agent-skills.md) (72 строки; переименован 2026-12-20 по N-10 из `2026-12-20_07-57_…`, ссылка обновлена исполнителем). Первоисточник `docs/research/orchestration-articles/sources/google-agent-skills-ru.pdf` уже в репозитории (423 199 байт, 46 страниц letter, PDF 1.7, SHA-256 `4c6c0068c26cbe954980f07ba31eb3fc9110faf27a31898884fdc87b4b42fc2a`), в этом наборе не изменялся.
 **Задача:** TASK-research-google-agent-skills
 
 ---
@@ -66,7 +66,7 @@
 | `google-agent-skills-research.md:333` (§13, итоговый вердикт) | **`study`** — в перечне «`study` — методика оценки скиллов как артефактов: … «инцидент → кейс» (#84)» |
 | `orchestration-articles-summary.md:167` (backlog, статус) | «**Рекомендация**, задача не создана» — класс apply (ср. #79/#80 — тоже «Рекомендация», #81–#83 — «`study`, задача не создана») |
 | `orchestration-articles-summary.md:50` (строка #11, Часть 1) | **`study`** — «#81 …, #82 …, #83 …, #84 инцидент → кейс» |
-| `todo/TASK-research-google-agent-skills.todo.md:135` (история) | **`study`** — «#81 …, #82 …, #83 …, #84 инцидент → кейс» |
+| `todo/done/TASK-research-google-agent-skills.todo.md:135` (история) | **`study`** — «#81 …, #82 …, #83 …, #84 инцидент → кейс» |
 | `2026-12-20_07-57_…:36-40` (аналитический отчёт, блок `study`) | **`study`** |
 
 Четыре места говорят `study`, два — `apply`. Дополнительно §2 К6 (`:47`) и §11 (`:308`, Gaps п. 6) относят #84 к методологии оценки — то есть к `study`.
@@ -139,15 +139,15 @@
 
 §0: «двойная сверка **20+** контрольных цитат и чисел»; §14: «**25+** контрольных цитат и чисел»; задача (`:84`, `:135`) и аналитический отчёт (`:13`) — 25+. Унифицировать (25+).
 
-### N-7. `todo/TASK-research-google-agent-skills.todo.md:94` — отступление по GitIdentity зафиксировано только строкой чекбокса
+### N-7. `todo/done/TASK-research-google-agent-skills.todo.md:94` — отступление по GitIdentity зафиксировано только строкой чекбокса
 
-Пометка «GitIdentity — осознанное отступление, вне темы скиллов, §8.2» стоит внутри чекбокса DoD; отдельного абзаца в §9 «Комментарии» нет. Прецедент — задача #10: [TASK-research-osinara-agent-memory.todo.md](../../../../todo/TASK-research-osinara-agent-memory.todo.md):127 — отдельный абзац «Отступление по К5 (осознанное, зафиксировано … по ревью Пуаро)» с причиной, явной отметкой «не пропуск» и утверждением тимлида на апруве PR. [Функциональное ревью](../../../guide/review-functional.md) требует для осознанного отступления «запись в файле задачи с причиной и утверждением тимлида». Рекомендую добавить такой абзац (причина: методология эпика определяет К5 по AgentRunner, ChainExecution, DynamicLoop, GitIdentity; задача закрывает К5 по составу маппинга в постановке — AgentRunner, ChainExecution, ChainDefinition, DynamicLoop; GitIdentity — трассируемость артефактов кода, не дисциплина скиллов).
+Пометка «GitIdentity — осознанное отступление, вне темы скиллов, §8.2» стоит внутри чекбокса DoD; отдельного абзаца в §9 «Комментарии» нет. Прецедент — задача #10: [TASK-research-osinara-agent-memory.todo.md](../../../../todo/done/TASK-research-osinara-agent-memory.todo.md):127 — отдельный абзац «Отступление по К5 (осознанное, зафиксировано … по ревью Пуаро)» с причиной, явной отметкой «не пропуск» и утверждением тимлида на апруве PR. [Функциональное ревью](../../../guide/review-functional.md) требует для осознанного отступления «запись в файле задачи с причиной и утверждением тимлида». Рекомендую добавить такой абзац (причина: методология эпика определяет К5 по AgentRunner, ChainExecution, DynamicLoop, GitIdentity; задача закрывает К5 по составу маппинга в постановке — AgentRunner, ChainExecution, ChainDefinition, DynamicLoop; GitIdentity — трассируемость артефактов кода, не дисциплина скиллов).
 
-### N-8. `todo/TASK-research-google-agent-skills.todo.md:54` — SMART-цель всё ещё «38 стр.»
+### N-8. `todo/done/TASK-research-google-agent-skills.todo.md:54` — SMART-цель всё ещё «38 стр.»
 
 Цель задачи: «…локальная копия `…/google-agent-skills-ru.pdf`, **38 стр.**, 9 разделов + 2 приложения». Факт (46 страниц) зафиксирован в §3 (`:68`) и истории (`:135`), но в цели осталась неверная цифра — читатель, открывший задачу, видит два разных размера. Достаточно «38 стр. (факт: 46)» или ссылки на §3.
 
-### N-9. `todo/TASK-research-google-agent-skills.todo.md:23` — `status: in_progress` при закрытых Must/Should/DoD и пустом `completed`
+### N-9. `todo/done/TASK-research-google-agent-skills.todo.md:23` — `status: in_progress` при закрытых Must/Should/DoD и пустом `completed`
 
 Все чекбоксы §3–§5 закрыты, в истории есть «Задача выполнена» (`:135`), работа передана на ревью; `docs/todo-md/reference/STATUSES.md` определяет `review` как «результат на проверке до передачи на приёмку». Либо перевести штатно (`php vendor/bin/todo-md review TASK-research-google-agent-skills`), либо зафиксировать в §9, что статус меняет тимлид вместе с PR (как в N-7 предыдущего ревью). Зона тимлида.
 
@@ -244,7 +244,7 @@
 | :--- | :--- | :--- |
 | `docs/research/orchestration-articles/google-agent-skills-research.md` | новый (research-отчёт, 347 строк, 14 разделов, 18/18) | исполнитель (ревьюируемый набор) |
 | `docs/research/orchestration-articles-summary.md` | обновлён (+12/−2: строка #11 в Частях 1–2, счётчик 11/N, абзац Части 3, #79–#84, тренд 16, шапка) | исполнитель (ревьюируемый набор) |
-| `todo/TASK-research-google-agent-skills.todo.md` | обновлён (+30/−28: чекбоксы §3–§5, история, факты §0/§3) | исполнитель (ревьюируемый набор) |
+| `todo/done/TASK-research-google-agent-skills.todo.md` | обновлён (+30/−28: чекбоксы §3–§5, история, факты §0/§3) | исполнитель (ревьюируемый набор) |
 | `docs/agents/reports/system-analyst/2026-12-20_07-57_research-google-agent-skills.md` | новый (аналитический отчёт, 72 строки) | исполнитель (ревьюируемый набор) |
 | `docs/agents/reports/code-reviewer-backend/2026-12-20_15-12_research-google-agent-skills-review.md` | новый (этот отчёт ревью) | ревьювер (Пуаро) |
 
@@ -323,7 +323,7 @@
 | :--- | :--- | :--- |
 | `docs/research/orchestration-articles/google-agent-skills-research.md` | untracked, 348 строк | R-1, R-2, N-1, N-2, N-3, N-4 (5 из 6 мест), N-5, N-6; §14 п. 8 — запись о доработке |
 | `docs/research/orchestration-articles-summary.md` | tracked, +12/−2 | R-1 (backlog #84), R-2 (#5, строка #11), N-1 и N-2 (строка #11 Части 2, backlog #80, #81) |
-| `todo/TASK-research-google-agent-skills.todo.md` | tracked, +35/−30 | N-1 (§2), N-7 (абзац §9), N-8 (SMART), N-10 (§4 п. 7, §5), история изменений (`:138`, 08:27:48 UTC) |
+| `todo/done/TASK-research-google-agent-skills.todo.md` | tracked, +35/−30 | N-1 (§2), N-7 (абзац §9), N-8 (SMART), N-10 (§4 п. 7, §5), история изменений (`:138`, 08:27:48 UTC) |
 | `docs/agents/reports/system-analyst/2026-12-20_14-57_research-google-agent-skills.md` | untracked, 72 строки, **переименован** из `…07-57…` | R-2 (п. 7, блок `apply` ×2), N-2 (п. 2, #81), N-4 (п. 5, 6), N-10 (самоссылка в таблице файлов) |
 | `docs/agents/reports/system-analyst/2026-12-20_15-27_research-google-agent-skills-review-fixes.md` | untracked, 154 строки | отчёт о доработке (новый) |
 | `docs/agents/reports/code-reviewer-backend/2026-12-20_15-12_research-google-agent-skills-review.md` | untracked | шапка: цель ссылки на переименованный аналитический отчёт (исполнителем); **этот проход — дописан раздел 9** |

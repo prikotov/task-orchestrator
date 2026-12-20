@@ -66,7 +66,7 @@
 |---|---|
 | `docs/research/orchestration-articles/google-agent-skills-research.md` | новый (research-отчёт, 14 разделов, 18/18) |
 | `docs/research/orchestration-articles-summary.md` | обновлён (строка #11 частей 1–2, счётчик 11/N, абзац кросс-сравнения части 3, #79–#84, тренд 16, дата шапки, фиксы относительных ссылок на `src/`) |
-| `todo/TASK-research-google-agent-skills.todo.md` | обновлён (чекбоксы §3/§4/§5, история изменений; started/assignee/branch/status — от оркестратора при взятии) |
+| `todo/done/TASK-research-google-agent-skills.todo.md` | обновлён (чекбоксы §3/§4/§5, история изменений; started/assignee/branch/status — от оркестратора при взятии) |
 | `docs/agents/reports/system-analyst/2026-12-20_14-57_research-google-agent-skills.md` | новый (этот отчёт; переименован 2026-12-20 из `2026-12-20_07-57_…` — местное время вместо UTC, по N-10 ревью) |
 
 Коммиты и push не выполнялись — по постановке их делает тимлид. Статус задачи — `in_progress`; перевод в `done` и перенос в `todo/done/` — после зелёного CI, штатным порядком.

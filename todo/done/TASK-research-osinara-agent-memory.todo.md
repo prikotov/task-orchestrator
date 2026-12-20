@@ -3,7 +3,7 @@ type: docs
 created: 2026-11-10 10:40:12 (1794282012)
 due: 
 started: 2026-12-20 07:00:40 UTC (1797750040)
-completed: 
+completed: 2026-12-20 08:52:49 UTC (1797756769)
 cancelled: 
 value: V3
 complexity: C3
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/research-osinara-agent-memory
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/602
+status: done
 ---
 
 # TASK-research-osinara-agent-memory: Техдок Osinara «Как устроена память агента» (три слоя, claims и нити, retrieval, границы доступа)

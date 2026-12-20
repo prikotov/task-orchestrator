@@ -3,7 +3,7 @@ type: docs
 created: 2026-11-09 04:04:04 (1794197044)
 due: 
 started: 2026-12-20 06:23:55 UTC (1797747835)
-completed: 
+completed: 2026-12-20 08:52:49 UTC (1797756769)
 cancelled: 
 value: V3
 complexity: C3
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/research-anthropic-agent-memory
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/602
+status: done
 ---
 
 # TASK-research-anthropic-agent-memory: Статья Anthropic «The components of agent memory» (память агента, dreaming)

@@ -4,7 +4,7 @@
 **Дата первоисточника:** май 2026; авторы: Танви Сингхал, Габриэла Эрнандес Лариос, Дебаншу Дус, Лави Нигам, Смита Колан; куратор/редактор: Шубхам Сабу  
 **Дата анализа:** 2026-12-20  
 **Эпик:** [EPIC-research-orchestration-articles](../../../todo/EPIC-research-orchestration-articles.todo.md)  
-**Задача:** [TASK-research-google-agent-skills](../../../todo/TASK-research-google-agent-skills.todo.md)  
+**Задача:** [TASK-research-google-agent-skills](../../../todo/done/TASK-research-google-agent-skills.todo.md)  
 **Аналитик:** Аналитик (Шерлок)
 
 ---

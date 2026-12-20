@@ -65,7 +65,7 @@
 | `docs/research/orchestration-articles/anthropic-agent-memory-research.md` | новый |
 | `docs/research/orchestration-articles/sources/anthropic-agent-memory.html` | новый (локальная копия первоисточника) |
 | `docs/research/orchestration-articles-summary.md` | обновлён (строка #9, счётчик 9/N, вывод части 3, #68–#73, тренд 14, дата шапки) |
-| `todo/TASK-research-anthropic-agent-memory.todo.md` | обновлён (чекбоксы §3/§4/§5, история изменений) |
+| `todo/done/TASK-research-anthropic-agent-memory.todo.md` | обновлён (чекбоксы §3/§4/§5, история изменений) |
 | `docs/agents/reports/system-analyst/2026-12-20_13-32_research-anthropic-agent-memory.md` | новый (этот отчёт) |
 
 Коммиты и push не выполнялись — по постановке их делает тимлид. Статус задачи — `in_progress`; перевод в `done` и перенос в `todo/done/` — после зелёного CI, штатным порядком.

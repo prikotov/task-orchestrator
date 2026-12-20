@@ -80,7 +80,7 @@
 |---|---|---|
 | `docs/research/orchestration-articles/osinara-agent-memory-research.md` | untracked | R-1 (§5), N-1 (§9), N-2 (§0, §3.3, §5.1 ×2, §9), N-3 (§7.2 О1/О3/О6, §8), N-4 (§2 К5), N-5 (§3.10), п.6 в §13 (запись о доработке) |
 | `docs/research/orchestration-articles-summary.md` | tracked | R-1 (Часть 3), R-2 (порядок абзацев Части 3), N-2 (Часть 1 строка #10, Часть 2 строка #10, backlog #77), N-8 (тренд 15) |
-| `todo/TASK-research-osinara-agent-memory.todo.md` | tracked | R-1 (Should), N-6 (§9), DoD (результат повторного прогона), запись в «Истории изменений» (UTC, append-only) |
+| `todo/done/TASK-research-osinara-agent-memory.todo.md` | tracked | R-1 (Should), N-6 (§9), DoD (результат повторного прогона), запись в «Истории изменений» (UTC, append-only) |
 | `docs/agents/reports/system-analyst/2026-12-20_14-15_research-osinara-agent-memory.md` | untracked | R-1 (п.6 «Что сделано», «Главные находки»), синхронизация с R-2 (п.4 — описание порядка Части 3) |
 
 `status: in_progress` (N-7) — намеренно не менялся (зона тимлида).

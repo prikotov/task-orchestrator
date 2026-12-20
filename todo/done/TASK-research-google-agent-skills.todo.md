@@ -3,7 +3,7 @@ type: docs
 created: 2026-11-10 10:46:51 (1794282411)
 due: 
 started: 2026-12-20 07:41:53 UTC (1797752513)
-completed: 
+completed: 2026-12-20 08:52:50 UTC (1797756770)
 cancelled: 
 value: V3
 complexity: C3
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/research-google-agent-skills
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/602
+status: done
 ---
 
 # TASK-research-google-agent-skills: гид Google «Навыки агентов» (май 2026) — анатомия SKILL.md, прогрессивное раскрытие, оценка и прод скиллов
