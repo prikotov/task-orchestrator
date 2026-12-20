@@ -60,7 +60,7 @@
 - **J.** Отчёт аналитика: «словарный мост (23 термина)» → 22 (по факту таблицы).
 - **K.** Перечень `make check` дополнен PHPStan и PHPMD в двух местах (сверено с `Makefile`).
 - **L.** Ссылки `[Majento]`/`[Freehand]` со «ссылок на каталог» заменены на задачи-источники
-  `todo/TASK-research-majento-dark-factory.todo.md` и `todo/TASK-research-microsoft-freehand.todo.md`.
+  `todo/done/TASK-research-majento-dark-factory.todo.md` и `todo/done/TASK-research-microsoft-freehand.todo.md`.
 - **M.** Тренды 1–6 сводной таблицы снабжены оговоркой «выведены по первым двум исследованиям»;
   тренд 5 переписан: пять gap'ов Neuraldeep + пять подтверждённых из раннего ресёрча.
 - **N.** Даты snapshot унифицированы: эпик — «находка и проверка сайта 2026-12-14, полное чтение

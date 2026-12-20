@@ -2,8 +2,8 @@
 type: docs
 created: 2026-12-05 07:51:39 (1796457099)
 due: 
-started: 
-completed: 
+started: 2026-12-20 11:21:03 UTC (1797765663)
+completed: 2026-12-20 12:28:15 UTC (1797769695)
 cancelled: 
 value: V3
 complexity: C3
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: EPIC-research-approaches-comparison
 author: Тимлид Алекс (pi@glm-5.3-flash~high)
-assignee: 
+assignee: Аналитик Шерлок (pi@glm-5.3-flash~high)
 consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
-pr: 
-status: todo
+branch: task/research-cairn-graph-orchestration
+pr: https://github.com/prikotov/task-orchestrator/pull/603
+status: done
 ---
 
 # TASK-research-cairn-graph-orchestration: Ресёрч: Cairn — графовый подход к оркестрации (blackboard + fact-intent graph, стигмергия)
@@ -62,53 +62,53 @@ status: todo
   - **Архитектура:** Cairn Server (хранит Facts+Intents+Hints, отвечает только за консистентность графа) → Read/Write API → Dispatcher (читает граф, планирует задачи, поднимает/убивает контейнеры воркеров, единственный пишет в протокол; per-project Worker Container, внутри несколько параллельных воркеров; воркеры получают только промпт и возвращают структурированный вывод; local mode без Docker); worker backends — Claude Code, Codex, **Pi**.
   - **Результаты (декларируемые):** Tencent Cloud Hackathon · AI Penetration Testing Challenge · 2nd Edition (610 команд, 1345 участников): 54/54 задач — единственная команда с AK, 3-е финальное место; система впервые запустилась в 4 утра дня гонки — без трейнинга, тюнинга, доменных инструментов, **zero MCP tools, zero RAG, zero predefined agent roles**.
 - **Где делаем:** `docs/research/approaches/cairn-graph-orchestration-comparison.md`, `docs/research/approaches-summary.md`, `todo/EPIC-research-approaches-comparison.todo.md` (change history), отчёт в `docs/agents/reports/system-analyst/`.
-- **Связь с нашим процессом (для маппинга):** наши цепочки и DAG (`chains.yaml`, `TASK-feat-dag-orchestration`, `TASK-feat-parallel-execution`) — спроектированы заранее, граф Cairn — порождается исполнением; DynamicLoop — динамические циклы с заранее заданным планом раундов против рантайм-генерации задач; координация `run-subagent`/`watch-subagent` (сообщения/логи/общие файлы) против чистой стигмергии через доску; наши роли-каталоги против «no roles» Cairn — прямая антитеза, требующая честного разбора; **Hint** — кандидат на обогащение наших human-gate (решения пользователя внедряются в граф и поглощаются агентами); наш Module `ChainExecution`/`DynamicLoop` — точки потенциального «второго режима». Кросс-ссылки: `todo/TASK-feat-dag-orchestration.todo.md`, `todo/TASK-feat-parallel-execution.todo.md`, `todo/done/TASK-research-pi-coding-agent.todo.md` (Pi — один из worker backends Cairn), `todo/done/TASK-research-agents-crew.todo.md` (общая доска `tasks/*.md` как прототип стигмергии в agents_crew), `todo/TASK-research-majento-dark-factory.todo.md` (стигмергия «общий лог событий» в их 5 схемах общения агентов).
-- **Текущее состояние трека:** исследованы подходы Horthy (adapt, 23/24) и agents_crew (adapt, 22/24); majento-dark-factory и microsoft-freehand в работе.
+- **Связь с нашим процессом (для маппинга):** наши цепочки и DAG (`chains.yaml`, `TASK-feat-dag-orchestration`, `TASK-feat-parallel-execution`) — спроектированы заранее, граф Cairn — порождается исполнением; DynamicLoop — динамические циклы с заранее заданным планом раундов против рантайм-генерации задач; координация `run-subagent`/`watch-subagent` (сообщения/логи/общие файлы) против чистой стигмергии через доску; наши роли-каталоги против «no roles» Cairn — прямая антитеза, требующая честного разбора; **Hint** — кандидат на обогащение наших human-gate (решения пользователя внедряются в граф и поглощаются агентами); наш Module `ChainExecution`/`DynamicLoop` — точки потенциального «второго режима». Кросс-ссылки: `todo/TASK-feat-dag-orchestration.todo.md`, `todo/TASK-feat-parallel-execution.todo.md`, `todo/done/TASK-research-pi-coding-agent.todo.md` (Pi — один из worker backends Cairn), `todo/done/TASK-research-agents-crew.todo.md` (общая доска `tasks/*.md` как прототип стигмергии в agents_crew), `todo/done/TASK-research-majento-dark-factory.todo.md` (стигмергия «общий лог событий» в их 5 схемах общения агентов).
+- **Текущее состояние трека:** исследовано 6 подходов: Horthy (adapt, 23/24), agents_crew (adapt, 22/24), Neuraldeep (adapt, 23/24), Majento (adapt, 23/24), Freehand (adapt, 20/24), Cairn (adapt, 19/24 — этот ресёрч, 2026-12-20 — верификация APPROVE); сводная и тренды актуальны в [approaches-summary](../../docs/research/approaches-summary.md)
 - **Границы (Out of Scope):** написание кода/конфигураций, изменение ролей/конвенций/процесса — только исследование и рекомендации; детали пентест-домена (техники эксплуатации, конкретные CTF-инструменты) — вне фокуса; самостоятельный запуск Cairn на наших задачах; глубокий code review всех исходников — на уровне архитектуры, промптов и протоколов доски.
 
 ## 3. Требования, MoSCoW (Requirements)
 
 ### 🔴 Обязательно (Must Have)
-- [ ] Содержимое источника добыто полностью (README, исходники сервера/dispatcher/воркеров, промпты, оба пост-мортема по мере доступности) и зафиксировано в отчёте с датой обращения; ничего не выдумывать
-- [ ] **Критерии 1–8** методологии эпика: тезис/проблема, модель процесса (SDLC/PDLC), уровень автономии (dark vs lit factory), механизм качества, context engineering, артефакты процесса, маппинг на наш процесс, применяемость (вердикт)
-- [ ] Разбор каждого элемента подхода (Fact/Intent/Hint, OODA без ролей, стигмергия, Bootstrap/Reason/Explore, Dispatcher/Server) — маппинг на конкретные артефакты нашего процесса со ссылками
-- [ ] Вердикт adopt / adapt / reject по каждому элементу — с обоснованием и оценкой усилий
-- [ ] Явное разделение: проверяемые элементы (исходники, промпты, архитектура в репозитории) vs декларации авторов (результаты хакатона, «zero MCP/RAG/roles») — вторые не принимать за факт
-- [ ] Ответ на вопрос трека: какие классы наших задач относятся к search-классу (origin+goal ясны, путь неизвестен); нужен ли граф фактов/намерений как второй режим оркестрации рядом с DAG/цепочками; чем Hint обогащает наши human-gate
-- [ ] Сопоставление с классикой: blackboard-архитектура (Hearsay-II) и стигмергия — что нового у Cairn, что переоткрыто
+- [x] Содержимое источника добыто полностью (README, исходники сервера/dispatcher/воркеров, промпты, оба пост-мортема по мере доступности) и зафиксировано в отчёте с датой обращения; ничего не выдумывать
+- [x] **Критерии 1–8** методологии эпика: тезис/проблема, модель процесса (SDLC/PDLC), уровень автономии (dark vs lit factory), механизм качества, context engineering, артефакты процесса, маппинг на наш процесс, применяемость (вердикт)
+- [x] Разбор каждого элемента подхода (Fact/Intent/Hint, OODA без ролей, стигмергия, Bootstrap/Reason/Explore, Dispatcher/Server) — маппинг на конкретные артефакты нашего процесса со ссылками
+- [x] Вердикт adopt / adapt / reject по каждому элементу — с обоснованием и оценкой усилий
+- [x] Явное разделение: проверяемые элементы (исходники, промпты, архитектура в репозитории) vs декларации авторов (результаты хакатона, «zero MCP/RAG/roles») — вторые не принимать за факт
+- [x] Ответ на вопрос трека: какие классы наших задач относятся к search-классу (origin+goal ясны, путь неизвестен); нужен ли граф фактов/намерений как второй режим оркестрации рядом с DAG/цепочками; чем Hint обогащает наши human-gate
+- [x] Сопоставление с классикой: blackboard-архитектура (Hearsay-II) и стигмергия — что нового у Cairn, что переоткрыто
 
 ### 🟡 Желательно (Should Have)
-- [ ] Выписать промпты воркеров (Bootstrap/Reason/Explore) из репозитория и сопоставить с нашими ролями/скиллами — что у них «в словах», что «в структуре»
-- [ ] Кросс-ссылки на задачи нашего бэклога (`TASK-feat-dag-orchestration`, `TASK-feat-parallel-execution`) — рекомендации по дополнению их постановок графовым режимом
-- [ ] Секция «что скопировать в task-orchestrator за один шаг» (quick wins) и «что требует эпика»
+- [x] Выписать промпты воркеров (Bootstrap/Reason/Explore) из репозитория и сопоставить с нашими ролями/скиллами — что у них «в словах», что «в структуре»
+- [x] Кросс-ссылки на задачи нашего бэклога (`TASK-feat-dag-orchestration`, `TASK-feat-parallel-execution`) — рекомендации по дополнению их постановок графовым режимом
+- [x] Секция «что скопировать в task-orchestrator за один шаг» (quick wins) и «что требует эпика»
 
 ### ⚫ Won't Have (Не будем делать)
 - [ ] Код/конфиги, изменение ролей/конвенций, внедрение графового движка, разбор пентест-техник, самостоятельный запуск Cairn
 
 ## 4. План реализации (Implementation Plan)
-1. [ ] Добыть содержание: README, структуру репозитория, исходники Cairn Server / Dispatcher / воркеров и их промпты; пост-мортемы в WeChat (по мере доступности); зафиксировать дату обращения
-2. [ ] Актуализировать знание нашего процесса: AGENTS.md, `docs/conventions/`, `docs/guide/architecture.md` (ChainExecution, DynamicLoop), `config/chains.yaml`, `run-subagent`/`watch-subagent`, задачи бэклога DAG/parallel
-3. [ ] Разобрать элементы подхода по исходникам (не по README): протокол доски, генерация задач, распределение воркеров; декларации пометить явно
-4. [ ] Оценить 8 критериев методологии; по каждому элементу подхода — маппинг + вердикт + усилия
-5. [ ] Сопоставить с классикой (blackboard/stigmergия) и с соседями трека (agents_crew, majento-dark-factory); сформулировать вывод о search-классе задач и «втором режиме» оркестрации
-6. [ ] Создать отчёт `docs/research/approaches/cairn-graph-orchestration-comparison.md` и строку в `docs/research/approaches-summary.md`
-7. [ ] Аналитический отчёт в `docs/agents/reports/system-analyst/`; обновить change history эпика; `make md-links validate-todo validate-language`
+1. [x] Добыть содержание: README, структуру репозитория, исходники Cairn Server / Dispatcher / воркеров и их промпты; пост-мортемы в WeChat (по мере доступности); зафиксировать дату обращения
+2. [x] Актуализировать знание нашего процесса: AGENTS.md, `docs/conventions/`, `docs/guide/architecture.md` (ChainExecution, DynamicLoop), `config/chains.yaml`, `run-subagent`/`watch-subagent`, задачи бэклога DAG/parallel
+3. [x] Разобрать элементы подхода по исходникам (не по README): протокол доски, генерация задач, распределение воркеров; декларации пометить явно
+4. [x] Оценить 8 критериев методологии; по каждому элементу подхода — маппинг + вердикт + усилия
+5. [x] Сопоставить с классикой (blackboard/stigmergия) и с соседями трека (agents_crew, majento-dark-factory); сформулировать вывод о search-классе задач и «втором режиме» оркестрации
+6. [x] Создать отчёт `docs/research/approaches/cairn-graph-orchestration-comparison.md` и строку в `docs/research/approaches-summary.md`
+7. [x] Аналитический отчёт в `docs/agents/reports/system-analyst/`; обновить change history эпика; `make md-links validate-todo validate-language`
 
 ## 5. Критерии приёмки (Definition of Done)
-- [ ] Отчёт создан, все 8 критериев оценены, содержание источника зафиксировано с датой
-- [ ] Маппинг каждого элемента подхода на наш процесс — со ссылками на конкретные файлы/разделы
-- [ ] Вердикт adopt/adapt/reject по каждому элементу с обоснованием и оценкой усилий
-- [ ] Проверяемые элементы отделены от деклараций авторов (явная маркировка)
-- [ ] Вывод о search-классе наших задач, «втором режиме» и Hint для human-gate зафиксирован в отчёте и строке сводной таблицы
-- [ ] Строка добавлена в `docs/research/approaches-summary.md`; аналитический отчёт создан
-- [ ] `php vendor/bin/todo-md validate TASK-research-cairn-graph-orchestration` — зелёный
+- [x] Отчёт создан, все 8 критериев оценены, содержание источника зафиксировано с датой
+- [x] Маппинг каждого элемента подхода на наш процесс — со ссылками на конкретные файлы/разделы
+- [x] Вердикт adopt/adapt/reject по каждому элементу с обоснованием и оценкой усилий
+- [x] Проверяемые элементы отделены от деклараций авторов (явная маркировка)
+- [x] Вывод о search-классе наших задач, «втором режиме» и Hint для human-gate зафиксирован в отчёте и строке сводной таблицы
+- [x] Строка добавлена в `docs/research/approaches-summary.md`; аналитический отчёт создан
+- [x] `php vendor/bin/todo-md validate TASK-research-cairn-graph-orchestration` — зелёный
 
 ## 6. Самопроверка (Verification)
 ```bash
 php vendor/bin/todo-md validate TASK-research-cairn-graph-orchestration
 ```
 - Ожидаемый вывод: валидация без ошибок; фактический вывод: `OK` (прогон автора при постановке — успешно).
-- После выполнения задачи (прогоняет исполнитель; сейчас артефактов ещё нет — прогон невозможен, см. Правило A):
+- После выполнения задачи (прогоняет исполнитель; выполнено 2026-12-20 — артефакты созданы, проверки зелёные, см. Change History):
 ```bash
 ls docs/research/approaches/cairn-graph-orchestration-comparison.md
 grep -n "Cairn" docs/research/approaches-summary.md | head
@@ -132,7 +132,7 @@ make md-links validate-todo validate-language
 
 - `todo/TASK-feat-dag-orchestration.todo.md`, `todo/TASK-feat-parallel-execution.todo.md` — наш бэклог: статические структуры оркестрации (кросс-ссылки)
 - `todo/done/TASK-research-agents-crew.todo.md` — сосед трека: общая доска `tasks/*.md` как прототип стигмергии (вердикт adapt, 22/24)
-- `todo/TASK-research-majento-dark-factory.todo.md` — сосед трека: стигмергия «общий лог событий» среди 5 схем общения агентов
+- `todo/done/TASK-research-majento-dark-factory.todo.md` — сосед трека: стигмергия «общий лог событий» среди 5 схем общения агентов
 - `todo/done/TASK-research-pi-coding-agent.todo.md` — Pi как один из worker backends Cairn
 - `docs/research/approaches-summary.md` — сводная таблица трека (новая строка)
 
@@ -146,3 +146,6 @@ make md-links validate-todo validate-language
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-05 07:51:39 (1796457099) | Тимлид Алекс (pi@glm-5.3-flash~high) | Создание задачи |
+| 2026-12-20 11:21:03 UTC (1797765663) | Аналитик Шерлок (pi@glm-5.3-flash~high) | Старт работы: ветка task/research-cairn-graph-orchestration от эпик-ветки task/research-approaches-comparison, статус in_progress |
+| 2026-12-20 | Аналитик Шерлок (pi@glm-5.3-flash~high) | Исследование выполнено — вердикт **adapt** (19/24, 6-е место в треке). Добыча: репозиторий целиком (tarball main@8e7e0ea от 2026-09-07, 101 файл; прямое клонирование упало — SSL, tarball через codeload HTTP 200), GitHub API, README, обе спеки (китайский, переведены), 5 английских промптов default + mock, container/AGENTS.md, оба пост-мортема WeChat (№1 полный текст, №2 только оглавление презентации — слайды картинками), демо-видео (HTTP 206 MP4); обращение 2026-12-20; ничего не выдумано. Проверяемое отделено от деклараций: архитектура/промпты/протокол подтверждены кодом (снапшот графа в файл, checkpoint-условие перепланирования Reason, массив intents до max_intents — спеки устарели), результаты хакатона помечены декларациями. Гипотеза тимлида подтверждена с уточнением: граф вырождается на pipeline (дорогая имитация цепочки + протокол не выражает «строго после»); предиктор переносимости — три условия (путь неизвестен + goal объективно проверяем + параллелизм реален). Вердикты: Hint-канал adopt (неблокирующее дополнение human-gate), Dispatcher-принципы adopt-как-уже-есть, доска/стигмергия adapt, Bootstrap/Reason/Explore adapt, «no roles» и self-complete reject. Сопоставление с классикой: Cairn сам признаёт генеалогию Hearsay-II; новый вклад — причинная цепь в Intent и гиперрёбра. Создан comparison-отчёт, добавлена строка №6 в approaches-summary (тренд 11, рекомендации №15–16, счётчик 6), аналитический отчёт 2026-12-20_11-21. Проверки зелёные: todo-md validate (0/0), make md-links (607 файлов), make validate-language (exit 0, новые файлы без предупреждений). Статус in_progress — завершение за тимлидом |
+| 2026-12-20 | Аналитик Шерлок (pi@glm-5.3-flash~high) | Доработка по ревью (Change Request, отчёт code-reviewer-backend 2026-12-20_18-47): R-1 — ложное «у нас свой изоляционный слой» исправлено: изоляции исполнения у нас нет (агенты на хосте с правами пользователя), изолирован только контекст; ячейка К7 «Local mode / container mode» → ⚠️ с переносом вывода: изоляция исполнения на проект (контейнер воркера) — отдельный переносимый элемент, добавлен пункт №5 в «Что требует эпика» и фраза в рекомендацию №16 сводной. Ниты: N-1 (10 ролей вместо 9), N-2 (DynamicLoop — фасилитатор решает следующий раунд внутри сессии, план не предзадан; синхронизированы К2, «Периодичность», Reason↔Тимлид, gap 3), N-3 (drain ≠ conclude: кооперативное окно дренажа против принудительной conclude-фазы; К4 и вердикт 6), N-4 (timeout > interval — жёстко, < 2×interval — только warning), N-5 (409 — про claim/conclude, не про дубли Intent), N-6 (6 артефактов сводного маппинга снабжены ссылками), N-7 (§2 и §6 файла задачи актуализированы), N-8 (цитата «шаги надёжны», «fact-intent», «пул воркеров на проект», «не возникает»). Наблюдения: O-2 (через R-1), O-3 («первый формальный blackboard-протокол», работающая доска agents_crew упомянута), O-4 (Bootstrap — отсутствует процессная опция, не возможность; ссылка agent:run), O-5 (добавлена сводная таблица «промпт в словах ↔ наш процесс в структуре» в К5 — Should Have сопоставления промптов теперь проверяем). O-1 (чекбокс эпика) — зона тимлида, не трогал. Вердикт, балл 19/24 и ранжирование не изменились |

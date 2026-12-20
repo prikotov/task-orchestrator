@@ -2,8 +2,8 @@
 type: docs
 created: 2026-12-05 07:51:39 (1796457099)
 due: 
-started: 
-completed: 
+started: 2026-12-20 10:16:29 UTC (1797761789)
+completed: 2026-12-20 12:28:15 UTC (1797769695)
 cancelled: 
 value: V3
 complexity: C3
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: EPIC-research-approaches-comparison
 author: Тимлид Алекс (pi@glm-5.3-flash~high)
-assignee: 
+assignee: Аналитик Шерлок (pi@glm-5.3-flash~high)
 consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
-pr: 
-status: todo
+branch: task/research-microsoft-freehand
+pr: https://github.com/prikotov/task-orchestrator/pull/603
+status: done
 ---
 
 # TASK-research-microsoft-freehand: Ресёрч: Freehand (Microsoft) — минималистичный харнесс «решения у модели» против структурированных харнесов
@@ -61,52 +61,52 @@ status: todo
   - **Результаты (декларируемые):** 11 конфигураций, высший балл и наименьшая стоимость в каждой; против first-party +5.1 пункта при −49% стоимости; быстрейший средний ход; на Terminal-Bench 4 со слабыми моделями (GPT-6 Sol, Claude Sonnet 5.5, DeepSeek V4.1 Flash) порядок обратный. Таблица Terminal-Bench 4/Science, Agents' Last Exam, OSWorld 2.1, AutomationBench — в README и paper.
   - **Безопасность:** нет sandbox и approval-промптов — команды выполняются с правами пользователя; AGENTS.md и project skills загружаются только в доверенных папках; границу очерчивает человек (контейнер/VM).
 - **Где делаем:** `docs/research/approaches/microsoft-freehand-comparison.md`, `docs/research/approaches-summary.md`, `todo/EPIC-research-approaches-comparison.todo.md` (change history), отчёт в `docs/agents/reports/system-analyst/`.
-- **Связь с нашим процессом (для маппинга):** наш базовый харнесс **Pi** — прямой участник сравнения Freehand; роль-каталоги и скиллы — это «встроенное знание» в терминах Bitter Lesson; plan/DoD в задачах — это «правила до задачи»; наш human-gate и доказательная приёмка (прецедент majento-dark-factory) — кандидаты в «неотчуждаемые» элементы. Кросс-ссылки: `todo/done/TASK-research-pi-coding-agent.todo.md`, `todo/done/TASK-research-omp-coding-agent.todo.md`, `todo/done/TASK-research-deepseek-harness.todo.md` (двое из конкурентов уже исследованы в CLI-треке), `todo/TASK-research-majento-dark-factory.todo.md` (контраст по приёмке), `todo/done/TASK-research-why-software-factories-fail.todo.md` (front-loaded alignment — та же ось «структура до задачи»).
-- **Текущее состояние трека:** исследованы подходы Horthy (adapt, 23/24) и agents_crew (adapt, 22/24); majento-dark-factory в работе.
+- **Связь с нашим процессом (для маппинга):** наш базовый харнесс **Pi** — прямой участник сравнения Freehand; роль-каталоги и скиллы — это «встроенное знание» в терминах Bitter Lesson; plan/DoD в задачах — это «правила до задачи»; наш human-gate и доказательная приёмка (прецедент majento-dark-factory) — кандидаты в «неотчуждаемые» элементы. Кросс-ссылки: `todo/done/TASK-research-pi-coding-agent.todo.md`, `todo/done/TASK-research-omp-coding-agent.todo.md`, `todo/done/TASK-research-deepseek-harness.todo.md` (двое из конкурентов уже исследованы в CLI-треке), `todo/done/TASK-research-majento-dark-factory.todo.md` (контраст по приёмке), `todo/done/TASK-research-why-software-factories-fail.todo.md` (front-loaded alignment — та же ось «структура до задачи»).
+- **Текущее состояние трека:** исследованы подходы Horthy (adapt, 23/24), agents_crew (adapt, 22/24), Neuraldeep (adapt, 23/24), Majento Dark Factory (adapt, 23/24); с этой задачей — 5 исследований (сводка: `docs/research/approaches-summary.md`).
 - **Границы (Out of Scope):** написание кода и конфигураций, изменение ролей/конвенций/процесса — только исследование и рекомендации; запуск бенчмарков Freehand самостоятельно (анализ по paper и документации); воспроизведение результатов на наших моделях; обзор всей серии AgentOpt (каждый проект серии — отдельная задача при необходимости); глубокий code review исходников Freehand.
 
 ## 3. Требования, MoSCoW (Requirements)
 
 ### 🔴 Обязательно (Must Have)
-- [ ] Содержимое источника добыто полностью (README, arXiv:2612.02442, проектная страница, docs/benchmarks.md, docs/security.md, docs/usage.md) и зафиксировано в отчёте с датой обращения; ничего не выдумывать
-- [ ] **Критерии 1–8** методологии эпика: тезис/проблема, модель процесса (SDLC/PDLC), уровень автономии (dark vs lit factory), механизм качества, context engineering, артефакты процесса, маппинг на наш процесс, применяемость (вердикт)
-- [ ] Маппинг каждой из 4 осей решений (стратегия, инструменты, таймауты, память) на конкретные артефакты нашего процесса (роли, скиллы, конвенции, разделы AGENTS.md, план реализации задач) — со ссылками
-- [ ] Вердикт adopt / adapt / reject по каждой оси — с обоснованием и оценкой усилий
-- [ ] Явное разделение: проверяемые данные (paper, репозиторий, код компакции) vs декларации авторов (баллы бенчмарков конкурентов, «−49% стоимости») — вторые не принимать за факт без сверки по paper
-- [ ] Ответ на вопрос трека: какие элементы структурной нагрузки нашего процесса — «клетка» для сильных моделей (кандидаты на упрощение), а какие неотчуждаемы (human-gate, доказательная приёмка) — и почему вывод single-agent бенчмарков переносится (или нет) на multi-agent оркестрацию
+- [x] Содержимое источника добыто полностью (README, arXiv:2612.02442, проектная страница, docs/benchmarks.md, docs/security.md, docs/usage.md) и зафиксировано в отчёте с датой обращения; ничего не выдумывать
+- [x] **Критерии 1–8** методологии эпика: тезис/проблема, модель процесса (SDLC/PDLC), уровень автономии (dark vs lit factory), механизм качества, context engineering, артефакты процесса, маппинг на наш процесс, применяемость (вердикт)
+- [x] Маппинг каждой из 4 осей решений (стратегия, инструменты, таймауты, память) на конкретные артефакты нашего процесса (роли, скиллы, конвенции, разделы AGENTS.md, план реализации задач) — со ссылками
+- [x] Вердикт adopt / adapt / reject по каждой оси — с обоснованием и оценкой усилий
+- [x] Явное разделение: проверяемые данные (paper, репозиторий, код компакции) vs декларации авторов (баллы бенчмарков конкурентов, «−49% стоимости») — вторые не принимать за факт без сверки по paper
+- [x] Ответ на вопрос трека: какие элементы структурной нагрузки нашего процесса — «клетка» для сильных моделей (кандидаты на упрощение), а какие неотчуждаемы (human-gate, доказательная приёмка) — и почему вывод single-agent бенчмарков переносится (или нет) на multi-agent оркестрацию
 
 ### 🟡 Желательно (Should Have)
-- [ ] Сверка конфигурации Pi в бенчмарках Freehand с нашим знанием Pi (CLI-трек): совпадает ли тестируемая конфигурация с реальным использованием
-- [ ] Кросс-ссылка на серию AgentOpt: какие проекты серии (SkillOpt, EvalOpt) релевантны нашим скиллам и приёмке — коротким списком кандидатов на будущие задачи
-- [ ] Секция «что скопировать в task-orchestrator за один шаг» (quick wins: например, «счётчик» контекста/стоимости для сабагента) и «что требует эпика»
+- [x] Сверка конфигурации Pi в бенчмарках Freehand с нашим знанием Pi (CLI-трек): совпадает ли тестируемая конфигурация с реальным использованием
+- [x] Кросс-ссылка на серию AgentOpt: какие проекты серии (SkillOpt, EvalOpt) релевантны нашим скиллам и приёмке — коротким списком кандидатов на будущие задачи
+- [x] Секция «что скопировать в task-orchestrator за один шаг» (quick wins: например, «счётчик» контекста/стоимости для сабагента) и «что требует эпика»
 
 ### ⚫ Won't Have (Не будем делать)
 - [ ] Код/конфиги, изменение ролей/конвенций, самостоятельный прогон бенчмарков, реверс закрытых компонентов, обзор всей серии AgentOpt
 
 ## 4. План реализации (Implementation Plan)
-1. [ ] Добыть содержание: README репозитория, arXiv:2612.02442 (полный текст), https://microsoft.github.io/FreeHand/, docs/ (benchmarks.md, security.md, usage.md, container.md); зафиксировать дату обращения и структуру материала
-2. [ ] Актуализировать знание нашего процесса: AGENTS.md, `docs/agents/roles/team/`, `docs/agents/skills/`, `docs/conventions/`, `todo/AGENTS.md`, формы задач (plan/DoD)
-3. [ ] Сверить заявления бенчмарков по paper (методология, конфигурации конкурентов, таблицы); декларации пометить явно
-4. [ ] Оценить 8 критериев методологии; по каждой из 4 осей решений — маппинг + вердикт + усилия
-5. [ ] Сформулировать вывод для трека: переносимость single-agent выводов на multi-agent оркестрацию; «клетка» vs «неотчуждаемое» в нашем процессе; сопоставление с контрастной парой Horthy/Majento
-6. [ ] Создать отчёт `docs/research/approaches/microsoft-freehand-comparison.md` и строку в `docs/research/approaches-summary.md`
-7. [ ] Аналитический отчёт в `docs/agents/reports/system-analyst/`; обновить change history эпика; `make md-links validate-todo validate-language`
+1. [x] Добыть содержание: README репозитория, arXiv:2612.02442 (полный текст), https://microsoft.github.io/FreeHand/, docs/ (benchmarks.md, security.md, usage.md, container.md); зафиксировать дату обращения и структуру материала
+2. [x] Актуализировать знание нашего процесса: AGENTS.md, `docs/agents/roles/team/`, `docs/agents/skills/`, `docs/conventions/`, `todo/AGENTS.md`, формы задач (plan/DoD)
+3. [x] Сверить заявления бенчмарков по paper (методология, конфигурации конкурентов, таблицы); декларации пометить явно
+4. [x] Оценить 8 критериев методологии; по каждой из 4 осей решений — маппинг + вердикт + усилия
+5. [x] Сформулировать вывод для трека: переносимость single-agent выводов на multi-agent оркестрацию; «клетка» vs «неотчуждаемое» в нашем процессе; сопоставление с контрастной парой Horthy/Majento
+6. [x] Создать отчёт `docs/research/approaches/microsoft-freehand-comparison.md` и строку в `docs/research/approaches-summary.md`
+7. [x] Аналитический отчёт в `docs/agents/reports/system-analyst/`; обновить change history эпика; `make md-links validate-todo validate-language`
 
 ## 5. Критерии приёмки (Definition of Done)
-- [ ] Отчёт создан, все 8 критериев оценены, содержание источника зафиксировано с датой
-- [ ] Маппинг каждой оси решений на наш процесс — со ссылками на конкретные файлы/разделы
-- [ ] Вердикт adopt/adapt/reject по каждой оси с обоснованием и оценкой усилий
-- [ ] Проверяемые данные отделены от деклараций авторов (явная маркировка)
-- [ ] Вывод «клетка vs неотчуждаемое» и переносимость на multi-agent зафиксированы в отчёте и строке сводной таблицы
-- [ ] Строка добавлена в `docs/research/approaches-summary.md`; аналитический отчёт создан
-- [ ] `php vendor/bin/todo-md validate TASK-research-microsoft-freehand` — зелёный
+- [x] Отчёт создан, все 8 критериев оценены, содержание источника зафиксировано с датой
+- [x] Маппинг каждой оси решений на наш процесс — со ссылками на конкретные файлы/разделы
+- [x] Вердикт adopt/adapt/reject по каждой оси с обоснованием и оценкой усилий
+- [x] Проверяемые данные отделены от деклараций авторов (явная маркировка)
+- [x] Вывод «клетка vs неотчуждаемое» и переносимость на multi-agent зафиксированы в отчёте и строке сводной таблицы
+- [x] Строка добавлена в `docs/research/approaches-summary.md`; аналитический отчёт создан
+- [x] `php vendor/bin/todo-md validate TASK-research-microsoft-freehand` — зелёный
 
 ## 6. Самопроверка (Verification)
 ```bash
 php vendor/bin/todo-md validate TASK-research-microsoft-freehand
 ```
 - Ожидаемый вывод: валидация без ошибок; фактический вывод: `OK` (прогон автора при постановке — успешно).
-- После выполнения задачи (прогоняет исполнитель; сейчас артефактов ещё нет — прогон невозможен, см. Правило A):
+- После выполнения задачи (прогоняет исполнитель; историческая формулировка постановки — на момент постановки артефактов ещё не было, фактически артефакты созданы и прогоны выполнены 2026-12-20, см. Историю изменений):
 ```bash
 ls docs/research/approaches/microsoft-freehand-comparison.md
 grep -n "Freehand\|FreeHand" docs/research/approaches-summary.md | head
@@ -128,7 +128,7 @@ make md-links validate-todo validate-language
 **Внутренние источники:**
 
 - `todo/done/TASK-research-why-software-factories-fail.todo.md` — та же ось «структура до задачи» (front-loaded alignment, вердикт adapt 23/24)
-- `todo/TASK-research-majento-dark-factory.todo.md` — контраст по механизму приёмки (доказательная приёмка против отсутствия approval)
+- `todo/done/TASK-research-majento-dark-factory.todo.md` — контраст по механизму приёмки (доказательная приёмка против отсутствия approval)
 - `todo/done/TASK-research-pi-coding-agent.todo.md`, `todo/done/TASK-research-omp-coding-agent.todo.md`, `todo/done/TASK-research-deepseek-harness.todo.md` — конкуренты из сравнения Freehand, уже исследованные в CLI-треке
 - `docs/research/approaches-summary.md` — сводная таблица трека (новая строка)
 
@@ -142,3 +142,6 @@ make md-links validate-todo validate-language
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-05 07:51:39 (1796457099) | Тимлид Алекс (pi@glm-5.3-flash~high) | Создание задачи |
+| 2026-12-20 10:29:30 (1797762570) | Аналитик Шерлок (pi@glm-5.3-flash~high) | Выполнение: полная добыча первоисточников (README, arXiv HTML v1 §1–7 + приложения A–H, проектная страница, docs/benchmarks/security/usage + config/container/prompt.md/AGENTS.md; HTTP 200 напрямую, обращение 2026-12-20; Wayback/proxy не потребовались). Вердикт **adapt, 20/24** (5-е место в треке): парадигма single-agent minimal-harness не наша, ось «пресеты × сила модели» и механики переносимы. Гипотеза тимлида: подтверждена частично — реверс «костыль → клетка» измерен для single-agent пар, неоднородные команды моделей не тестировались (наш multi-role процесс вне зоны выводов). Проверяемое отделено от деклараций: расхождения витрина/paper (−45% против −49%; $6.13 против $5.88; $3.41 против $3.23) зафиксированы. Сверка Pi: инструменты/скиллы/футер совпадают с CLI-треком, компакция Pi закрыта аудитом, в бенчмарках Pi дефолтный (не наш role-config). Отчёт: `docs/research/approaches/microsoft-freehand-comparison.md`; строка №5, тренд 10, рекомендации №13–14 в approaches-summary; аналитический отчёт `docs/agents/reports/system-analyst/2026-12-20_17-28_microsoft-freehand-research.md`; запись в Change History эпика. Проверки: `todo-md validate` OK, `make md-links` OK, `make validate-language` OK. Статус остаётся in_progress (завершение за тимлидом). |
+| 2026-12-20 11:03:18 (1797764598) | Аналитик Шерлок (pi@glm-5.3-flash~high) | Доработка по ревью (Change Request, отчёт code-reviewer-backend 2026-12-20_17-49): R-1 — неверный диапазон «51–64%» на длинных горизонтах заменён на проверяемые числа paper: TB-Science (Opus) −64% (24.54M→8.92M), AutomationBench −51…−67% «via leaner turns» при 99.8% задач без правок, агрегат по всем 11 конфигурациям −44…−91% вводимых токенов (Table 5), абляция снятия самоменеджмента +41%/+56% ввода (TB4/ALE, Table 6); R-2 — «+5.7…+6.7 п.п.» → «+5.1…+6.7 п.п.» во всех 6 местах (comparison ×2, approaches-summary ×2, эпик, аналитический отчёт; Figure 5 paper / проектная страница). Ниты: N-1 (sandbox у Freehand нет), N-2 (`--tools` — capability через командный профиль, не практика run-subagent), N-3 (аудит 9 конкурентов: 8 developer harnesses + baseline mini-swe-agent; Freehand в аудит не входит), N-4 (шаговые таймауты 60–300 с, `timeout: 600` — уровень роли), N-5 (ролевые скиллы Pi каталогом не получает); O-2 (запись в эпике), O-3 (оговорка §6 помечена как историческая). Отчёт о доработке: `docs/agents/reports/system-analyst/2026-12-20_17-58_microsoft-freehand-research-revision.md`. Вердикт adapt 20/24, ранжирование и рекомендации №13–14 не изменились. Статус in_progress сохранён, без коммитов. |
+| 2026-12-20 11:22:00 (1797765720) | Тимлид Алекс (pi) | Верификация: R-1/R-2 и ниты закрыты; по V-1 исправлена формулировка состава аудита (в paper 9 конкурентов: 8 developer harnesses + baseline mini-swe-agent, Freehand в аудит не входит) в comparison-отчёте, аналитическом отчёте и записи N-3; по V-2 обновлено состояние трека §2 (5 исследований). Вердикт adapt 20/24 не изменился. |
