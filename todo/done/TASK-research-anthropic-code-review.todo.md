@@ -2,8 +2,8 @@
 type: docs
 created: 2026-11-08 12:55:53 (1794142553)
 due: 
-started: 
-completed: 
+started: 2026-12-20 05:41:53 UTC (1797745313)
+completed: 2026-12-20 08:52:49 UTC (1797756769)
 cancelled: 
 value: V3
 complexity: C3
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: EPIC-research-orchestration-articles
 author: Тимлид Алекс (pi)
-assignee: 
+assignee: Аналитик Шерлок (pi@glm-5.3-flash~high)
 consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
-pr: 
-status: todo
+branch: task/research-anthropic-code-review
+pr: https://github.com/prikotov/task-orchestrator/pull/602
+status: done
 ---
 
 # TASK-research-anthropic-code-review: Статья Anthropic «Solving Code Review» (агентный ревью кода)
@@ -61,36 +61,36 @@ status: todo
 ## 3. Требования, MoSCoW (Requirements)
 
 ### 🔴 Обязательно (Must Have)
-- [ ] **Критерии 1–6** — по единой методологии эпика (тезис/проблема, паттерн/концепция, domain, failure handling, маппинг на нашу архитектуру, применяемость)
-- [ ] Маппинг решений статьи на review-процесс проекта: роли ревьюверов (Пуаро/Хаус), RACI (этапы Review/Acceptance), SDLC, ретро-реестр — со ссылками
-- [ ] Маппинг решений статьи на движок task-orchestrator: ревью как шаги цепочки, контроль качества, динамические циклы — со ссылками на модули
-- [ ] Вердикт apply / study / skip по каждому решению — с обоснованием и оценкой усилий
-- [ ] Первоисточник добыт и зафиксирован локальной копией в `docs/research/orchestration-articles/sources/`
+- [x] **Критерии 1–6** — по единой методологии эпика (тезис/проблема, паттерн/концепция, domain, failure handling, маппинг на нашу архитектуру, применяемость)
+- [x] Маппинг решений статьи на review-процесс проекта: роли ревьюверов (Пуаро/Хаус), RACI (этапы Review/Acceptance), SDLC, ретро-реестр — со ссылками
+- [x] Маппинг решений статьи на движок task-orchestrator: ревью как шаги цепочки, контроль качества, динамические циклы — со ссылками на модули
+- [x] Вердикт apply / study / skip по каждому решению — с обоснованием и оценкой усилий
+- [x] Первоисточник добыт и зафиксирован локальной копией в `docs/research/orchestration-articles/sources/`
 
 ### 🟡 Желательно (Should Have)
-- [ ] Сопоставление с накопленными находками ретроспектив (что ревью-процесс уже «лечил» и чем статья это подтверждает/опровергает)
-- [ ] Рекомендации для review-скиллов ролей (Пуаро/Хаус) и для будущих задач движка в backlog сводной таблицы
+- [x] Сопоставление с накопленными находками ретроспектив (что ревью-процесс уже «лечил» и чем статья это подтверждает/опровергает)
+- [x] Рекомендации для review-скиллов ролей (Пуаро/Хаус) и для будущих задач движка в backlog сводной таблицы
 
 ### ⚫ Won't Have (Не будем делать)
 - [ ] Код/конфиги, изменение процесса или архитектуры, бенчмарки, автоматизация ревью без отдельного решения владельца
 
 ## 4. План реализации (Implementation Plan)
-1. [ ] Скачать первоисточник через HTTPS-прокси (`CODEX_HTTP_PROXY` из `.env.local`; проверено 2026-11-08: HTTP 200), сохранить локальную копию в `docs/research/orchestration-articles/sources/` (прецедент эпика: книга Ω, учебник, курс)
-2. [ ] Изучить статью по протоколу полного покрытия скилла knowledge-extraction (RAG-допрос по локальной копии)
-3. [ ] Актуализировать знание нашего процесса: `docs/workflow/sdlc.md`, `docs/raci-matrix.md`, роли Пуаро/Хаус, `docs/agents/team-retro/RETRO-ROADMAP.md`
-4. [ ] Оценить каждый из 6 критериев; маппинг на процесс и на движок (AgentRunner, ChainExecution, ChainDefinition, DynamicLoop)
-5. [ ] Создать отчёт `docs/research/orchestration-articles/anthropic-code-review-research.md`
-6. [ ] Обновить сводную таблицу `docs/research/orchestration-articles-summary.md` (строка, backlog-рекомендации, тренды)
-7. [ ] Создать аналитический отчёт в `docs/agents/reports/system-analyst/` по формату проекта
+1. [x] Скачать первоисточник через HTTPS-прокси (`CODEX_HTTP_PROXY` из `.env.local`; проверено 2026-11-08: HTTP 200), сохранить локальную копию в `docs/research/orchestration-articles/sources/` (прецедент эпика: книга Ω, учебник, курс) — 2026-12-20: HTTP 200 без редиректа, копия `sources/anthropic-code-review.html` (SHA-256 `9a00d7fc…de85e`) + официальная markdown-версия статьи (использована в сессии для точных цитат, в репозиторий не сохранялась — постоянная копия первоисточника — HTML)
+2. [x] Изучить статью по протоколу полного покрытия скилла knowledge-extraction (RAG-допрос по локальной копии) — 2026-12-20: статья прочитана целиком по официальной markdown-версии (22,6 КБ, полное покрытие); ключевые числа и цитаты сверены grep'ом по локальной копии (двойная проверка)
+3. [x] Актуализировать знание нашего процесса: `docs/workflow/sdlc.md`, `docs/raci-matrix.md`, роли Пуаро/Хаус, `docs/agents/team-retro/RETRO-ROADMAP.md` — 2026-12-20: актуальные пути — `docs/agents/workflow/sdlc.md`, `docs/agents/raci-matrix.md` (записано в отчёте); прочитаны SDLC, RACI, роли Пуаро/Хаус, `docs/guide/review-functional.md`, ретро-реестр
+4. [x] Оценить каждый из 6 критериев; маппинг на процесс и на движок (AgentRunner, ChainExecution, ChainDefinition, DynamicLoop) — 2026-12-20: оценка 17/18 (К4 ⚠️)
+5. [x] Создать отчёт `docs/research/orchestration-articles/anthropic-code-review-research.md`
+6. [x] Обновить сводную таблицу `docs/research/orchestration-articles-summary.md` (строка, backlog-рекомендации, тренды)
+7. [x] Создать аналитический отчёт в `docs/agents/reports/system-analyst/` по формату проекта
 
 ## 5. Критерии приёмки (Definition of Done)
-- [ ] Первоисточник скачан через прокси; локальная копия в `sources/` зафиксирована
-- [ ] Отчёт создан, все 6 критериев оценены
-- [ ] Маппинг на процесс (роли, RACI, SDLC) и на модули движка — со ссылками на конкретные файлы
-- [ ] Вердикт apply/study/skip по каждому решению с обоснованием
-- [ ] Строка добавлена в сводную таблицу `docs/research/orchestration-articles-summary.md`
-- [ ] Аналитический отчёт в `docs/agents/reports/system-analyst/` создан
-- [ ] `make md-links validate-todo validate-language` пройдены (PHPUnit/Psalm не требуются — изменения только в docs/todo)
+- [x] Первоисточник скачан через прокси; локальная копия в `sources/` зафиксирована
+- [x] Отчёт создан, все 6 критериев оценены
+- [x] Маппинг на процесс (роли, RACI, SDLC) и на модули движка — со ссылками на конкретные файлы
+- [x] Вердикт apply/study/skip по каждому решению с обоснованием
+- [x] Строка добавлена в сводную таблицу `docs/research/orchestration-articles-summary.md`
+- [x] Аналитический отчёт в `docs/agents/reports/system-analyst/` создан
+- [x] `make md-links validate-todo validate-language` пройдены (PHPUnit/Psalm не требуются — изменения только в docs/todo) — 2026-12-20: todo-md validate 0/0; validate-todo 0 ошибок (3 legacy-предупреждения — существующие); validate-language — warning mode, 20 существующих файлов, новые файлы в списке не фигурируют; md-links — все ссылки валидны (1 битая ссылка найдена и исправлена в процессе)
 
 ## 6. Самопроверка (Verification)
 ```bash
@@ -98,6 +98,12 @@ ls docs/research/orchestration-articles/anthropic-code-review-research.md
 ls docs/research/orchestration-articles/sources/
 php vendor/bin/todo-md validate TASK-research-anthropic-code-review
 ```
+
+Результат 2026-12-20: все три проверки пройдены (отчёт создан, копия в `sources/` присутствует, todo-md validate — 0 ошибок по задаче).
+
+Результат 2026-12-20 (самопроверка Шерлока, второй проход): все три проверки повторены — без ошибок; ключевые цитаты и числа повторно сверены grep'ом по локальной копии HTML — все дословны (включая «59 %» и «No repeats of findings already posted»); внутренние факты сверены с `chains.yaml`, SDLC, RACI, ролью Пуаро, `review-functional.md`, ретро-реестром — совпадают. Исправлено: (1) отмечены Must-чекбоксы 1–4 (работа выполнена отчётом, чекбоксы остались снятыми); (2) счётчик в Части 3 сводной таблицы «7 / N» → «8 / N»; (3) ось «Сабагент-редактор циклится» — дата и счётчик приведены к реестру (2026-11-02/2026-11-24, счётчик 2); (4) итог по 9 ретро-осям дополнен «1 — слабое подтверждение» (в трёх документах); (5) уточнена формулировка про markdown-версию статьи (использована в сессии, в репозиторий не сохранялась).
+
+Результат 2026-12-20 (доработка по ревью Пуаро, третий проход): закрыты R-1…R-5 и N-1…N-11 (ревью: docs/agents/reports/code-reviewer-backend/2026-12-20_13-09_research-anthropic-code-review-review.md) — разведены формулировки «первый источник трека» (учебник — концептуальное описание, Anthropic — самое точное совпадение каркаса с `chains.yaml`) в сводной таблице и отчёте (R-1); строка «Ревью имитируется…» в §7 помечена «Подтверждает дословно», сходится с «три дословно» во всех трёх документах (R-2); маппинг движка закрыт на все компоненты К5: ChainExecution — исполнитель fix-цикла, DynamicLoop — явно не задействован (зафиксировано), AgentRunner — со ссылкой; К5 ✅ сохранён, 17/18 без изменений (R-3); рекомендации #61/П16 переадресованы на upstream `prikotov/git-workflow` (R-4); в аналитический отчёт добавлена строка эпика и основание правки метаданных (правки тимлида; `started` тимлид уберёт отдельно) (R-5). Проверки повторены: todo-md validate — 0/0; make md-links, validate-todo, validate-language — зелёные.
 
 ## 7. Риски и зависимости (Risks and Dependencies)
 - Доступ к первоисточнику — только через HTTPS-прокси (`CODEX_HTTP_PROXY` из `.env.local`; проверено 2026-11-08: HTTP 200 без редиректа). Прямой доступ из окружения заблокирован по региону. Значение прокси — секрет: в файлах, отчётах и логах не указывается. Содержание не выдумывать; при недоступности — `blocked` с причиной.
@@ -124,3 +130,4 @@ php vendor/bin/todo-md validate TASK-research-anthropic-code-review
 | :--- | :--- | :--- |
 | 2026-11-08 12:55:53 (1794142553) | Тимлид Алекс (pi) | Создание задачи |
 | 2026-11-08 | Тимлид Алекс (pi) | Уточнение: первоисточник доступен через HTTPS-прокси (`CODEX_HTTP_PROXY` из `.env.local`), проверено HTTP 200 без редиректа; метод добычи в постановке обновлён (без VPN/копии владельца). |
+| 2026-12-20 | Аналитик Шерлок (pi@glm-5.3-flash~high) | Доработка по ревью Пуаро: R-1…R-5 и N-1…N-11 закрыты — правки research-отчёта, сводной таблицы, аналитического отчёта; в §6 добавлен результат третьего прохода самопроверки. |
