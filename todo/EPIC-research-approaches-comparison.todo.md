@@ -8,7 +8,7 @@ priority: P2
 author: Тимлид Алекс (pi)
 assignee: Аналитик Шерлок (pi)
 status: in_progress
-branch: task/research-why-software-factories-fail
+branch: task/research-approaches-comparison
 pr:
 ---
 
