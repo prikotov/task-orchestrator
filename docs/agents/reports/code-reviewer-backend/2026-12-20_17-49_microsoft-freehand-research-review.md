@@ -5,7 +5,7 @@
 **Объект:** незакоммиченное рабочее дерево ветки `task/research-microsoft-freehand` (HEAD `29f2f0b3`, база — эпик-ветка `task/research-approaches-comparison`, коммитов и PR нет). Состав набора:
 новый [comparison-отчёт](../../../research/approaches/microsoft-freehand-comparison.md) (395 строк);
 правки [сводной таблицы](../../../research/approaches-summary.md) (+9/−3, 74 строки) — строка №5 в Частях 1–2, счётчик «5 исследований», тренд 10, рекомендации №13–14;
-правки [файла задачи](../../../../todo/TASK-research-microsoft-freehand.todo.md) (+28/−27) — metadata (`started`/`assignee`/`branch`/`status`), чекбоксы Must/Should/Plan/DoD, запись в Change History;
+правки [файла задачи](../../../../todo/done/TASK-research-microsoft-freehand.todo.md) (+28/−27) — metadata (`started`/`assignee`/`branch`/`status`), чекбоксы Must/Should/Plan/DoD, запись в Change History;
 правка [эпика](../../../../todo/EPIC-research-approaches-comparison.todo.md) (+1) — одна строка Change History;
 новый [аналитический отчёт](../system-analyst/2026-12-20_17-28_microsoft-freehand-research.md) (63 строки).
 **Задача:** TASK-research-microsoft-freehand
@@ -171,7 +171,7 @@ Appendix A называется «Nine-Harness Mechanism Audit», Table 3 — «
 
 ## 6. Полнота против постановки
 
-| Требование (`todo/TASK-research-microsoft-freehand.todo.md`) | Статус | Комментарий |
+| Требование (`todo/done/TASK-research-microsoft-freehand.todo.md`) | Статус | Комментарий |
 | :--- | :--- | :--- |
 | Must: содержимое источника добыто полностью, с датой, ничего не выдумывать | ⚠️ | Добыча полная и с датой; два числа не соответствуют источнику (R-1, R-2) |
 | Must: критерии 1–8 методологии эпика | ✅ | Разделы `:71–204`, названия и порядок совпадают с методологией эпика |
@@ -197,7 +197,7 @@ Appendix A называется «Nine-Harness Mechanism Audit», Table 3 — «
 | Команда | Результат |
 | :--- | :--- |
 | `make md-links` | `Validating internal links in 604 markdown files` (включая этот отчёт) → ✓ All internal links valid → ✓ All checks passed (exit 0) |
-| `php vendor/bin/todo-md validate TASK-research-microsoft-freehand` | `✓ todo/TASK-research-microsoft-freehand.todo.md`, `Validated 1 file(s): 0 error(s), 0 warning(s)` |
+| `php vendor/bin/todo-md validate TASK-research-microsoft-freehand` | `✓ todo/done/TASK-research-microsoft-freehand.todo.md`, `Validated 1 file(s): 0 error(s), 0 warning(s)` |
 | `make validate-todo` | 13 файлов, **0 ошибок**, 3 предупреждения — все чужие/пре-существующие (`EPIC-research-agent-frameworks-comparison`: пустой `assignee` + `pr` не URL; `EPIC-research-coding-agents-comparison`: `pr` не URL) |
 | `make validate-language` | Warning-mode; 20 файлов превышают порог — все `docs/releases/*`; grep по новому отчёту, сводной, файлу задачи и comparison — 0 совпадений |
 | Скриптовая проверка ссылок и якорей набора | 0 битых из всех внутренних ссылок (включая `#pull-request-запросы-на-слияние`, `#шаг-4-самопроверка`, `#что-скопировать-за-один-шаг-quick-wins`, `#что-требует-отдельного-эпиказадачи`) |
@@ -295,7 +295,7 @@ Appendix A называется «Nine-Harness Mechanism Audit», Table 3 — «
 | Команда | Результат |
 | :--- | :--- |
 | `make md-links` | `Validating internal links in 605 markdown files` (включая оба отчёта) → ✓ All internal links valid → ✓ All checks passed (exit 0) |
-| `php vendor/bin/todo-md validate TASK-research-microsoft-freehand` | ✓ `todo/TASK-research-microsoft-freehand.todo.md` — `Validated 1 file(s): 0 error(s), 0 warning(s)` |
+| `php vendor/bin/todo-md validate TASK-research-microsoft-freehand` | ✓ `todo/done/TASK-research-microsoft-freehand.todo.md` — `Validated 1 file(s): 0 error(s), 0 warning(s)` |
 | `make validate-todo` | 13 файлов, **0 ошибок**, 3 предупреждения — те же пре-существующие (`EPIC-research-agent-frameworks-comparison`: пустой `assignee` + `pr` не URL; `EPIC-research-coding-agents-comparison`: `pr` не URL) |
 | `make validate-language` | Warning-mode; 20 файлов превышают порог — все `docs/releases/*`; в объектах ревью — 0 совпадений |
 | Скриптовый контроль таблиц (6 файлов набора и отчётов) | 0 расхождений числа столбцов во всех блоках |
@@ -308,7 +308,7 @@ Appendix A называется «Nine-Harness Mechanism Audit», Table 3 — «
 ### 9.8. Что требуется для апрува
 
 1. **V-1 (блокирует):** исправить состав аудита в `docs/research/approaches/microsoft-freehand-comparison.md:39` и `docs/agents/reports/system-analyst/2026-12-20_17-28_microsoft-freehand-research.md:17` — «9 харнессов-конкурентов: 8 developer harnesses + baseline mini-swe-agent; Freehand в аудит не входит». Желательно синхронно уточнить перечисления в `comparison:13` и `:222`.
-2. **V-2 (рекомендация):** обновить «Текущее состояние трека» в `todo/TASK-research-microsoft-freehand.todo.md:65` до 5 исследований, пока файл не переехал в `todo/done/`.
+2. **V-2 (рекомендация):** обновить «Текущее состояние трека» в `todo/done/TASK-research-microsoft-freehand.todo.md:65` до 5 исследований, пока файл не переехал в `todo/done/`.
 3. После правок достаточно повторного `make md-links`; `PHPUnit`/`Psalm` не требуются. Повторного ресёрча нет: V-1 — одна формулировка по уже добытому первоисточнику.
 
 При закрытии V-1 набор пригоден к **APPROVE** без дополнительных итераций: обязательные замечания первого прохода закрыты, новые ошибки отсутствуют, doc-проверки зелёные. Процедурный хвост (перевод задачи в `done`, перенос файла, обновление ссылок в эпике, заполнение `pr`) — вне зоны ревью, напоминаю по чек-листу.
@@ -317,7 +317,7 @@ Appendix A называется «Nine-Harness Mechanism Audit», Table 3 — «
 
 ## 10. Верификация закрытия V-1/V-2 (третий проход, 2026-12-20)
 
-**Объект:** рабочее дерево ветки `task/research-microsoft-freehand`, HEAD `29f2f0b3`; после доработки изменены ровно 3 файла (mtime 11:14:39 UTC): [comparison-отчёт](../../../research/approaches/microsoft-freehand-comparison.md), [аналитический отчёт](../system-analyst/2026-12-20_17-28_microsoft-freehand-research.md), [файл задачи](../../../../todo/TASK-research-microsoft-freehand.todo.md); сводная и эпик с 11:00 UTC не менялись. Коммитов и PR нет.
+**Объект:** рабочее дерево ветки `task/research-microsoft-freehand`, HEAD `29f2f0b3`; после доработки изменены ровно 3 файла (mtime 11:14:39 UTC): [comparison-отчёт](../../../research/approaches/microsoft-freehand-comparison.md), [аналитический отчёт](../system-analyst/2026-12-20_17-28_microsoft-freehand-research.md), [файл задачи](../../../../todo/done/TASK-research-microsoft-freehand.todo.md); сводная и эпик с 11:00 UTC не менялись. Коммитов и PR нет.
 
 ### 10.1. Итоговый вердикт: **APPROVE**
 

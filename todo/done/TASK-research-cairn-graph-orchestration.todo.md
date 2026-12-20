@@ -3,7 +3,7 @@ type: docs
 created: 2026-12-05 07:51:39 (1796457099)
 due: 
 started: 2026-12-20 11:21:03 UTC (1797765663)
-completed: 
+completed: 2026-12-20 12:28:15 UTC (1797769695)
 cancelled: 
 value: V3
 complexity: C3
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/research-cairn-graph-orchestration
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/603
+status: done
 ---
 
 # TASK-research-cairn-graph-orchestration: Ресёрч: Cairn — графовый подход к оркестрации (blackboard + fact-intent graph, стигмергия)
@@ -62,8 +62,8 @@ status: in_progress
   - **Архитектура:** Cairn Server (хранит Facts+Intents+Hints, отвечает только за консистентность графа) → Read/Write API → Dispatcher (читает граф, планирует задачи, поднимает/убивает контейнеры воркеров, единственный пишет в протокол; per-project Worker Container, внутри несколько параллельных воркеров; воркеры получают только промпт и возвращают структурированный вывод; local mode без Docker); worker backends — Claude Code, Codex, **Pi**.
   - **Результаты (декларируемые):** Tencent Cloud Hackathon · AI Penetration Testing Challenge · 2nd Edition (610 команд, 1345 участников): 54/54 задач — единственная команда с AK, 3-е финальное место; система впервые запустилась в 4 утра дня гонки — без трейнинга, тюнинга, доменных инструментов, **zero MCP tools, zero RAG, zero predefined agent roles**.
 - **Где делаем:** `docs/research/approaches/cairn-graph-orchestration-comparison.md`, `docs/research/approaches-summary.md`, `todo/EPIC-research-approaches-comparison.todo.md` (change history), отчёт в `docs/agents/reports/system-analyst/`.
-- **Связь с нашим процессом (для маппинга):** наши цепочки и DAG (`chains.yaml`, `TASK-feat-dag-orchestration`, `TASK-feat-parallel-execution`) — спроектированы заранее, граф Cairn — порождается исполнением; DynamicLoop — динамические циклы с заранее заданным планом раундов против рантайм-генерации задач; координация `run-subagent`/`watch-subagent` (сообщения/логи/общие файлы) против чистой стигмергии через доску; наши роли-каталоги против «no roles» Cairn — прямая антитеза, требующая честного разбора; **Hint** — кандидат на обогащение наших human-gate (решения пользователя внедряются в граф и поглощаются агентами); наш Module `ChainExecution`/`DynamicLoop` — точки потенциального «второго режима». Кросс-ссылки: `todo/TASK-feat-dag-orchestration.todo.md`, `todo/TASK-feat-parallel-execution.todo.md`, `todo/done/TASK-research-pi-coding-agent.todo.md` (Pi — один из worker backends Cairn), `todo/done/TASK-research-agents-crew.todo.md` (общая доска `tasks/*.md` как прототип стигмергии в agents_crew), `todo/TASK-research-majento-dark-factory.todo.md` (стигмергия «общий лог событий» в их 5 схемах общения агентов).
-- **Текущее состояние трека:** исследовано 6 подходов: Horthy (adapt, 23/24), agents_crew (adapt, 22/24), Neuraldeep (adapt, 23/24), Majento (adapt, 23/24), Freehand (adapt, 20/24), Cairn (adapt, 19/24 — этот ресёрч, 2026-12-20 — верификация APPROVE); сводная и тренды актуальны в [approaches-summary](../docs/research/approaches-summary.md)
+- **Связь с нашим процессом (для маппинга):** наши цепочки и DAG (`chains.yaml`, `TASK-feat-dag-orchestration`, `TASK-feat-parallel-execution`) — спроектированы заранее, граф Cairn — порождается исполнением; DynamicLoop — динамические циклы с заранее заданным планом раундов против рантайм-генерации задач; координация `run-subagent`/`watch-subagent` (сообщения/логи/общие файлы) против чистой стигмергии через доску; наши роли-каталоги против «no roles» Cairn — прямая антитеза, требующая честного разбора; **Hint** — кандидат на обогащение наших human-gate (решения пользователя внедряются в граф и поглощаются агентами); наш Module `ChainExecution`/`DynamicLoop` — точки потенциального «второго режима». Кросс-ссылки: `todo/TASK-feat-dag-orchestration.todo.md`, `todo/TASK-feat-parallel-execution.todo.md`, `todo/done/TASK-research-pi-coding-agent.todo.md` (Pi — один из worker backends Cairn), `todo/done/TASK-research-agents-crew.todo.md` (общая доска `tasks/*.md` как прототип стигмергии в agents_crew), `todo/done/TASK-research-majento-dark-factory.todo.md` (стигмергия «общий лог событий» в их 5 схемах общения агентов).
+- **Текущее состояние трека:** исследовано 6 подходов: Horthy (adapt, 23/24), agents_crew (adapt, 22/24), Neuraldeep (adapt, 23/24), Majento (adapt, 23/24), Freehand (adapt, 20/24), Cairn (adapt, 19/24 — этот ресёрч, 2026-12-20 — верификация APPROVE); сводная и тренды актуальны в [approaches-summary](../../docs/research/approaches-summary.md)
 - **Границы (Out of Scope):** написание кода/конфигураций, изменение ролей/конвенций/процесса — только исследование и рекомендации; детали пентест-домена (техники эксплуатации, конкретные CTF-инструменты) — вне фокуса; самостоятельный запуск Cairn на наших задачах; глубокий code review всех исходников — на уровне архитектуры, промптов и протоколов доски.
 
 ## 3. Требования, MoSCoW (Requirements)
@@ -132,7 +132,7 @@ make md-links validate-todo validate-language
 
 - `todo/TASK-feat-dag-orchestration.todo.md`, `todo/TASK-feat-parallel-execution.todo.md` — наш бэклог: статические структуры оркестрации (кросс-ссылки)
 - `todo/done/TASK-research-agents-crew.todo.md` — сосед трека: общая доска `tasks/*.md` как прототип стигмергии (вердикт adapt, 22/24)
-- `todo/TASK-research-majento-dark-factory.todo.md` — сосед трека: стигмергия «общий лог событий» среди 5 схем общения агентов
+- `todo/done/TASK-research-majento-dark-factory.todo.md` — сосед трека: стигмергия «общий лог событий» среди 5 схем общения агентов
 - `todo/done/TASK-research-pi-coding-agent.todo.md` — Pi как один из worker backends Cairn
 - `docs/research/approaches-summary.md` — сводная таблица трека (новая строка)
 

@@ -365,7 +365,7 @@ PHPUnit/Psalm не запускались: изменения только в `d
 |---|---|---|
 | J | Число терминов: таблица словарного моста содержит ровно **22** строки-термина; отчёт аналитика `2026-12-16_01-19…:26` — «(22 термина)» | ✅ |
 | K | `make check` дополнен: `…-comparison.md:127` — «PHPUnit, Psalm, PHP_CodeSniffer, Deptrac, PHPStan, PHPMD»; сверено с `Makefile:120` (`phpstan deptrac psalm phpmd phpcs … tests`) | ✅ |
-| L | Ссылки `[Majento]` (`:185`) и `[Freehand]` (`:387`) ведут на `todo/TASK-research-majento-dark-factory.todo.md` и `todo/TASK-research-microsoft-freehand.todo.md`; оба файла существуют | ✅ |
+| L | Ссылки `[Majento]` (`:185`) и `[Freehand]` (`:387`) ведут на `todo/done/TASK-research-majento-dark-factory.todo.md` и `todo/done/TASK-research-microsoft-freehand.todo.md`; оба файла существуют | ✅ |
 | M | Тренды 1–6 снабжены оговоркой «выведены по первым двум исследованиям» (`approaches-summary.md:38-39`), тренд 5 переписан (пять gap'ов Neuraldeep + пять подтверждённых). Внесена опечатка — см. остаток R1 | ✅ (с дефектом R1) |
 | N | Даты snapshot: эпик `:108` — «находка и проверка сайта 2026-12-14, полное чтение читалки 2026-12-16»; задача сохраняет «snapshot 2026-12-14» (`:54`, `:115`); пояснение в истории эпика `:152` | ✅ |
 | O | `pr:` в задаче остался пустым сознательно, факт зафиксирован в истории (`todo/done/…todo.md:135`). Заполнить при создании PR — иначе останется «done без PR» | ✅ (ожидаемое состояние) |

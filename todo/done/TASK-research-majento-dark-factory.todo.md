@@ -3,7 +3,7 @@ type: docs
 created: 2026-11-30 14:37:56 (1796049476)
 due: 
 started: 2026-12-20 09:17:10 UTC (1797758230)
-completed: 
+completed: 2026-12-20 12:28:15 UTC (1797769695)
 cancelled: 
 value: V3
 complexity: C3
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/research-majento-dark-factory
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/603
+status: done
 ---
 
 # TASK-research-majento-dark-factory: Ресёрч: Dark Factory (Majento) — автономная фабрика разработки с AI-агентами из Telegram

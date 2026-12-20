@@ -58,7 +58,7 @@ Comparison-отчёт создан: `docs/research/approaches/microsoft-freehand
 
 - `docs/research/approaches/microsoft-freehand-comparison.md` (новый)
 - `docs/research/approaches-summary.md` (строка №5, тренд 10, рекомендации №13–14, счётчик «5 исследований»)
-- `todo/TASK-research-microsoft-freehand.todo.md` (чекбоксы Must/Should/Plan/DoD, Change History; статус in_progress)
+- `todo/done/TASK-research-microsoft-freehand.todo.md` (чекбоксы Must/Should/Plan/DoD, Change History; статус in_progress)
 - `todo/EPIC-research-approaches-comparison.todo.md` (запись в Change History; статус и чекбоксы эпика не тронуты)
 - этот отчёт
 - доработка по ревью 2026-12-20 (R-1, R-2, N-1…N-5) — отчёт `2026-12-20_17-58_microsoft-freehand-research-revision.md` в этом каталоге

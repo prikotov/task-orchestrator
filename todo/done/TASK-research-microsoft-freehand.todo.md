@@ -3,7 +3,7 @@ type: docs
 created: 2026-12-05 07:51:39 (1796457099)
 due: 
 started: 2026-12-20 10:16:29 UTC (1797761789)
-completed: 
+completed: 2026-12-20 12:28:15 UTC (1797769695)
 cancelled: 
 value: V3
 complexity: C3
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/research-microsoft-freehand
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/603
+status: done
 ---
 
 # TASK-research-microsoft-freehand: Ресёрч: Freehand (Microsoft) — минималистичный харнесс «решения у модели» против структурированных харнесов
@@ -61,7 +61,7 @@ status: in_progress
   - **Результаты (декларируемые):** 11 конфигураций, высший балл и наименьшая стоимость в каждой; против first-party +5.1 пункта при −49% стоимости; быстрейший средний ход; на Terminal-Bench 4 со слабыми моделями (GPT-6 Sol, Claude Sonnet 5.5, DeepSeek V4.1 Flash) порядок обратный. Таблица Terminal-Bench 4/Science, Agents' Last Exam, OSWorld 2.1, AutomationBench — в README и paper.
   - **Безопасность:** нет sandbox и approval-промптов — команды выполняются с правами пользователя; AGENTS.md и project skills загружаются только в доверенных папках; границу очерчивает человек (контейнер/VM).
 - **Где делаем:** `docs/research/approaches/microsoft-freehand-comparison.md`, `docs/research/approaches-summary.md`, `todo/EPIC-research-approaches-comparison.todo.md` (change history), отчёт в `docs/agents/reports/system-analyst/`.
-- **Связь с нашим процессом (для маппинга):** наш базовый харнесс **Pi** — прямой участник сравнения Freehand; роль-каталоги и скиллы — это «встроенное знание» в терминах Bitter Lesson; plan/DoD в задачах — это «правила до задачи»; наш human-gate и доказательная приёмка (прецедент majento-dark-factory) — кандидаты в «неотчуждаемые» элементы. Кросс-ссылки: `todo/done/TASK-research-pi-coding-agent.todo.md`, `todo/done/TASK-research-omp-coding-agent.todo.md`, `todo/done/TASK-research-deepseek-harness.todo.md` (двое из конкурентов уже исследованы в CLI-треке), `todo/TASK-research-majento-dark-factory.todo.md` (контраст по приёмке), `todo/done/TASK-research-why-software-factories-fail.todo.md` (front-loaded alignment — та же ось «структура до задачи»).
+- **Связь с нашим процессом (для маппинга):** наш базовый харнесс **Pi** — прямой участник сравнения Freehand; роль-каталоги и скиллы — это «встроенное знание» в терминах Bitter Lesson; plan/DoD в задачах — это «правила до задачи»; наш human-gate и доказательная приёмка (прецедент majento-dark-factory) — кандидаты в «неотчуждаемые» элементы. Кросс-ссылки: `todo/done/TASK-research-pi-coding-agent.todo.md`, `todo/done/TASK-research-omp-coding-agent.todo.md`, `todo/done/TASK-research-deepseek-harness.todo.md` (двое из конкурентов уже исследованы в CLI-треке), `todo/done/TASK-research-majento-dark-factory.todo.md` (контраст по приёмке), `todo/done/TASK-research-why-software-factories-fail.todo.md` (front-loaded alignment — та же ось «структура до задачи»).
 - **Текущее состояние трека:** исследованы подходы Horthy (adapt, 23/24), agents_crew (adapt, 22/24), Neuraldeep (adapt, 23/24), Majento Dark Factory (adapt, 23/24); с этой задачей — 5 исследований (сводка: `docs/research/approaches-summary.md`).
 - **Границы (Out of Scope):** написание кода и конфигураций, изменение ролей/конвенций/процесса — только исследование и рекомендации; запуск бенчмарков Freehand самостоятельно (анализ по paper и документации); воспроизведение результатов на наших моделях; обзор всей серии AgentOpt (каждый проект серии — отдельная задача при необходимости); глубокий code review исходников Freehand.
 
@@ -128,7 +128,7 @@ make md-links validate-todo validate-language
 **Внутренние источники:**
 
 - `todo/done/TASK-research-why-software-factories-fail.todo.md` — та же ось «структура до задачи» (front-loaded alignment, вердикт adapt 23/24)
-- `todo/TASK-research-majento-dark-factory.todo.md` — контраст по механизму приёмки (доказательная приёмка против отсутствия approval)
+- `todo/done/TASK-research-majento-dark-factory.todo.md` — контраст по механизму приёмки (доказательная приёмка против отсутствия approval)
 - `todo/done/TASK-research-pi-coding-agent.todo.md`, `todo/done/TASK-research-omp-coding-agent.todo.md`, `todo/done/TASK-research-deepseek-harness.todo.md` — конкуренты из сравнения Freehand, уже исследованные в CLI-треке
 - `docs/research/approaches-summary.md` — сводная таблица трека (новая строка)
 

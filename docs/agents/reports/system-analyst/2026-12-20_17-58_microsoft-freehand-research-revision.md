@@ -51,7 +51,7 @@
 
 | Команда | Результат |
 | :--- | :--- |
-| `php vendor/bin/todo-md validate TASK-research-microsoft-freehand` | ✓ todo/TASK-research-microsoft-freehand.todo.md — Validated 1 file(s): 0 error(s), 0 warning(s) |
+| `php vendor/bin/todo-md validate TASK-research-microsoft-freehand` | ✓ todo/done/TASK-research-microsoft-freehand.todo.md — Validated 1 file(s): 0 error(s), 0 warning(s) |
 | `make md-links` | All internal links valid → All checks passed (exit 0) |
 | `make validate-language` | Пройден; в новых/правленых файлах набора англицизмов сверх порога нет |
 

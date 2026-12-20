@@ -5,7 +5,7 @@
 **Объект:** незакоммиченное рабочее дерево ветки `task/research-majento-dark-factory` (HEAD `80ff749f`, база — эпик-ветка `task/research-approaches-comparison`, коммитов и PR нет). Состав набора:
 новый [comparison-отчёт](../../../research/approaches/majento-dark-factory-comparison.md) (380 строк);
 правки [сводной таблицы](../../../research/approaches-summary.md) (+9/−3; 67 строк) — строка №4 в Частях 1–2, дата и счётчик, тренд 9, рекомендации №9–11;
-правки [файла задачи](../../../../todo/TASK-research-majento-dark-factory.todo.md) (+25/−25) — metadata (`started`/`assignee`/`branch`/`status`), чекбоксы Must/Should/Plan/DoD, запись в Change History;
+правки [файла задачи](../../../../todo/done/TASK-research-majento-dark-factory.todo.md) (+25/−25) — metadata (`started`/`assignee`/`branch`/`status`), чекбоксы Must/Should/Plan/DoD, запись в Change History;
 правка [эпика](../../../../todo/EPIC-research-approaches-comparison.todo.md) (+1) — одна строка Change History;
 новый [аналитический отчёт](../system-analyst/2026-12-20_16-26_majento-dark-factory-research.md) (58 строк).
 **Задача:** TASK-research-majento-dark-factory
@@ -145,7 +145,7 @@
 
 ### N-9. Файл задачи: устаревшие §2 и §6 при закрытых чекбоксах DoD
 
-- `todo/TASK-research-majento-dark-factory.todo.md:60` — «Текущее состояние трека: исследованы подходы Horthy (23/24) и agents_crew (22/24)» — устарело с 2026-12-16 (Neuraldeep) и тем более после этой задачи; сводная таблица говорит «4 исследования».
+- `todo/done/TASK-research-majento-dark-factory.todo.md:60` — «Текущее состояние трека: исследованы подходы Horthy (23/24) и agents_crew (22/24)» — устарело с 2026-12-16 (Neuraldeep) и тем более после этой задачи; сводная таблица говорит «4 исследования».
 - `:104` — «сейчас артефактов ещё нет — прогон невозможен» — противоречит закрытому пункту DoD «`todo-md validate` — зелёный» (`:97`). Артефакты есть, прогон состоялся (§7), формулировку пора снять.
 
 ### N-10. Сводная таблица: 2 из 4 пунктов «Что требует отдельного эпика/задачи» не имеют строки в backlog
@@ -156,7 +156,7 @@
 
 GitHub отдаёт `updated_at: 2026-12-17`, но `pushed_at: 2026-12-10`: «обновлён» здесь — про метаданные репозитория. Точнее «последняя активность в репозитории — 2026-12-17 (`updated_at`); последний push — 2026-12-10».
 
-### N-12. `todo/TASK-research-majento-dark-factory.todo.md:114` — «Одностроронняя выборка»
+### N-12. `todo/done/TASK-research-majento-dark-factory.todo.md:114` — «Одностроронняя выборка»
 
 Опечатка живёт в файле с постановки (не в изменённых хунках), но файл в этом наборе правится — уместно поправить заодно: «Односторонняя».
 
@@ -184,7 +184,7 @@ Neuraldeep-исследование трека зафиксировало gap «
 
 ## 6. Полнота против постановки
 
-| Требование (`todo/TASK-research-majento-dark-factory.todo.md`) | Статус | Комментарий |
+| Требование (`todo/done/TASK-research-majento-dark-factory.todo.md`) | Статус | Комментарий |
 | :--- | :--- | :--- |
 | Must: содержимое источника добыто полностью, с датой | ✅ | Таблица §«Добыча контента» (`:20–27`), дата 2026-12-20, 16 заметок + 55 узлов воспроизведены независимо |
 | Must: критерии 1–8 | ✅ | Разделы `:79–234`, названия и порядок совпадают с методологией эпика |
@@ -252,7 +252,7 @@ Neuraldeep-исследование трека зафиксировало gap «
 | Указать публичность линеек Anthropic/OpenAI/Meta со ссылками | [comparison:256](../../../research/approaches/majento-dark-factory-comparison.md): ссылки на Anthropic, OpenAI, Meta; формулировка «ложных отрицаний больше нет» | ✅ ссылки живые, содержание подтверждает: «Claude Fable 5.1 is a legacy model, and Claude Fable 5.2 is the current Fable model» (Anthropic, 200); «GPT-6.1 Terra», «GPT-6.2 Sol», «GPT-6.3 Astra» (OpenAI, 301 → `developers.openai.com/api/docs/models`, 200); «Muse Wonder Full» (Meta, 200) |
 | Оставить неверифицируемым версии, раскладку и claims | Там же: «не верифицируемо — авторские версии (Sol 6.1 против публичной 6.2, Astra 6 против 6.3) и то, какие модели реально крутятся на фабрике» | ✅ версии вендоров совпадают с заявленным расхождением (6.2/6.3 против авторских 6.1/6) |
 | Синхронизировать аналитический отчёт | [analytical:25](../system-analyst/2026-12-20_16-26_majento-dark-factory-research.md): названия линеек публичны, декларации — версии/раскладка/claims | ✅ |
-| Согласованность «Правила использования» и Change History | [comparison:266](../../../research/approaches/majento-dark-factory-comparison.md) — «числа, версии моделей и раскладка моделей по ролям»; [task:141](../../../../todo/TASK-research-majento-dark-factory.todo.md), [epic:156](../../../../todo/EPIC-research-approaches-comparison.todo.md) | ✅ |
+| Согласованность «Правила использования» и Change History | [comparison:266](../../../research/approaches/majento-dark-factory-comparison.md) — «числа, версии моделей и раскладка моделей по ролям»; [task:141](../../../../todo/done/TASK-research-majento-dark-factory.todo.md), [epic:156](../../../../todo/EPIC-research-approaches-comparison.todo.md) | ✅ |
 | Ложное отрицание «имена отсутствуют в публичном доступе» | `grep` по набору — 0 вхождений | ✅ |
 
 Остаток по §7 постановки — см. §9.8 (условие тимлида): требование R-1 этот раздел не охватывало.
@@ -272,7 +272,7 @@ Neuraldeep-исследование трека зафиксировало gap «
 | Вердикт блока 3 ([comparison:306](../../../research/approaches/majento-dark-factory-comparison.md)) | «Совпадение по паттерну „индекс → детали“», разница осознанная |
 | Список gap'ов ([comparison:345](../../../research/approaches/majento-dark-factory-comparison.md)) | добавлен п. 9 «Нет ограничения на размер корневого файла правил» |
 | Сводная трека, строка №4, ячейка «Главный gap» ([approaches-summary.md:36](../../../research/approaches-summary.md)) | дополнена «…и ограничения на размер корневого файла правил (298 строк)» |
-| Файл задачи, §2 ([task:59](../../../../todo/TASK-research-majento-dark-factory.todo.md)) | связка `AGENTS.md` + Конвенции, «наш корень тяжелее: 298 строк» |
+| Файл задачи, §2 ([task:59](../../../../todo/done/TASK-research-majento-dark-factory.todo.md)) | связка `AGENTS.md` + Конвенции, «наш корень тяжелее: 298 строк» |
 | Аналитический отчёт ([analytical:33](../system-analyst/2026-12-20_16-26_majento-dark-factory-research.md)) | gap-счётчик (9), девятый gap с той же формулировкой |
 | Change History задачи и эпика | записи фиксируют вариант (а) и расширение gap-списка до 9 |
 
@@ -333,11 +333,11 @@ Neuraldeep-исследование трека зафиксировало gap «
 
 ### 9.8. Остаток: что не закрыто и почему это не блокирует
 
-1. **V-1 (регрессия при закрытии N-4).** «блокируюости» вместо «блокирующести» — [comparison:340](../../../research/approaches/majento-dark-factory-comparison.md), [analytical:33](../system-analyst/2026-12-20_16-26_majento-dark-factory-research.md), [task:141](../../../../todo/TASK-research-majento-dark-factory.todo.md) (и цитируется в отчёте о доработке). Одна опечатка, три вхождения; правится одним словом — «по блокирующести» либо «делятся на блокирующие и неблокирующие».
-2. **V-2 (асимметрия цитаты).** В сводной трека ([approaches-summary.md:36](../../../research/approaches-summary.md)) осталось «мутант обязан краснеть» в кавычках, тогда как в comparison кавычки сняты; источник даёт «каждая обязана покраснеть» (дека) и «TLC обязан покраснеть» (схема). Тот же класс — [task:112](../../../../todo/TASK-research-majento-dark-factory.todo.md): «до Fable схема не работала» вместо дословного «До Fable вся эта схема не работала». Снять кавычки или привести форму.
+1. **V-1 (регрессия при закрытии N-4).** «блокируюости» вместо «блокирующести» — [comparison:340](../../../research/approaches/majento-dark-factory-comparison.md), [analytical:33](../system-analyst/2026-12-20_16-26_majento-dark-factory-research.md), [task:141](../../../../todo/done/TASK-research-majento-dark-factory.todo.md) (и цитируется в отчёте о доработке). Одна опечатка, три вхождения; правится одним словом — «по блокирующести» либо «делятся на блокирующие и неблокирующие».
+2. **V-2 (асимметрия цитаты).** В сводной трека ([approaches-summary.md:36](../../../research/approaches-summary.md)) осталось «мутант обязан краснеть» в кавычках, тогда как в comparison кавычки сняты; источник даёт «каждая обязана покраснеть» (дека) и «TLC обязан покраснеть» (схема). Тот же класс — [task:112](../../../../todo/done/TASK-research-majento-dark-factory.todo.md): «до Fable схема не работала» вместо дословного «До Fable вся эта схема не работала». Снять кавычки или привести форму.
 3. **V-3 (самоссылка).** [comparison:71](../../../research/approaches/majento-dark-factory-comparison.md) — «см. К5» внутри самой строки К5; понятнее «см. раздел „Критерий 5“».
-4. **V-4 (опционально, учёт).** Запись эпика о доработке ([epic:156](../../../../todo/EPIC-research-approaches-comparison.todo.md)) не упоминает новую рекомендацию №12 сводной, хотя запись задачи ([task:141](../../../../todo/TASK-research-majento-dark-factory.todo.md)) её фиксирует.
-5. **Процессное условие для тимлида (не дефект этого диффа).** [task:112](../../../../todo/TASK-research-majento-dark-factory.todo.md) сохраняет формулировку «декларации (названия моделей Fable/Sol/Astra/Terra/Muse…) публично не верифицируемы» — это тот же ложный отрицательный факт, что закрывался в R-1, но в историческом §7 постановки. Отступление осознанное и записано в Change History, однако по [функциональному ревью](../../../../docs/guide/review-functional.md) осознанное отступление оформляется в файле задачи с причиной **и утверждением тимлида**. До merge нужно либо это утверждение, либо однострочное уточнение в §7 («названия линеек публичны; не верифицируемы версии/раскладка — см. Change History»). К R-1 как выданному требованию претензий нет: §7 в него не входил.
+4. **V-4 (опционально, учёт).** Запись эпика о доработке ([epic:156](../../../../todo/EPIC-research-approaches-comparison.todo.md)) не упоминает новую рекомендацию №12 сводной, хотя запись задачи ([task:141](../../../../todo/done/TASK-research-majento-dark-factory.todo.md)) её фиксирует.
+5. **Процессное условие для тимлида (не дефект этого диффа).** [task:112](../../../../todo/done/TASK-research-majento-dark-factory.todo.md) сохраняет формулировку «декларации (названия моделей Fable/Sol/Astra/Terra/Muse…) публично не верифицируемы» — это тот же ложный отрицательный факт, что закрывался в R-1, но в историческом §7 постановки. Отступление осознанное и записано в Change History, однако по [функциональному ревью](../../../../docs/guide/review-functional.md) осознанное отступление оформляется в файле задачи с причиной **и утверждением тимлида**. До merge нужно либо это утверждение, либо однострочное уточнение в §7 («названия линеек публичны; не верифицируемы версии/раскладка — см. Change History»). К R-1 как выданному требованию претензий нет: §7 в него не входил.
 6. **Наблюдение (не дефект).** К7 = ✅ 3 при 8 ⚠️-строках из 13 после понижения строки AGENTS.md — логика оценки предсуществующая и вариант (а) её не менял; ✅ 3 читается как «самый плотный маппинг» (:226), обоснование разницы — в К5 и gap 9. Материал для возможного пересчёта уже в тексте.
 
 ### 9.9. Условие допуска к коммиту

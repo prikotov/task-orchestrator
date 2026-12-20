@@ -48,7 +48,7 @@ Comparison-отчёт создан: `docs/research/approaches/majento-dark-facto
 
 - `docs/research/approaches/majento-dark-factory-comparison.md` — создан
 - `docs/research/approaches-summary.md` — 4 части: строка №4, дата обновления, тренд 9, рекомендации №9–11
-- `todo/TASK-research-majento-dark-factory.todo.md` — чекбоксы Must/Should/Plan/DoD, Change History (статус остаётся in_progress)
+- `todo/done/TASK-research-majento-dark-factory.todo.md` — чекбоксы Must/Should/Plan/DoD, Change History (статус остаётся in_progress)
 - `todo/EPIC-research-approaches-comparison.todo.md` — запись в Change History (статус и чекбоксы эпика не тронуты)
 
 ## Проверки

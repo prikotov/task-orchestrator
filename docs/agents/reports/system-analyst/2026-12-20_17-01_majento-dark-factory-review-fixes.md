@@ -86,7 +86,7 @@
 |---|---|
 | [docs/research/approaches/majento-dark-factory-comparison.md](../../../research/approaches/majento-dark-factory-comparison.md) | R-1 (таблица деклараций, правило использования), R-2 (К5/К7, вердикт блока 3, gap 9), N-1, N-2, N-3, N-4, N-5, N-6, N-7, N-8, N-11, O-1, O-2 |
 | [docs/research/approaches-summary.md](../../../research/approaches-summary.md) | R-2 (ячейка gap строки №4), N-10 (backlog №12), O-2 (тренд 9) |
-| [todo/TASK-research-majento-dark-factory.todo.md](../../../../todo/TASK-research-majento-dark-factory.todo.md) | R-2 (§2 маппинг-подсказка), N-9 (§2, §6), N-12, запись в Change History |
+| [todo/done/TASK-research-majento-dark-factory.todo.md](../../../../todo/done/TASK-research-majento-dark-factory.todo.md) | R-2 (§2 маппинг-подсказка), N-9 (§2, §6), N-12, запись в Change History |
 | [todo/EPIC-research-approaches-comparison.todo.md](../../../../todo/EPIC-research-approaches-comparison.todo.md) | Запись в Change History |
 | [docs/agents/reports/system-analyst/2026-12-20_16-26_majento-dark-factory-research.md](2026-12-20_16-26_majento-dark-factory-research.md) | R-1 (строка деклараций), N-11, gap-счётчик 8→9, ссылка на этот отчёт |
 

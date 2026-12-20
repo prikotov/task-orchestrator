@@ -2,7 +2,7 @@
 
 **Роль:** Аналитик (Шерлок)
 **Дата:** 2026-12-20
-**Объект:** доработка набора TASK-research-cairn-graph-orchestration по замечаниям ревью [code-reviewer-backend 2026-12-20_18-47](../code-reviewer-backend/2026-12-20_18-47_cairn-graph-orchestration-research-review.md): [comparison-отчёт](../../../research/approaches/cairn-graph-orchestration-comparison.md), [сводная таблица](../../../research/approaches-summary.md), [файл задачи](../../../../todo/TASK-research-cairn-graph-orchestration.todo.md)
+**Объект:** доработка набора TASK-research-cairn-graph-orchestration по замечаниям ревью [code-reviewer-backend 2026-12-20_18-47](../code-reviewer-backend/2026-12-20_18-47_cairn-graph-orchestration-research-review.md): [comparison-отчёт](../../../research/approaches/cairn-graph-orchestration-comparison.md), [сводная таблица](../../../research/approaches-summary.md), [файл задачи](../../../../todo/done/TASK-research-cairn-graph-orchestration.todo.md)
 **Задача:** TASK-research-cairn-graph-orchestration
 **Эпик:** [EPIC-research-approaches-comparison](../../../../todo/EPIC-research-approaches-comparison.todo.md)
 
