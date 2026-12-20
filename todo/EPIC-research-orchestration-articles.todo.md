@@ -6,10 +6,11 @@ value: V3
 complexity: C3
 priority: P2
 author: Тимлид Алекс (pi)
-assignee: Аналитик Шерлок (pi)
-status: todo
-branch: —
+assignee: Аналитик Шерлок (pi@glm-5.3-flash~high)
+status: in_progress
+branch: task/research-orchestration-articles
 pr:
+started: 
 ---
 
 # EPIC-research-orchestration-articles: Исследование статей по оркестрации (Orchestration Patterns, Saga, Choreography vs Orchestration)
