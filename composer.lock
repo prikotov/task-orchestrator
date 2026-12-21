@@ -7192,16 +7192,16 @@
         },
         {
             "name": "prikotov/git-workflow",
-            "version": "v0.4.3",
+            "version": "v0.4.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/prikotov/git-workflow.git",
-                "reference": "6edbdb00509d765259b08bbc9c34fd0ec007653d"
+                "reference": "a4609cd612d0509a87156b905d58563d1133e0ff"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/prikotov/git-workflow/zipball/6edbdb00509d765259b08bbc9c34fd0ec007653d",
-                "reference": "6edbdb00509d765259b08bbc9c34fd0ec007653d",
+                "url": "https://api.github.com/repos/prikotov/git-workflow/zipball/a4609cd612d0509a87156b905d58563d1133e0ff",
+                "reference": "a4609cd612d0509a87156b905d58563d1133e0ff",
                 "shasum": ""
             },
             "require": {
@@ -7238,10 +7238,10 @@
                 "workflow"
             ],
             "support": {
-                "source": "https://github.com/prikotov/git-workflow/tree/v0.4.3",
+                "source": "https://github.com/prikotov/git-workflow/tree/v0.4.4",
                 "issues": "https://github.com/prikotov/git-workflow/issues"
             },
-            "time": "2026-11-12T15:52:43+00:00"
+            "time": "2026-12-20T13:37:48+00:00"
         },
         {
             "name": "prikotov/todo-md",
