@@ -5,7 +5,7 @@
 **Объект:** незакоммиченное рабочее дерево ветки `task/research-coding-agents-batch` (HEAD `071393fa`, коммитов и PR нет). Состав набора:
 - новый [comparison-отчёт fx](../../../research/coding-agents/fx-comparison.md) (427 строк, untracked);
 - правка [сводной таблицы](../../../research/coding-agents-summary.md) (+41/−26): строка fx #4, перенумерация 5–25, новые строки в таблицах К1–К10, приложение, счётчики «21 из 25»/«4 из 25», примечание tie-break;
-- правка [файла задачи](../../../../todo/TASK-research-fx-coding-agent.todo.md) (+26/−25): metadata (`started`/`assignee`/`branch`/`status`), чекбоксы Must/Should/Plan/DoD, запись в Change History;
+- правка [файла задачи](../../../../todo/done/TASK-research-fx-coding-agent.todo.md) (+26/−25): metadata (`started`/`assignee`/`branch`/`status`), чекбоксы Must/Should/Plan/DoD, запись в Change History;
 - правка [эпика](../../../../todo/EPIC-research-coding-agents-comparison.todo.md) (+2/−1): чекбокс этапа 1n, строка Change History;
 - два новых отчёта аналитика: [отчёт о ресёрче](../system-analyst/2026-12-21_15-05_fx-coding-agent-research.md) (67 строк) и [self-review](../system-analyst/2026-12-21_15-11_fx-coding-agent-self-review.md) (61 строка), оба untracked.
 
@@ -127,7 +127,7 @@
 
 ### N-2. `docs/agents/reports/system-analyst/2026-12-21_15-05_fx-coding-agent-research.md:51` — «front matter не менялся» не соответствует diff
 
-В таблице «Изменённые файлы»: «`todo/TASK-research-fx-coding-agent.todo.md` | чекбоксы Must/Should/Plan/DoD, Change History (**front matter не менялся**)». Фактически front matter изменён: `started` (заполнен), `assignee` (заполнен), `branch` (`task/research-coding-agents-batch`), `status` (`todo` → `review`). Отчёт — трассировочный артефакт, и такое утверждение в нём читается как «metadata не трогали», что неверно. Достаточно исправить формулировку на «front matter: `started`, `assignee`, `branch`, `status`».
+В таблице «Изменённые файлы»: «`todo/done/TASK-research-fx-coding-agent.todo.md` | чекбоксы Must/Should/Plan/DoD, Change History (**front matter не менялся**)». Фактически front matter изменён: `started` (заполнен), `assignee` (заполнен), `branch` (`task/research-coding-agents-batch`), `status` (`todo` → `review`). Отчёт — трассировочный артефакт, и такое утверждение в нём читается как «metadata не трогали», что неверно. Достаточно исправить формулировку на «front matter: `started`, `assignee`, `branch`, `status`».
 
 ### N-3. `docs/research/coding-agents/fx-comparison.md:19, 143–154` — доказательство `fx doctor skills` не показывает того, что утверждает текст рядом
 
@@ -171,7 +171,7 @@
 
 При 25 исследованиях и живом evergreen-режиме это pre-existing расхождение (было неверно и при 24), задача его не создавала и не обязана была править. Но пока эпик открыт и служит реестром трека, стоит отдельной chore-задачей привести формулировки к «все исследования этапов 1…1n» без числового потолка.
 
-### O-2. `todo/TASK-research-fx-coding-agent.todo.md:101` — «фактический вывод: `OK`» не совпадает с реальным выводом валидатора
+### O-2. `todo/done/TASK-research-fx-coding-agent.todo.md:101` — «фактический вывод: `OK`» не совпадает с реальным выводом валидатора
 
 `php vendor/bin/todo-md validate TASK-research-fx-coding-agent` печатает «✓ todo/… Validated 1 file(s): 0 error(s), 0 warning(s)», а не `OK`. Текст pre-existing (был в постановке), задача его не меняла — правка косметическая и на вердикт не влияет.
 
@@ -258,7 +258,7 @@
 
 **Роль:** Ревьювер Бэка Пуаро (code_reviewer_backend_puaro)
 **Дата:** 2026-12-21, окно проверки 08:26–08:35 UTC (15:26–15:35 +07)
-**Объект проверки:** исправления по [fix-отчёту аналитика](../system-analyst/2026-12-21_15-25_fx-coding-agent-review-fixes.md) к вердикту §1 настоящего отчёта: `docs/research/coding-agents-summary.md` (M), `docs/research/coding-agents/fx-comparison.md` (untracked), [отчёт 15-05](../system-analyst/2026-12-21_15-05_fx-coding-agent-research.md) (untracked), [файл задачи](../../../../todo/TASK-research-fx-coding-agent.todo.md) (M)
+**Объект проверки:** исправления по [fix-отчёту аналитика](../system-analyst/2026-12-21_15-25_fx-coding-agent-review-fixes.md) к вердикту §1 настоящего отчёта: `docs/research/coding-agents-summary.md` (M), `docs/research/coding-agents/fx-comparison.md` (untracked), [отчёт 15-05](../system-analyst/2026-12-21_15-05_fx-coding-agent-research.md) (untracked), [файл задачи](../../../../todo/done/TASK-research-fx-coding-agent.todo.md) (M)
 **Задача:** TASK-research-fx-coding-agent
 **Состояние дерева:** `HEAD` = `071393fa`, ветка `task/research-coding-agents-batch`, коммитов и PR нет, набор остался незакоммиченным; эпик и §1–§8 выше — без изменений (история исходного прохода сохранена).
 
@@ -334,7 +334,7 @@
 
 ### 9.6. Нит
 
-#### N-7. `todo/TASK-research-fx-coding-agent.todo.md` (Change History, запись 15:25) — счётчик правок расходится с фактическим diff
+#### N-7. `todo/done/TASK-research-fx-coding-agent.todo.md` (Change History, запись 15:25) — счётчик правок расходится с фактическим diff
 
 Запись гласит: «счётчики §5.1/§5.3 пересчитаны на знаменатель 25 … (**6 строк §5.1** … и **2 строки §5.3**)».
 
@@ -346,7 +346,7 @@
 
 - **O-8. Списки §5.1 не строго производны от таблиц К1–К10** — pre-existing, набором не вносилось: например, Factory Droid с К4 «✅ Авто» отсутствует в строке «AGENTS.md автосканирование», а Deep Agents с К7 ✅ (genai-prices / LangSmith) — в строке «Стоимость в $». Для fx вхождение обосновано (оговорка в ячейке), но при следующем пересчёте стоит либо уточнить имя строки («стоимость в $ в CLI/JSON самого агента»), либо синхронизировать списки с таблицами. К этой задаче претензий нет.
 - **O-9.** [omp-comparison.md:335](../../../research/coding-agents/omp-comparison.md) — «Сводный ранг: #1 среди **18** исследований»: устаревший счётчик (сейчас 25), pre-existing, вне набора.
-- **O-10.** `todo/TASK-research-fx-coding-agent.todo.md:71` — «концise tool schemas» (кириллица внутри латинского термина), pre-existing; задача правила эту строку только по чекбоксу, но правка была бы уместна в том же проходе.
+- **O-10.** `todo/done/TASK-research-fx-coding-agent.todo.md:71` — «концise tool schemas» (кириллица внутри латинского термина), pre-existing; задача правила эту строку только по чекбоксу, но правка была бы уместна в том же проходе.
 - **O-11 (продолжение O-1).** Эпик по-прежнему утверждает «Все **21** индивидуальное research-исследование выполнено» ([:168](../../../../todo/EPIC-research-coding-agents-comparison.todo.md)) и рядом, в новой записи Change History этой же задачи, «Сводная таблица обновлена до 25 исследований» ([:214](../../../../todo/EPIC-research-coding-agents-comparison.todo.md)). Расхождение оформлено как отложенное по указанию владельца, но chore-задача ещё не создана — рекомендация в силе.
 - **O-4 (без изменений).** `pr:` пуст при `status: review` — заполняется при создании PR, затем задача переводится в `done`.
 
@@ -380,7 +380,7 @@
 
 **Роль:** Ревьювер Бэка Пуаро (code_reviewer_backend_puaro)
 **Дата:** 2026-12-21, окно проверки 08:36–08:44 UTC (15:36–15:44 +07)
-**Объект:** исправления второго прохода, заявленные в [fix-отчёте аналитика, раздел «Второй проход»](../system-analyst/2026-12-21_15-25_fx-coding-agent-review-fixes.md), к вердикту §9: [deepseek-harness-comparison.md](../../../research/coding-agents/deepseek-harness-comparison.md) (+2/−2) и [файл задачи](../../../../todo/TASK-research-fx-coding-agent.todo.md) (Change History, +2 записи)
+**Объект:** исправления второго прохода, заявленные в [fix-отчёте аналитика, раздел «Второй проход»](../system-analyst/2026-12-21_15-25_fx-coding-agent-review-fixes.md), к вердикту §9: [deepseek-harness-comparison.md](../../../research/coding-agents/deepseek-harness-comparison.md) (+2/−2) и [файл задачи](../../../../todo/done/TASK-research-fx-coding-agent.todo.md) (Change History, +2 записи)
 **Задача:** TASK-research-fx-coding-agent
 **Состояние дерева:** `HEAD` = `071393fa`, ветка `task/research-coding-agents-batch`, коммитов и PR нет, набор остаётся незакоммиченным. Во втором проходе изменились **только два** файла (`mtime` 15:37); [сводная таблица](../../../research/coding-agents-summary.md) и [fx-comparison.md](../../../research/coding-agents/fx-comparison.md) — 15:25, эпик — 15:10. То есть артефакты, проверенные в §9, вторым проходом не переписывались.
 
@@ -429,11 +429,11 @@
 
 | Что проверял | Факт | Статус |
 | :--- | :--- | :--- |
-| Запись Change History 15:25 [:137](../../../../todo/TASK-research-fx-coding-agent.todo.md) | «счётчики §5.1/§5.3 пересчитаны на знаменатель 25 с fx (**9 строк §5.1**, включая устранение знаменателей 22/23, и **3 пункта §5.3**)» | ✅ цифры исправлены |
+| Запись Change History 15:25 [:137](../../../../todo/done/TASK-research-fx-coding-agent.todo.md) | «счётчики §5.1/§5.3 пересчитаны на знаменатель 25 с fx (**9 строк §5.1**, включая устранение знаменателей 22/23, и **3 пункта §5.3**)» | ✅ цифры исправлены |
 | Фактическое число строк §5.1 | ровно 9 изменённых строк [:463–471](../../../research/coding-agents-summary.md): Agent Skills, AGENTS.md, `.agents/skills/`, JSON/JSONL/RPC, Ephemeral, `--append-system-prompt`, CLI-фильтрация, Стоимость в $, native subagents | ✅ 9 |
 | Фактическое число пунктов §5.3 | 3 пункта [:483–491](../../../research/coding-agents-summary.md): 2 (80%), 3 (17 из 25), 6 (11 из 25, 44%) | ✅ 3 |
 | Утверждение «в fix-отчёте числа были верны с первого прохода» | таблица N-1 fix-отчёта содержит 12 строк (9 §5.1 + 3 §5.3), «Изменённые файлы» — «§5.1 — 9 строк, §5.3 — 3 пункта» | ✅ подтверждено |
-| Новая запись 15:36 [:138](../../../../todo/TASK-research-fx-coding-agent.todo.md) | описывает R-3, сопутствующую правку «топ-5», N-7 и прогоны; сверенные факты (позиции omp #1 / Deep Agents #5 / OpenCode #6, «#22» = строка append-only таблицы «Детальные отчёты») совпадают с деревом | ✅ трассировка полна |
+| Новая запись 15:36 [:138](../../../../todo/done/TASK-research-fx-coding-agent.todo.md) | описывает R-3, сопутствующую правку «топ-5», N-7 и прогоны; сверенные факты (позиции omp #1 / Deep Agents #5 / OpenCode #6, «#22» = строка append-only таблицы «Детальные отчёты») совпадают с деревом | ✅ трассировка полна |
 | Валидность «#22» | dsh — строка 22 таблицы «Детальные отчёты» [:533](../../../research/coding-agents-summary.md); fx добавлен 25-й строкой, нумерация append-only, сдвига нет | ✅ |
 
 ### 10.5. Остатки сломанных позиций — независимая развёртка
@@ -470,7 +470,7 @@
 | :--- | :--- |
 | Секреты: шаблоны `ghs_`, `ghp_`, `github_pat_`, `sk-…`, `AIza…`, `xox*`, PEM, JWT | 0 совпадений в 6 файлах набора |
 | Длинные base64/hex-блоки (возможная утечка) | совпадения только внутри URL и технических строк (`…/status/2116857257245987236`, пути `harness/blob/master/docs/…`) — значений секретов нет |
-| Смешанные алфавиты (скан всех слов) | 2 совпадения: pre-existing «концise» в [задаче :71](../../../../todo/TASK-research-fx-coding-agent.todo.md) (O-10) и цитата исправленной опечатки «сar» в fix-отчёте [:62](../system-analyst/2026-12-21_15-25_fx-coding-agent-review-fixes.md); новых нет |
+| Смешанные алфавиты (скан всех слов) | 2 совпадения: pre-existing «концise» в [задаче :71](../../../../todo/done/TASK-research-fx-coding-agent.todo.md) (O-10) и цитата исправленной опечатки «сar» в fix-отчёте [:62](../system-analyst/2026-12-21_15-25_fx-coding-agent-review-fixes.md); новых нет |
 | Уязвимости | поверхность отсутствует: изменения только в `docs/` и `todo/`, кода нет |
 
 ### 10.8. Прогоны проверок (независимо, 2026-12-21 08:36–08:44 UTC)
@@ -490,7 +490,7 @@
 
 - **O-12. Формулировка про «записи не переписывать».** Fix-отчёт [:128](../system-analyst/2026-12-21_15-25_fx-coding-agent-review-fixes.md) поясняет: «Запись исправлена на фактические значения; по регламенту «записи не переписывать» коррекция зафиксирована отдельной новой записью Change History (15:36)». Факт: запись 15:25 в дереве уже содержит исправленные «9 строк §5.1 / 3 пункта §5.3», и дополнительно добавлена запись 15:36. Регламент — [todo/AGENTS.md:152](../../../../todo/AGENTS.md): «Записи не удалять и не переписывать — добавлять только новые». Нарушения нет: вся Change History этой задачи (три записи) добавлена в том же незакоммиченном наборе, опубликованная история не переписана. Но ссылку на правило как обоснование правки на месте лучше заменить на «правка в пределах незакоммиченного набора + отдельная запись 15:36 для трассировки» — иначе следующая роль прочтёт это как разрешение редактировать записи журнала.
 - **O-13. Исторический артефакт в `todo/done/`.** [TASK-research-deepseek-harness.todo.md:29](../../../../todo/done/TASK-research-deepseek-harness.todo.md) содержит «Deep Agents (#4)», «OpenCode (#5)» — состояние рейтинга на 2026-08-16, до fx. Классификацию исполнителя принимаю: это архив выполненной задачи, состояние на дату, переписывать не следует; область R-3 была `docs/research/`, живые документы приведены.
-- **O-14. Pre-existing, вне второго прохода.** Не закрыты и не должны были закрываться здесь: O-9 ([omp-comparison.md:335](../../../research/coding-agents/omp-comparison.md) «#1 среди 18 исследований»), O-10 («концise» в [задаче :71](../../../../todo/TASK-research-fx-coding-agent.todo.md) — строка правилась чекбоксом, опечатка осталась; правка в одну букву, дешевле всего сделать в этом же PR), O-11 (эпик «Все 21 индивидуальное research-исследование» [:168](../../../../todo/EPIC-research-coding-agents-comparison.todo.md), chore-задача не создана).
+- **O-14. Pre-existing, вне второго прохода.** Не закрыты и не должны были закрываться здесь: O-9 ([omp-comparison.md:335](../../../research/coding-agents/omp-comparison.md) «#1 среди 18 исследований»), O-10 («концise» в [задаче :71](../../../../todo/done/TASK-research-fx-coding-agent.todo.md) — строка правилась чекбоксом, опечатка осталась; правка в одну букву, дешевле всего сделать в этом же PR), O-11 (эпик «Все 21 индивидуальное research-исследование» [:168](../../../../todo/EPIC-research-coding-agents-comparison.todo.md), chore-задача не создана).
 
 ### 10.10. Что требуется перед апрувом/мержем
 

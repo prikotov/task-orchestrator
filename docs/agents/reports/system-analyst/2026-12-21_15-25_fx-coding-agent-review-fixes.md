@@ -2,7 +2,7 @@
 
 **Роль:** Аналитик (Шерлок)
 **Дата:** 2026-12-21
-**Объект:** набор изменений ветки `task/research-coding-agents-batch` по задаче TASK-research-fx-coding-agent: `docs/research/coding-agents-summary.md`, `docs/research/coding-agents/fx-comparison.md`, отчёт [2026-12-21_15-05_fx-coding-agent-research.md](2026-12-21_15-05_fx-coding-agent-research.md), файл задачи `todo/TASK-research-fx-coding-agent.todo.md`
+**Объект:** набор изменений ветки `task/research-coding-agents-batch` по задаче TASK-research-fx-coding-agent: `docs/research/coding-agents-summary.md`, `docs/research/coding-agents/fx-comparison.md`, отчёт [2026-12-21_15-05_fx-coding-agent-research.md](2026-12-21_15-05_fx-coding-agent-research.md), файл задачи `todo/done/TASK-research-fx-coding-agent.todo.md`
 **Задача:** TASK-research-fx-coding-agent (эпик EPIC-research-coding-agents-comparison, этап 1n)
 
 ---
@@ -87,7 +87,7 @@
 | `docs/research/coding-agents-summary.md` | R-1 (примечания Части 1), R-2 (сноска `*`, строка «Детальные отчёты» #25), N-1 (§5.1 — 9 строк, §5.3 — 3 пункта) |
 | `docs/research/coding-agents/fx-comparison.md` | N-3 (пояснение счётчика + контрольный прогон), N-4 (три опечатки/термин), N-5+O-5 (блок расхождений деклараций), N-6 (атрибуция К4 «Динамика») |
 | `docs/agents/reports/system-analyst/2026-12-21_15-05_fx-coding-agent-research.md` | N-2 (front matter), O-7 (validate-todo) |
-| `todo/TASK-research-fx-coding-agent.todo.md` | запись в Change History (front matter, чекбоксы, `status`/`pr` — без изменений) |
+| `todo/done/TASK-research-fx-coding-agent.todo.md` | запись в Change History (front matter, чекбоксы, `status`/`pr` — без изменений) |
 | `docs/agents/reports/system-analyst/2026-12-21_15-25_fx-coding-agent-review-fixes.md` | этот отчёт (создан) |
 
 ## Проверки (2026-12-21, локально)
@@ -132,7 +132,7 @@
 | Файл | Изменение |
 |---|---|
 | `docs/research/coding-agents/deepseek-harness-comparison.md` | R-3 (заголовок таблицы аналогов без позиций) + сопутствующая правка («топ-5» → без позиционного квантификатора) |
-| `todo/TASK-research-fx-coding-agent.todo.md` | N-7 (счётчики записи 15:25 → 9 строк §5.1 / 3 пункта §5.3), новая запись Change History о втором проходе |
+| `todo/done/TASK-research-fx-coding-agent.todo.md` | N-7 (счётчики записи 15:25 → 9 строк §5.1 / 3 пункта §5.3), новая запись Change History о втором проходе |
 | `docs/agents/reports/system-analyst/2026-12-21_15-25_fx-coding-agent-review-fixes.md` | этот раздел (второй проход) |
 
 ### Проверки второго прохода (2026-12-21, локально)

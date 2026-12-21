@@ -3,7 +3,7 @@ type: docs
 created: 2026-12-05 07:51:39 (1796457099)
 due: 
 started: 2026-12-21 07:50:44 UTC (1797839444)
-completed: 
+completed: 2026-12-21 08:48:49 UTC (1797842929)
 cancelled: 
 value: V3
 complexity: C3
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/research-coding-agents-batch
-pr: 
-status: review
+pr: https://github.com/prikotov/task-orchestrator/pull/605
+status: done
 ---
 
 # TASK-research-fx-coding-agent: Ресёрч: fx (Vercel Labs) — CLI coding agent на Zig
@@ -136,3 +136,4 @@ make md-links validate-todo validate-language
 | 2026-12-21 08:04:11 (1797840251) | Аналитик Шерлок (pi@glm-5.3-flash~high) | Исследование выполнено по fx v0.0.21 (снапшот 2026-12-21; от постановки v0.0.18 вышли 0.0.19–0.0.21). Вердикт CLI: ✅ Подходит (8/10, 27/30) — К6 ✅ (`--json` + `--stream-events` JSONL + `--no-save` + `--timeout` + ACP; проверено в песочнице без ключей вплоть до структурированного JSON-отказа `MissingCredentials`), К1 ⚠️ (замена `--system` есть, append-флага нет; append — только профили/ACP, профили не работают с `fx ask`). SDK-профиль libfx: 8/10 (нативный событийный стрим + durability уникально для трека, но 8 миграционных гайдов libfx за 8 релизов, WASM требует JSPI, AGENTS.md-слой не входит; для PHP-оркестратора нужен Node-sidecar). К5 проверен на реальном проекте (`fx doctor skills` просканировал `.agents/skills/`, правило симлинков воспроизведено). Отчёт: `docs/research/coding-agents/fx-comparison.md`; сводная таблица — fx #4 (25 исследований). |
 | 2026-12-21 15:25:29 (1797841529) | Аналитик Шерлок (pi@glm-5.3-flash~high) | Доработка по ревью 2026-12-21 (CHANGES REQUESTED, см. docs/agents/reports/code-reviewer-backend/2026-12-21_15-18_fx-coding-agent-research-review.md). R-1: примечания Части 1 приведены к именам агентов без позиций рейтинга (ZCode/dsh/OpenCode), дельта-ссылка dsh на «Детальные отчёты» сверена и сохранена. R-2: сноска `*` расширена до общего правила (SDK 9/10 у Deep Agents и DeepSeek Harness, 8/10 у fx/libfx, со ссылками); строка fx #25 в «Детальных отчётах» выровнена с `*`. N-1: счётчики §5.1/§5.3 пересчитаны на знаменатель 25 с fx (9 строк §5.1, включая устранение знаменателей 22/23, и 3 пункта §5.3). N-2/O-7: отчёт 15-05 — front matter описан фактически, validate-todo — 3 pre-existing предупреждения. N-3: пояснён счётчик doctor («0 ok» = проверка с предупреждением, не скиллы) + контрольный прогон с внутренним симлинком. N-4: Node-sidecar, `@earendil-works/pi-ai` + `--mode rpc`, release-notes. N-5/O-5: блок расхождений деклараций лендинга (размер ~6mb vs 7.91/17.55 МиБ, Safari 27+ vs Chrome/Edge, стек just-bash). N-6: атрибуция hot-reload/multi-repo (changelog 0.0.21) vs additional workspaces (docs). O-1 (устаревшие «21» в эпике) — вне этой задачи. Прогоны: todo-md validate, md-links, validate-todo, validate-language — зелёные. Отчёт о доработке: docs/agents/reports/system-analyst/2026-12-21_15-25_fx-coding-agent-review-fixes.md. |
 | 2026-12-21 15:36:33 (1797842193) | Аналитик Шерлок (pi@glm-5.3-flash~high) | Второй проход по верификационному ревью §9 отчёта 15-18 (R-3, N-7). R-3: deepseek-harness-comparison.md — из заголовка таблицы «Сравнение с ближайшими аналогами» убраны позиции рейтинга (`omp (#1) / Pi (#2) / Deep Agents (#4) / OpenCode (#5)` → имена без номеров; вариант R-1, устойчив к перенумерациям; актуальные позиции на момент правки — Deep Agents #5, OpenCode #6). Grep-развёртка по docs/research/coding-agents/ на старые позиции #4/#5/#6/#22 в контексте рейтинга: других сломанных ссылок нет (dsh :8/:268/:279 — «#22» это номер исследования трека и строка append-only таблицы «Детальные отчёты», валидно; «omp #1» в :249 актуален; summary/fx-comparison чисты). Сопутствующая правка того же класса: в :249 убран позиционный квантификатор «кандидат в топ-5» (после вставки fx «выше OpenCode» = #6, а не топ-5), содержательное сравнение «выше OpenCode» сохранено. N-7: счётчики правок в записи 15:25 исправлены на фактические — 9 строк §5.1, 3 пункта §5.3 (в fix-отчёте 15-25 числа были верны с первого прохода). Прогоны: todo-md validate, md-links, validate-language — зелёные. Отчёт: docs/agents/reports/system-analyst/2026-12-21_15-25_fx-coding-agent-review-fixes.md (раздел «Второй проход»). |
+| 2026-12-21 | Тимлид Алекс (pi) | Ревью и верификация — APPROVE (§10 отчёта code-reviewer-backend 2026-12-21_15-18); замечания R-1…R-3 и N-1…N-7 закрыты. Задача переведена в `done`, перенесена в `todo/done/`, PR: https://github.com/prikotov/task-orchestrator/pull/605. |

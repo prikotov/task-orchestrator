@@ -48,7 +48,7 @@ fx исследован по 10 критериям CLI-трека. **Верди�
 |------|-----------|
 | `docs/research/coding-agents/fx-comparison.md` | создан (отчёт по 10 критериям, SDK-профиль libfx, сравнение с Pi) |
 | `docs/research/coding-agents-summary.md` | fx #4 (27/30, ✅ 8/10), перенумерация 5–25, детальные таблицы К1–К10, приложения, счётчики 21/25 |
-| `todo/TASK-research-fx-coding-agent.todo.md` | чекбоксы Must/Should/Plan/DoD, Change History; front matter: `started` (заполнен), `assignee` (заполнен), `branch` (`task/research-coding-agents-batch`), `status` (`todo` → `review`) |
+| `todo/done/TASK-research-fx-coding-agent.todo.md` | чекбоксы Must/Should/Plan/DoD, Change History; front matter: `started` (заполнен), `assignee` (заполнен), `branch` (`task/research-coding-agents-batch`), `status` (`todo` → `review`) |
 | `todo/EPIC-research-coding-agents-comparison.todo.md` | чекбокс этапа 1n, Change History |
 
 ## Проверки

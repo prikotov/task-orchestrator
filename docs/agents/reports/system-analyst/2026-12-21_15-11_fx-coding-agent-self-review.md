@@ -2,7 +2,7 @@
 
 **Роль:** Аналитик (Шерлок)
 **Дата:** 2026-12-21
-**Объект:** черновик ветки `task/research-coding-agents-batch` (без коммитов): `docs/research/coding-agents/fx-comparison.md`, `docs/research/coding-agents-summary.md`, `docs/agents/reports/system-analyst/2026-12-21_15-05_fx-coding-agent-research.md`, `todo/TASK-research-fx-coding-agent.todo.md`, `todo/EPIC-research-coding-agents-comparison.todo.md`
+**Объект:** черновик ветки `task/research-coding-agents-batch` (без коммитов): `docs/research/coding-agents/fx-comparison.md`, `docs/research/coding-agents-summary.md`, `docs/agents/reports/system-analyst/2026-12-21_15-05_fx-coding-agent-research.md`, `todo/done/TASK-research-fx-coding-agent.todo.md`, `todo/EPIC-research-coding-agents-comparison.todo.md`
 **Задача:** TASK-research-fx-coding-agent (самопроверка исполнителя до передачи на review)
 
 ---
@@ -55,7 +55,7 @@
 | `docs/research/coding-agents/fx-comparison.md` | единицы МБ/МиБ; Chrome/Edge; «миграционных гайдов» |
 | `docs/research/coding-agents-summary.md` | примечание tie-break fx/Deep Agents |
 | `todo/EPIC-research-coding-agents-comparison.todo.md` | формулировка «миграционных гайдов»; хвостовая `\|` |
-| `todo/TASK-research-fx-coding-agent.todo.md` | формулировка «миграционных гайдов» в Change History |
+| `todo/done/TASK-research-fx-coding-agent.todo.md` | формулировка «миграционных гайдов» в Change History |
 | `docs/agents/reports/system-analyst/2026-12-21_15-05_fx-coding-agent-research.md` | формулировка «миграционных гайдов» в находке 4 |
 
 Git-коммиты не выполнялись (по инструкции владельца).

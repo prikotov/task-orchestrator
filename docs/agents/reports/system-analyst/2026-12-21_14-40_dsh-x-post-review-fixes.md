@@ -2,7 +2,7 @@
 
 **Роль:** Аналитик Шерлок (system analyst)
 **Дата:** 2026-12-21
-**Объект:** набор правок TASK-research-dsh-x-post в ветке `task/research-coding-agents-batch` (незакоммиченный, коммитов и PR нет): `docs/research/coding-agents/deepseek-harness-comparison.md`, `docs/research/coding-agents-summary.md`, `docs/agents/reports/system-analyst/2026-12-21_14-19_dsh-x-post-super-agent-article-delta.md`, `todo/TASK-research-dsh-x-post.todo.md`
+**Объект:** набор правок TASK-research-dsh-x-post в ветке `task/research-coding-agents-batch` (незакоммиченный, коммитов и PR нет): `docs/research/coding-agents/deepseek-harness-comparison.md`, `docs/research/coding-agents-summary.md`, `docs/agents/reports/system-analyst/2026-12-21_14-19_dsh-x-post-super-agent-article-delta.md`, `todo/done/TASK-research-dsh-x-post.todo.md`
 **Задача:** TASK-research-dsh-x-post
 **Основание:** ревью Ревьювера Бэка Пуаро `docs/agents/reports/code-reviewer-backend/2026-12-21_14-35_dsh-x-post-research-review.md` (вердикт CHANGES REQUESTED: R-1, N-1…N-4, O-1…O-6)
 
@@ -52,7 +52,7 @@
 | `docs/research/coding-agents/deepseek-harness-comparison.md` | R-1: маркер историчности в «Сводке» + маркер-цитата у «Вердикта» |
 | `docs/research/coding-agents-summary.md` | N-2: «строка #22 таблицы «Детальные отчёты»» |
 | `docs/agents/reports/system-analyst/2026-12-21_14-19_dsh-x-post-super-agent-article-delta.md` | N-3 (два места), N-4, O-3 (сверяющая фраза в §4) |
-| `todo/TASK-research-dsh-x-post.todo.md` | N-1 (6 чекбоксов §3), Change History: решение тимлида по O-6 + запись о доработке |
+| `todo/done/TASK-research-dsh-x-post.todo.md` | N-1 (6 чекбоксов §3), Change History: решение тимлида по O-6 + запись о доработке |
 | `docs/agents/reports/system-analyst/2026-12-21_14-40_dsh-x-post-review-fixes.md` | настоящий fix-отчёт (новый) |
 
 ## 5. Проверки
@@ -95,7 +95,7 @@ PHPUnit/Psalm не требуются: изменения только в `docs/
 | `docs/research/coding-agents/deepseek-harness-comparison.md` | R-2: два уточнения (`:240`, `:246`) |
 | `docs/agents/reports/system-analyst/2026-12-21_14-19_dsh-x-post-super-agent-article-delta.md` | O-7: формулировка «Объём» в §3 |
 | `docs/agents/reports/system-analyst/2026-12-21_14-40_dsh-x-post-review-fixes.md` | настоящий раздел §7 (второй проход) |
-| `todo/TASK-research-dsh-x-post.todo.md` | Change History: запись о втором проходе |
+| `todo/done/TASK-research-dsh-x-post.todo.md` | Change History: запись о втором проходе |
 
 ### Проверки второго прохода
 

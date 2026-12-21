@@ -3,7 +3,7 @@ type: docs
 created: 2026-11-08 12:55:53 (1794142553)
 due: 
 started: 2026-12-21 07:12:24 UTC (1797837144)
-completed: 
+completed: 2026-12-21 08:48:48 UTC (1797842928)
 cancelled: 
 value: V3
 complexity: C2
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/research-coding-agents-batch
-pr: 
-status: review
+pr: https://github.com/prikotov/task-orchestrator/pull/605
+status: done
 ---
 
 # TASK-research-dsh-x-post: X-пост @DeepSeekHarness «Exploring Super-agent Design» — дельта продукта dsh
@@ -126,3 +126,4 @@ php vendor/bin/todo-md validate TASK-research-dsh-x-post
 | 2026-12-21 | Тимлид Алекс (pi) | Решение по O-6 ревью (2026-12-21_14-35): нумерация критериев в §3 постановки («К2 JSONL stdout», «К10 стабильность/preview») сохраняется без правки; утверждена трактовка по методологии comparison-отчёта — JSONL stdout = К6 («Запуск как сабагент»), preview — качественный фактор итоговой оценки без балла (К10 — «Лицензия», MIT). Оформлено как осознанное отступление; формулировки §3 и строка этапа 1m эпика не переписываются. |
 | 2026-12-21 | Аналитик Шерлок (pi@glm-5.3-flash~high) | Доработка по ревью (2026-12-21_14-35): R-1 — маркер историчности в «Сводке» и у блока «Вердикт» deepseek-harness-comparison.md (сам вердикт не менялся); N-1 — отмечены чекбоксы Must/Should Have §3 (Won't Have оставлен `- [ ]`); N-2 — «строка #22 реестра» → «строка #22 таблицы «Детальные отчёты»» в coding-agents-summary.md; N-3/N-4 — счётчики в отчёте 14-19 (13 media-вложений; 15 перечисленных имён + „and others“); O-3 — сверяющая фраза (фоновые jobs с `dsh-v0.1.7-rc.1` 2026-09-23 vs «not yet enabled by default» — противоречия нет). Решение тимлида по O-6 — строкой выше. Fix-отчёт: `docs/agents/reports/system-analyst/2026-12-21_14-40_dsh-x-post-review-fixes.md`. Проверки: todo-md validate ✓, md-links ✓, validate-language ✓. Git-коммиты/пуш не выполнялись, status/pr не менялись. |
 | 2026-12-21 | Аналитик Шерлок (pi@glm-5.3-flash~high) | Второй проход по верификационному ревью (2026-12-21_14-35, §9): R-2 закрыт дословно по §9.2 — deepseek-harness-comparison.md, таблица «Сравнение с ближайшими аналогами», строка «Стабильность» (`:240`): «0 релизов» → «0 стабильных релизов (50 prerelease с 2026-08-17)»; «Риски и рекомендации» п. 1 (`:246`): «до первого тегированного релиза» → «до первого стабильного (не-prerelease) релиза». Соседние самодостаточные места (`:21`, `:174`, `:270`) не тронуты. O-7 выполнен: отчёт 14-19, §3 «Объём» — «143 блока статьи, из них 14 atomic (13 media-вложений)» (снято удвоение media). Fix-отчёт 14-40 дополнен разделом §7 «Второй проход». Git-коммиты/пуш не выполнялись, status/pr не менялись. Проверки: todo-md validate ✓ (0/0), md-links ✓, validate-language ✓. |
+| 2026-12-21 | Тимлид Алекс (pi) | Верификационное ревью — APPROVE (§10 отчёта code-reviewer-backend 2026-12-21_14-35); замечания R-1/R-2 и N-1…N-4 закрыты. Задача переведена в `done`, перенесена в `todo/done/`, PR: https://github.com/prikotov/task-orchestrator/pull/605. |
