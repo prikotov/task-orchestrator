@@ -2,7 +2,7 @@
 
 **Роль:** Аналитик Шерлок (system_analyst)
 **Дата:** 2026-12-21
-**Объект:** `docs/research/dsh-dev-platform/brainstorm-protocol.md`, `docs/research/dsh-dev-platform/feasibility.md`, `todo/TASK-research-dsh-dev-platform.todo.md`; вход — сессия `var/sessions/brainstorm/2026-12-21_11-50-29`
+**Объект:** `docs/research/dsh-dev-platform/brainstorm-protocol.md`, `docs/research/dsh-dev-platform/feasibility.md`, `todo/done/TASK-research-dsh-dev-platform.todo.md`; вход — сессия `var/sessions/brainstorm/2026-12-21_11-50-29`
 **Задача:** TASK-research-dsh-dev-platform
 
 ---
@@ -13,7 +13,7 @@
 
 **Шаг 4 — feasibility-отчёт.** Создан `docs/research/dsh-dev-platform/feasibility.md`: контекст/вход; плюсы/минусы трёх альтернатив (а/б/в) с разделением фактов и оценок сессии; разбор переносимости dsh-trading (11 элементов + жёсткое ограничение PolyForm NC — код не копировать); таблица рисков и мер (9 позиций из решений 1–8); стоимость/сроки (фон 1,5 дня, зонд +1 → 2,5 дня до гейта, окно гейта 3/10–14 дней, за гейтом ядро 2–3 дня, доска 5–8 дней) и матрица цены веток A/B; вердикт и явная рекомендация владельцу.
 
-**Шаг 5 — задача.** `todo/TASK-research-dsh-dev-platform.todo.md`: отмечены Must Have (5/5), Should Have (2/2), План (5/5), DoD (6/6); Won't Have не отмечался; front matter: lifecycle-поля (`started`/`assignee`/`branch`) проставлены при старте задачи, `status` переведён в `review` при сдаче; в Change History добавлена запись о шагах 1–5 и отчётах.
+**Шаг 5 — задача.** `todo/done/TASK-research-dsh-dev-platform.todo.md`: отмечены Must Have (5/5), Should Have (2/2), План (5/5), DoD (6/6); Won't Have не отмечался; front matter: lifecycle-поля (`started`/`assignee`/`branch`) проставлены при старте задачи, `status` переведён в `review` при сдаче; в Change History добавлена запись о шагах 1–5 и отчётах.
 
 ## 2. Ключевой результат — вердикт
 
@@ -49,5 +49,5 @@
 
 - `docs/research/dsh-dev-platform/brainstorm-protocol.md` — заменён (232 строки: 190 строк синтеза, из них 6 точечно отредактированы по ревью, + разделитель и журнал сессии с перечнем правок, 42 строки)
 - `docs/research/dsh-dev-platform/feasibility.md` — создан
-- `todo/TASK-research-dsh-dev-platform.todo.md` — чек-листы и Change History обновлены
+- `todo/done/TASK-research-dsh-dev-platform.todo.md` — чек-листы и Change History обновлены
 - Сессия: `var/sessions/brainstorm/2026-12-21_11-50-29/` (`result.md`, `audit.jsonl`)

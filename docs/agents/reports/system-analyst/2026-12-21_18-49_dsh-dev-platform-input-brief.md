@@ -38,7 +38,7 @@
 ## 4. Вне границ (сознательно не сделано)
 
 - Brainstorm-сессия (Шаг 2) и feasibility-отчёт (Шаг 4) — следующие шаги задачи.
-- Файл задачи (`todo/TASK-research-dsh-dev-platform.todo.md`) не менялся: front matter не трогал. Предсуществующая незакоммиченная модификация front matter (started 11:42:58 UTC, assignee, branch, status in_progress — проставлены при старте задачи до моей сессии) осталась как есть — о ней доложено владельцу.
+- Файл задачи (`todo/done/TASK-research-dsh-dev-platform.todo.md`) не менялся: front matter не трогал. Предсуществующая незакоммиченная модификация front matter (started 11:42:58 UTC, assignee, branch, status in_progress — проставлены при старте задачи до моей сессии) осталась как есть — о ней доложено владельцу.
 - Ничего не коммитилось и не пушилось (по прямому требованию).
 
 ## 5. Проверки

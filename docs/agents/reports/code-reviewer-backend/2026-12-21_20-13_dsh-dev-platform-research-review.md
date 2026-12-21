@@ -2,7 +2,7 @@
 
 **Роль:** Ревьювер Бэка Пуаро (code_reviewer_backend)
 **Дата:** 2026-12-21
-**Объект:** ветка `task/research-dsh-dev-platform` (рабочее дерево): `docs/research/dsh-dev-platform/` (`input-brief.md`, `brainstorm-protocol.md`, `feasibility.md`), сессия `var/sessions/brainstorm/2026-12-21_11-50-29/`, `todo/TASK-research-dsh-dev-platform.todo.md`, 6 agent-отчётов (`docs/agents/reports/system-analyst/`, `docs/agents/reports/system-architect/`)
+**Объект:** ветка `task/research-dsh-dev-platform` (рабочее дерево): `docs/research/dsh-dev-platform/` (`input-brief.md`, `brainstorm-protocol.md`, `feasibility.md`), сессия `var/sessions/brainstorm/2026-12-21_11-50-29/`, `todo/done/TASK-research-dsh-dev-platform.todo.md`, 6 agent-отчётов (`docs/agents/reports/system-analyst/`, `docs/agents/reports/system-architect/`)
 **Задача:** TASK-research-dsh-dev-platform
 
 ---
@@ -45,7 +45,7 @@
 | Референс dsh-trading разобран с выводами о переносимости | `feasibility.md:82–94` — 10 строк переносимости (роли, скиллы, approval gate, журналы, панели, коннекторы, Web UI, Cordis, desktop, гейты) + жёсткое ограничение лицензии | ✅ |
 | Рекомендация владельцу сформулирована явно (эпик + scope / закрыть) | `feasibility.md:154–160` — 4 пункта: эпик не создавать сейчас; ветка A → инструментальный эпик (фон 1,5 дня + зонд 1 день); после гейта → эпик ядра 2–3 дня; развилка A/B, вопрос №9, виза боли №2 — за владельцем | ✅ |
 | Проверки документации пройдены | §12: 4 из 4 зелёные | ✅ |
-| `todo-md validate` — зелёный | `✓ todo/TASK-research-dsh-dev-platform.todo.md` | ✅ |
+| `todo-md validate` — зелёный | `✓ todo/done/TASK-research-dsh-dev-platform.todo.md` | ✅ |
 
 ### 3.2. MoSCoW и план
 
@@ -173,7 +173,7 @@ $ diff  → единственное расхождение: 190c190 (отсут
 - `:49` — «**Порог снят автором в раунде 15**»; решение 6 (`:136–142`) — закат **никогда автоматически**, только явным словом человека;
 - второй отчёт того же автора (`…20-10_dsh-round-fifteen-gate-defense.md:10`) прямо назван «Автозакат — порог «<2/нед ×2» **снят**».
 
-**Почему блокирую.** В репозиторий в одном PR попадают два взаимоисключающих набора критериев гейта — с одинаковым уровнем «каноничности» (оба лежат в `docs/agents/reports/`, оба написаны одной ролью, оба без маркера). Задача в Change History (`todo/TASK-research-dsh-dev-platform.todo.md:147`) ссылается на эти отчёты как на источник — то есть они получают статус доказательной базы. Прецедент проекта: устаревшее утверждение, противоречащее новому разделу того же PR, в прошлых ревью этого трека блокировалось ([dsh-x-post-review](2026-12-21_14-35_dsh-x-post-research-review.md) R-1/R-2, [fx-review](2026-12-21_15-18_fx-coding-agent-research-review.md) R-1), а не помечалось нитом.
+**Почему блокирую.** В репозиторий в одном PR попадают два взаимоисключающих набора критериев гейта — с одинаковым уровнем «каноничности» (оба лежат в `docs/agents/reports/`, оба написаны одной ролью, оба без маркера). Задача в Change History (`todo/done/TASK-research-dsh-dev-platform.todo.md:147`) ссылается на эти отчёты как на источник — то есть они получают статус доказательной базы. Прецедент проекта: устаревшее утверждение, противоречащее новому разделу того же PR, в прошлых ревью этого трека блокировалось ([dsh-x-post-review](2026-12-21_14-35_dsh-x-post-research-review.md) R-1/R-2, [fx-review](2026-12-21_15-18_fx-coding-agent-research-review.md) R-1), а не помечалось нитом.
 
 **Цена последствия.** Агент, которому поручат «реализовать гейт из протокола», найдёт в соседнем отчёте автозакат по счётчику и порог «1 запрос → строим» и воспроизведёт ровно ту конструкцию, которую сессия признала «консенсусной индульгенцией»: автозакат по счётчику снят автором (решение 6, `brainstorm-protocol.md:140`). Правка — не ресёрч.
 
@@ -239,9 +239,9 @@ $ diff  → единственное расхождение: 190c190 (отсут
 
 ### N-10. Отчёт `…12-50_dsh-dev-platform-feasibility.md:16` — «front matter не менялся» не соответствует рабочему дереву
 
-`git diff todo/TASK-research-dsh-dev-platform.todo.md` показывает в front matter: `started` (пусто → `2026-12-21 11:42:58 UTC`), `assignee` (пусто → `Аналитик Шерлок (pi@glm-5.3-flash~high)`), `branch` (пусто → `task/research-dsh-dev-platform`), **`status: todo` → `status: review`**. Первые три исполнитель честно описал как предсуществующие (это указано в отчёте `…18-49…:§4`), а `status: review` появился позже — но фраза «front matter не менялся» стоит в разделе о завершении шагов, рядом с Change History записью на 12:50:08 UTC. Достаточно уточнить: «front matter: lifecycle-поля проставлены при старте задачи; `status` переведён в `review` при сдаче».
+`git diff todo/done/TASK-research-dsh-dev-platform.todo.md` показывает в front matter: `started` (пусто → `2026-12-21 11:42:58 UTC`), `assignee` (пусто → `Аналитик Шерлок (pi@glm-5.3-flash~high)`), `branch` (пусто → `task/research-dsh-dev-platform`), **`status: todo` → `status: review`**. Первые три исполнитель честно описал как предсуществующие (это указано в отчёте `…18-49…:§4`), а `status: review` появился позже — но фраза «front matter не менялся» стоит в разделе о завершении шагов, рядом с Change History записью на 12:50:08 UTC. Достаточно уточнить: «front matter: lifecycle-поля проставлены при старте задачи; `status` переведён в `review` при сдаче».
 
-### N-11. `todo/TASK-research-dsh-dev-platform.todo.md:147` — Change History: нумерация, опечатка и неполный перечень отчётов
+### N-11. `todo/done/TASK-research-dsh-dev-platform.todo.md:147` — Change History: нумерация, опечатка и неполный перечень отчётов
 
 1. «**Шаги 1–4 выполнены**» — в плане задачи 5 шагов; шаг 5 (agent-report + `make md-links validate-todo validate-language`) фактически выполнен и упомянут отдельной фразой, но вне перечня. Ожидается «Шаги 1–5».
 2. «протокол `brainstorm-protocol.md` **заменён сырого CLI-отчёта** на синтез фасилитатора» — нарушение согласования (в отчёте `…12-50…:12` та же фраза построена верно: «заменён: сырой CLI-отчёт … → полный протокол»).
@@ -296,7 +296,7 @@ $ diff  → единственное расхождение: 190c190 (отсут
 
 | Команда | Результат | Комментарий |
 |---|---|---|
-| `php vendor/bin/todo-md validate TASK-research-dsh-dev-platform` | `✓ todo/TASK-research-dsh-dev-platform.todo.md` — 1 файл, 0 ошибок, 0 предупреждений | зелёный |
+| `php vendor/bin/todo-md validate TASK-research-dsh-dev-platform` | `✓ todo/done/TASK-research-dsh-dev-platform.todo.md` — 1 файл, 0 ошибок, 0 предупреждений | зелёный |
 | `make md-links` | 627 markdown-файлов, «All internal links valid», «All checks passed» | зелёный (включая 3 новых research-документа, 6 отчётов и этот отчёт) |
 | `make validate-todo` | 5 файлов: 0 ошибок, **1 предупреждение** — `todo/EPIC-research-agent-frameworks-comparison.todo.md`: `assignee` пуст при `status: in_progress` | наша задача ✅; предупреждение — предсуществующее, к этому PR не относится |
 | `make validate-language` | warning mode, 20 файлов превышают порог — все в `docs/releases/**`, ни один из файлов этой задачи (`grep` по `dsh-dev-platform`, `dsh-round`, `TASK-research-dsh` — пусто) | новых срабатываний нет |
@@ -355,7 +355,7 @@ $ diff  → единственное расхождение: 190c190 (отсут
 | `docs/agents/reports/system-analyst/2026-12-21_20-10_dsh-round-fifteen-gate-defense.md` | untracked | — |
 | `docs/agents/reports/system-architect/2026-12-21_19-11_dsh-round-nine-evidence-review.md` | untracked | — |
 | `docs/agents/reports/system-architect/2026-12-21_19-33_dsh-round-seventeen-position.md` | untracked | — |
-| `todo/TASK-research-dsh-dev-platform.todo.md` | modified (front matter + чек-листы + Change History) | 147+ |
+| `todo/done/TASK-research-dsh-dev-platform.todo.md` | modified (front matter + чек-листы + Change History) | 147+ |
 | `var/sessions/brainstorm/2026-12-21_11-50-29/` | gitignored (`/var/`) | 41 шаг, `audit.jsonl` 84 строки |
 
 Ревью проводилось статически: реализация задачи не изменялась, коммиты/пуши не выполнялись, статус задачи и её чек-листы не переписывались.
@@ -376,7 +376,7 @@ $ diff  → единственное расхождение: 190c190 (отсут
 | Тела отчётов-снапшотов (R-1: «не переписывать») | Baseline отсутствует (файлы untracked, копий нет) → проверка косвенная, но жёсткая: смещение строк, процитированных в §8, должно быть **равномерным** (§17.3, R-1) |
 | Имена файлов | `stat %w` (время рождения) против `HH-MM` в имени — по всем 8 отчётам PR (§17.6) |
 | Цифры и метрики | Пересчёт по дереву (`ls`, `wc`, `grep`) и по `bin/console list`; сверка протокол↔feasibility↔брифинг↔отчёты |
-| Change History / front matter | `git diff todo/TASK-research-dsh-dev-platform.todo.md` целиком; эпохи записей сверены с полем `started` |
+| Change History / front matter | `git diff todo/done/TASK-research-dsh-dev-platform.todo.md` целиком; эпохи записей сверены с полем `started` |
 | Рендеринг | `pandoc -f gfm -t html` на спорном фрагменте протокола (§17.9, N-14) |
 | Проверки | `php vendor/bin/todo-md validate`, `make md-links`, `make validate-todo`, `make validate-language` (§17.10) |
 | Секреты | Регулярные выражения по 9 классам по **всем 12 файлам** PR-скоупа (§17.8) |

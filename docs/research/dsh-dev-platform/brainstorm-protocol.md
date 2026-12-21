@@ -1,6 +1,6 @@
 # Протокол brainstorm-сессии: платформа разработки на базе dsh
 
-**Дата:** 2026-12-21 · **Сессия:** `var/sessions/brainstorm/2026-12-21_11-50-29` · **Раундов:** 20 раундов спора + финальный синтез · **Задача:** [TASK-research-dsh-dev-platform](../../../todo/TASK-research-dsh-dev-platform.todo.md)
+**Дата:** 2026-12-21 · **Сессия:** `var/sessions/brainstorm/2026-12-21_11-50-29` · **Раундов:** 20 раундов спора + финальный синтез · **Задача:** [TASK-research-dsh-dev-platform](../../../todo/done/TASK-research-dsh-dev-platform.todo.md)
 **Входной брифинг:** [input-brief.md](input-brief.md) (снапшот внешних данных 2026-12-21, прочитан участниками до выступлений)
 
 ---

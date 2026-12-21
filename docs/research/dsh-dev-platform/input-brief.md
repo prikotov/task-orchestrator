@@ -1,7 +1,7 @@
 # Платформа разработки на базе dsh — входной брифинг для brainstorm-сессии
 
 **Дата:** 2026-12-21 (снапшот внешних данных: 2026-12-21 ~11:40–11:47 UTC, GitHub REST API + npm registry + raw.githubusercontent)
-**Задача:** [TASK-research-dsh-dev-platform](../../../todo/TASK-research-dsh-dev-platform.todo.md) — Шаг 1 плана (сбор входа); brainstorm-протокол и feasibility-отчёт — следующие шаги
+**Задача:** [TASK-research-dsh-dev-platform](../../../todo/done/TASK-research-dsh-dev-platform.todo.md) — Шаг 1 плана (сбор входа); brainstorm-протокол и feasibility-отчёт — следующие шаги
 **Автор:** Аналитик Шерлок
 **Назначение:** входной документ для участников штурма. Читается до сессии. Вердикты здесь нет — только факты, переносимость паттерна и открытые вопросы.
 
@@ -179,7 +179,7 @@
 
 - [deepseek-harness-comparison.md](../coding-agents/deepseek-harness-comparison.md) — ресерч #22 с дельтой 2026-12-21; строка #22 [coding-agents-summary.md](../coding-agents-summary.md)
 - [Дельта-отчёт X-поста](../../agents/reports/system-analyst/2026-12-21_14-19_dsh-x-post-super-agent-article-delta.md) — фиксация статьи и продуктовой дельты
-- [TASK-research-dsh-dev-platform](../../../todo/TASK-research-dsh-dev-platform.todo.md) — постановка задачи и тема штурма
+- [TASK-research-dsh-dev-platform](../../../todo/done/TASK-research-dsh-dev-platform.todo.md) — постановка задачи и тема штурма
 - [architecture.md](../../guide/architecture.md), [AGENTS.md](../../../AGENTS.md), `config/chains.yaml`, [todo/AGENTS.md](../../../todo/AGENTS.md) — наша экосистема
 - `var/log/audit.jsonl` — метрики сессий (пример brainstorm 2026-04-18)
 

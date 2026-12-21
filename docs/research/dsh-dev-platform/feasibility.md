@@ -194,7 +194,7 @@
 - [brainstorm-protocol.md](brainstorm-protocol.md) — протокол сессии (решения 1–8, план #1–13, журнал сессии); сессия `var/sessions/brainstorm/2026-12-21_11-50-29/` (audit.jsonl в каталоге сессии)
 - [deepseek-harness-comparison.md](../coding-agents/deepseek-harness-comparison.md) — ресерч #22 с дельтой 2026-12-21; строка #22 [coding-agents-summary.md](../coding-agents-summary.md)
 - [Дельта-отчёт X-поста dsh](../../agents/reports/system-analyst/2026-12-21_14-19_dsh-x-post-super-agent-article-delta.md) — курс вендора на Super-agent
-- [TASK-research-dsh-dev-platform](../../../todo/TASK-research-dsh-dev-platform.todo.md) — постановка задачи; [architecture.md](../../guide/architecture.md) — наш стек
+- [TASK-research-dsh-dev-platform](../../../todo/done/TASK-research-dsh-dev-platform.todo.md) — постановка задачи; [architecture.md](../../guide/architecture.md) — наш стек
 
 **Внешние (проверены живыми запросами 2026-12-21):**
 
