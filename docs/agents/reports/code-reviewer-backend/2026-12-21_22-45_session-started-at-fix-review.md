@@ -2,7 +2,7 @@
 
 **Роль:** Ревьювер Бэка Пуаро
 **Дата:** 2026-12-21
-**Объект:** `src/Module/DynamicLoop/Infrastructure/Service/ChainSessionWriter.php` (незакоммиченный diff), `tests/Unit/Infrastructure/Service/Chain/ChainSessionWriterStartedAtTest.php` (новый файл), `todo/TASK-fix-session-started-at.todo.md`
+**Объект:** `src/Module/DynamicLoop/Infrastructure/Service/ChainSessionWriter.php` (незакоммиченный diff), `tests/Unit/Infrastructure/Service/Chain/ChainSessionWriterStartedAtTest.php` (новый файл), `todo/done/TASK-fix-session-started-at.todo.md`
 **Задача:** TASK-fix-session-started-at
 
 ---

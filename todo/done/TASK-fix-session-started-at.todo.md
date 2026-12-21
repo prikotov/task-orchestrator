@@ -3,7 +3,7 @@ type: fix
 created: 2026-12-21 14:58:06 (1797865086)
 due: 
 started: 2026-12-21 14:58:25 UTC (1797865105)
-completed: 
+completed: 2026-12-21 16:04:18 UTC (1797869058)
 cancelled: 
 value: V2
 complexity: C1
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/fix-session-started-at
-pr: 
-status: review
+pr: https://github.com/prikotov/task-orchestrator/pull/608
+status: done
 ---
 
 # TASK-fix-session-started-at: session.json started_at сохраняет время старта сессии
@@ -90,3 +90,4 @@ php vendor/bin/todo-md validate TASK-fix-session-started-at
 | 2026-12-21 14:58:06 (1797865086) | Тимлид Алекс (pi) | Создание задачи |
 | 2026-12-21 15:16:46 (1797866206) | Бэкендер Левша (pi@glm-5.3-flash~high) | Реализация: `ChainSessionWriter` — свойство `sessionStartedAt`, фиксация в `startSession()`, восстановление с fallback в `resumeSession()`, `writeSessionJson()` пишет `started_at` из состояния и свежий `updated_at`. Новый тест `ChainSessionWriterStartedAtTest` (7 сценариев). `make check` зелёный (phpstan, deptrac, psalm, phpmd, phpcs, md-links, validate-todo/roles/language, PHPUnit 2199 tests / 2 средовых skip). |
 | 2026-12-21 15:57:25 (1797868645) | Бэкендер Левша (pi@glm-5.3-flash~high) | Закрытие рекомендаций ревью (APPROVE, отчёт `docs/agents/reports/code-reviewer-backend/2026-12-21_22-45_session-started-at-fix-review.md`): R-1 — константа `TIMESTAMP_FORMAT` вместо 6 копий литерала формата; R-2 — гейт по `complexity` (маркер активной сессии) + защитная проверка инварианта пары через `?? throw`, инвариант задокументирован в docblock; R-3 — валидация `started_at` при resume через `DateTimeImmutable::createFromFormat()`, добавлены кейсы `'not-a-date'` и `null`; R-4 — `sleep(1)` заменён патчем `updated_at` на заведомо старое значение (тесты не зависят от wall clock); N-1 — инвариант `sessionStartedAt` дополнен в классовый docblock; N-2 — кейс JSON `null`. Каталог `tests/Unit/Infrastructure/Service/Chain/`: 181 tests / 749 assertions, 0.11 с (было 5.1 с). `vendor/bin/psalm` — без ошибок (180 предсуществующих info). `make check` зелёный (PHPUnit 2201 tests / 2 средовых skip). |
+| 2026-12-21 23:04:24 (1797869064) | Тимлид Алекс (pi) | Закрытие задачи: PR https://github.com/prikotov/task-orchestrator/pull/608, файл перенесён в todo/done/. |
