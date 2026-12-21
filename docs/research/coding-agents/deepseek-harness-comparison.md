@@ -4,6 +4,7 @@
 **Объект:** [`deepseek-ai/deepseek-harness`](https://github.com/deepseek-ai/deepseek-harness) — DeepSeek Harness (`dsh`), «Everything is a Plugin»
 **Snapshot:** commit [`47f9438`](https://github.com/deepseek-ai/deepseek-harness/tree/47f943859bef60e4160492346772ded9b24f765a) (master, 2026-08-13); npm `@deepseek-ai/dsh` [0.1.0-rc.6](https://www.npmjs.com/package/@deepseek-ai/dsh) (2026-08-10); PyPI `deepseek-harness-sdk` 0.1.0rc6
 **Задача:** [TASK-research-deepseek-harness](../../../todo/done/TASK-research-deepseek-harness.todo.md)
+**Дельта-обновление:** 2026-12-21 (TASK-research-dsh-x-post, эпик там же, этап 1m «Дельта-исследования») — X-статья «Exploring Super-agent Design» и состояние релизов; вердикт подтверждён без изменений, см. раздел «Обновление 2026-12-21» в конце документа
 **Эпик:** [EPIC-research-coding-agents-comparison](../../../todo/EPIC-research-coding-agents-comparison.todo.md) (стадия 1l, строка #22)
 
 ---
@@ -21,9 +22,11 @@
 
 Сильные стороны под наш сценарий (сабагент под роли команды): **эталонная реализация AGENTS.md (К4) и `.agents/skills/` (К5)** — ровно наш стек скиллов; первоклассный JSON-RPC SDK (TS+Python); встроенные субагент-провайдеры **codex / claude-code / acp / dsh-sdk** (обратная интеграция — dsh сам делегирует в Codex и Claude Code); LLM-адаптер на `@earendil-works/pi-ai` — **тот же каталог провайдеров, что у нашего baseline Pi**; полный контроль системного промпта через реестр `PromptSection` (`complete: true`), persona-плагин и `DSH_SYSTEM_PROMPT` в SDK-композиции.
 
-Слабые стороны: **developer preview без единого релиза** (задекларированы ломающие изменения, npm 0.1.0-rc.6); CLI headless печатает **plain text** — JSONL event stream в stdout нет; $-стоимость не считается (только токены); Web UI — единственная интерактивная поверхность (стабильного TUI нет).
+Слабые стороны: **developer preview без единого релиза** (задекларированы ломающие изменения, npm 0.1.0-rc.6) — *оценка на дату snapshot (2026-08-16); релизная дисциплина появилась с 2026-08-17: 50 prerelease-релизов, см. раздел «Обновление 2026-12-21»; все релизы — prerelease, preview-статус сохраняется*; CLI headless печатает **plain text** — JSONL event stream в stdout нет; $-стоимость не считается (только токены); Web UI — единственная интерактивная поверхность (стабильного TUI нет).
 
 **Вердикт: ⚠️ Частично подходит (7/10, 26/30); SDK — ✅ Подходит для программной интеграции (9/10).**
+
+> **Обновление 2026-12-21:** вердикт подтверждён без изменений (раздел «Обновление 2026-12-21» в конце документа). Оценки в этом разделе — исторические (snapshot 2026-08-13/16); тезис «без единого релиза» устарел: с 2026-08-17 действует релизная дисциплина — 50 prerelease-релизов, все релизы prerelease, preview-статус сохраняется.
 
 | # | Критерий | Оценка | Балл |
 |---|----------|--------|------|
@@ -52,6 +55,9 @@
 - [`docs/user/guide/providers.md`](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/providers.md) — настройки моделей, кастомные провайдеры
 - [`docs/user/guide/python-sdk.md`](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/python-sdk.md) — `DSH_SYSTEM_PROMPT`, `DeepSeekHarness.run()`
 - [`packages/subagent/subagent-codex/README.md`](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/subagent/subagent-codex/README.md), [`subagent-claude-code`](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/subagent/subagent-claude-code/README.md) — бриджи в Codex/Claude Code
+- [X-пост @DeepSeekHarness, status `2116857257245987236`](https://x.com/DeepSeekHarness/status/2116857257245987236) и [X-статья `2116829218935857152`](https://x.com/i/article/2116829218935857152) — «Exploring Super-agent Design» (дельта 2026-12-21; добыто через HTTPS-прокси, текст выверен по зеркалам FixTweet/VxTwitter)
+- [`deepseek-ai/dsh-superagent-prototype`](https://github.com/deepseek-ai/dsh-superagent-prototype) — исследовательский прототип Super-agent (дельта 2026-12-21)
+- [Releases `deepseek-ai/deepseek-harness`](https://github.com/deepseek-ai/deepseek-harness/releases), [npm `@deepseek-ai/dsh`](https://www.npmjs.com/package/@deepseek-ai/dsh), [PyPI `deepseek-harness-sdk`](https://pypi.org/project/deepseek-harness-sdk/) — состояния на 2026-12-21
 
 ---
 
@@ -222,7 +228,7 @@ print(result.final_response)
 
 ## Сравнение с ближайшими аналогами
 
-| | **dsh** | omp (#1) | Pi (#2) | Deep Agents (#4) | OpenCode (#5) |
+| | **dsh** | omp | Pi | Deep Agents | OpenCode |
 |---|---|---|---|---|---|
 | К1 замена промпта | ⚠️ patch/persona/env, без флага | ✅ | ✅ | ⚠️ | ✅ |
 | К4 AGENTS.md | ✅ +CLAUDE.md, +.local, бюджеты | ✅ | ✅ | ✅ | ✅ |
@@ -231,13 +237,57 @@ print(result.final_response)
 | К7 $ стоимость | ❌ токены ✅ | ✅ | ✅ | ✅ | ✅ |
 | К9 провайдеры | ✅ DeepSeek native + pi-ai каталог + custom | ✅ 40+ | ✅ 20+ (pi-ai) | ✅ BYO LLM | ✅ 75+ |
 | Субагенты наружу | ✅ codex/claude-code/acp | ✅ native | ✅ native | ✅ sub-agents | ✅ |
-| Стабильность | ❌ preview, 0 релизов | ✅ | ✅ | ✅ | ✅ |
+| Стабильность | ❌ preview, 0 стабильных релизов (50 prerelease с 2026-08-17) | ✅ | ✅ | ✅ | ✅ |
 
 Уникальное в выборке: пер-секционная сборка промпта с `complete`-семантикой; ранжированное многослойное discovery скиллов; continuable-фоновые субагенты; бриджи в сторонние CLI-агенты как субагент-провайдеры.
 
 ## Риски и рекомендации
 
-1. **Preview-статус — главный риск.** До первого тегированного релиза любое обновление может сломать композицию/протокол. Для продакшена — пинновать версии `@deepseek-ai/dsh`/`deepseek-harness-sdk` и snapshot-коммит.
+1. **Preview-статус — главный риск.** До первого стабильного (не-prerelease) релиза любое обновление может сломать композицию/протокол. Для продакшена — пинновать версии `@deepseek-ai/dsh`/`deepseek-harness-sdk` и snapshot-коммит.
 2. **Контракт `watch-subagent.sh`** (JSONL stdout) не выполняется — интеграция через Python SDK (наш раннер оборачивает `DeepSeekHarness.run()`), а не через CLI-пайп.
 3. **К7**: стоимость считать на нашей стороне по usage из JSONL-логов сессии.
-4. Рекомендация: **не менять текущий стек (omp #1 / Pi fallback)**; внести dsh в watch-list — после первого стабильного релиза пересмотреть вердикт (кандидат в топ-5, потенциально выше OpenCode: К3–К5/К8–К10 сильнее при равной сумме 26). Отдельный быстрый эксперимент: субагент-провайдеры `codex`/`claude-code` внутри dsh как альтернативный агрегатор для мультиагентных цепочек.
+4. Рекомендация: **не менять текущий стек (omp #1 / Pi fallback)**; внести dsh в watch-list — после первого стабильного релиза пересмотреть вердикт (потенциально выше OpenCode: К3–К5/К8–К10 сильнее при равной сумме 26). Отдельный быстрый эксперимент: субагент-провайдеры `codex`/`claude-code` внутри dsh как альтернативный агрегатор для мультиагентных цепочек.
+
+---
+
+## Обновление 2026-12-21 — дельта: X-статья «Exploring Super-agent Design» и состояние продукта
+
+**Триггер:** задача TASK-research-dsh-x-post (этап 1m «Дельта-исследования», evergreen). База сравнения — snapshot [`47f9438`](https://github.com/deepseek-ai/deepseek-harness/tree/47f943859bef60e4160492346772ded9b24f765a) (master, 2026-08-13). Полная фиксация содержимого поста (цитаты, структура всех 9 разделов, метрики) — в отчёте агента [2026-12-21_14-19_dsh-x-post-super-agent-article-delta.md](../../agents/reports/system-analyst/2026-12-21_14-19_dsh-x-post-super-agent-article-delta.md).
+
+### Пост и статья
+
+- **Пост:** [@DeepSeekHarness, status `2116857257245987236`](https://x.com/DeepSeekHarness/status/2116857257245987236), опубликован 2026-11-01 11:37:54 UTC. Тело поста — единственная ссылка `t.co/gwwIHtyCRQ` → [X-статья `2116829218935857152`](https://x.com/i/article/2116829218935857152) (это не ответ и не тред: `replyingTo = null`). Тред/цепочка ответов автора не обнаружены; pinned-посты аккаунта через публичное API недоступны (нужна авторизация X) — ограничение зафиксировано.
+- **Заголовок статьи:** «Exploring Super-agent Design: Towards a More Autonomous Agent System» (Super-agent, суперагент — постоянно онлайн агент, ведущий множество задач из единого контекста). Авторство: реализация и текст — Yujia Qiao, отзывы и обсуждения — команда DeepSeek Harness.
+- **Дисклеймеры статьи (дословно):** «The original article is in Chinese. This is a machine translation.», «This article discusses architectural ideas. It is not an introduction to existing features of DeepSeek Harness.», «Parts of the design in this article are implemented in dsh-superagent-prototype. This plugin is only a prototype for validating the technical approach, not an official DeepSeek product.»
+- **Суть:** архитектурный манифест, а не анонс релиза. Четыре характеристики Super-agent (Continuous / Productive / Proactive / Persistent), пять модулей: двухуровневая архитектура Router/Worker; событийные Trigger-и с двухступенчатой фильтрацией (Fast/Slow Path), подписками-сквозным проходом и Inline & Spill с Chain of Recall, спекулятивным исполнением; полнодуплексный асинхронный ReAct-цикл и многоканальность; разделение вычислений, состояния и сред исполнения (BYOM); внешний Watchdog. Предварительные эксперименты на синтетике: абляция (Super-agent p50 12,4 мин / p95 15,7 мин против single-session p95 29,5 мин; pass-through срезает ≈37% cache-read-токенов Router) и батчинг Router (1→40 Trigger/мин: амортизированное время решения 6,4→1,6 с). Единственное прямое указание на код в продукте: «DeepSeek Harness already implements this asynchronous task mechanism, but it is not yet enabled by default» (о фоновых задачах).
+- **Прототип:** [`deepseek-ai/dsh-superagent-prototype`](https://github.com/deepseek-ai/dsh-superagent-prototype) (создан 2026-10-31, MIT, 25,6k★ на 2026-12-21) — проактивный агент одного GitHub-репозитория как bundle для dsh (GitHub + опционально Feishu, веб-панель согласований); README прямо называет его research-прототипом, не идентичным внутренней версии.
+- **Метрики поста на 2026-12-21:** ≈13,8k лайков, ≈1,7k репостов, ≈0,5k ответов, ≈18,2k закладок, ≈3,4M просмотров; аккаунт @DeepSeekHarness — ≈93k подписчиков, био «Everything is a plugin.».
+
+### Продуктовая дельта 47f9438 → master (2026-12-21)
+
+| Показатель | Снапшот #22 (2026-08-13/16) | Дельта (2026-12-21) |
+|---|---|---|
+| GitHub Releases/теги | 0 («no releases») | 50 prerelease-релизов: первый [`dsh-v0.1.0-rc.7`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.1.0-rc.7) (2026-08-17), последний [`dsh-v0.3.0-rc.4`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.4) (2026-12-17) |
+| npm `@deepseek-ai/dsh` | 0.1.0-rc.6 (2026-08-10) | 0.3.0-rc.4 (2026-12-17), 55 версий, dist-tags `latest`/`next` |
+| PyPI `deepseek-harness-sdk` | 0.1.0rc6 | 0.3.0rc2 (2026-12-15) |
+| Коммиты 47f9438..master | — | ≥10 000 (ограничение compare API на отметке 10 000) |
+| ★ / forks | ≈116,8k / ≈11,4k | 298 077 / 37 564 |
+| README | developer preview, «THERE WILL BE COMPATIBILITY-BREAKING CHANGES» | без изменений (проверено 2026-12-21) |
+| Новые пакеты в `packages/` | — | `team` (первый коммит 2026-10-30, 72 коммита — AgentTeam; вышел в 0.2.2-rc.2 как «named, multi-level collaboration»), `connector` (≤2026-11-17, многоканальные источники; страница Connectors в 0.3.0) |
+| Ключевые фичи релизов | — | фоновые jobs с панелью и wake-сессиями; запланированные задачи (schedule); Session API подписок на журнал событий (0.2.2-alpha.2); resume сессий в TS/Python SDK; worktrees/Change requests; экспериментальный Auto review в headless (0.2.2-alpha.2); Computer Use/cua-mcp; Claude Code и Codex bundles в профилях headless/SDK/ACP (0.2.1) |
+
+Пакеты `spill`, `jobs`, `schedule`, `session-query` существовали уже на дату снапшота (есть коммиты до 2026-08-16) — модульная база статьи закладывалась до публикации; в ресерче #22 они не освещались, так как не касались 10 критериев.
+
+### Влияние на вердикт
+
+- **«Запуск как сабагент» (К6)** — без изменений: behavior-справочник `apps/cli` на master (проверено 2026-12-21) по-прежнему фиксирует «prints only the final text on stdout» для headless, JSON/JSONL-флагов вывода нет. JSONL остаётся форматом журнала сессии (плюс экспериментальный SQLite-бэкенд с JSONL по умолчанию); программный канал событий — SDK/API подписок, не stdout CLI.
+- **Preview-фактор** — статус качественно не изменён (README тот же, ломающие изменения в релизах продолжаются: удаление invariant-плагинов в 0.2.1-alpha.1, миграция `Session.create`, `session/wait` для кастомных runtime в 0.2.1-alpha.2, `engines.dsh`-политика совместимости). Положительная динамика: появилась релизная дисциплина — теги, release-ветки, changelog'и 50 prerelease-версий; пункт watch-list «после первого стабильного релиза» остаётся актуальным, все 50 релизов — prerelease.
+- **«Токены и стоимость» (К7)** — без изменений: расчёта стоимости в $ в релизах не появилось.
+- **SDK-поверхность** — подтверждена и расширена (resume, подписки на события, `permissionMode`), что консолидирует SDK-оценку 9/10; до 10/10 не поднимает (К7 и preview остаются).
+- **Статья** — на 10 критериев не влияет напрямую: Super-agent-архитектура не является поставляемой поверхностью dsh (прототип вынесен в отдельный репозиторий, асинхронные задачи «not yet enabled by default»).
+
+### Вывод
+
+**Вердикт без изменений: ⚠️ Частично подходит (7/10, 26/30; SDK ✅ 9/10).** Полный повторный ресерч не требуется: оценки по 10 критериям не изменились, дельта усиливает SDK-поверхность и добавляет экосистемный контекст (AgentTeam, connector-ы, прототип), не закрывая два удерживающих фактора (plain-text headless stdout; preview-статус). Пост — концепт-манифест вендора с исследовательским прототипом; для продуктового направления «платформа разработки на базе dsh» (референс dsh-trading) он является прямым подтверждением курса вендора — кросс-ссылка учтена в отчёте агента.
+
+> Примечание о нумерации критериев: в постановке TASK-research-dsh-x-post указаны «К2 — JSONL stdout» и «preview-статус К10»; в настоящем отчёте JSON-режим headless — это К6 («Запуск как сабагент»), а preview — качественный фактор итоговой оценки (К10 — «Лицензия», MIT, ✅ без изменений). Использована нумерация методологии данного документа.

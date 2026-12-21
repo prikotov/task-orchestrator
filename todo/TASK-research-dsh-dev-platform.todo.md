@@ -134,7 +134,7 @@ php vendor/bin/todo-md validate TASK-research-dsh-dev-platform
 - `docs/research/coding-agents/deepseek-harness-comparison.md`, `docs/research/coding-agents-summary.md` (строка #22) — ресерч dsh
 - `docs/agents/skills/brainstorm/SKILL.md` — скилл проведения мозгового штурма
 - `AGENTS.md`, `docs/guide/architecture.md` — наша архитектура и экосистема
-- `todo/TASK-research-dsh-x-post.todo.md` — смежная дельта-постановка по посту dsh (кросс-ссылка)
+- `todo/done/TASK-research-dsh-x-post.todo.md` — смежная дельта-постановка по посту dsh (кросс-ссылка)
 
 ## 9. Комментарии (Comments)
 
