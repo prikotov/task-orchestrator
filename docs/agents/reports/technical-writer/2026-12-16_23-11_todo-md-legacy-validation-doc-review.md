@@ -108,7 +108,7 @@ Validated 23 file(s): 0 error(s), 3 warning(s).
 
 ### Замечание 3 — необязательное (NIT): формулировка записи не соответствует фактическому составу правок в 3 файлах
 
-**Файлы и строки:** `todo/TASK-research-afactory.todo.md:165`, `todo/EPIC-research-approaches-comparison.todo.md:154`, `todo/EPIC-research-orchestration-articles.todo.md:165`.
+**Файлы и строки:** `todo/done/TASK-research-afactory.todo.md:165`, `todo/EPIC-research-approaches-comparison.todo.md:154`, `todo/EPIC-research-orchestration-articles.todo.md:165`.
 
 Запись «Нормализация формата акторов (author/assignee и строки «История изменений»)…» упоминает `author`/`assignee`, но в этих трёх файлах front matter уже был каноничен и менялись **только** строки истории. Формулировка описывает тип операции и не является ложным утверждением (так трактует её и самопроверка, Наблюдение 2), но для точности записи можно сузить до «…(строки «История изменений»)…». По желанию исполнителя — блокирующим не считаю.
 

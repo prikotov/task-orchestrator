@@ -6,7 +6,7 @@
 - новый [orchestration-flow-kit-comparison.md](../../../research/framework-comparisons/orchestration-flow-kit-comparison.md) — 244 строки, untracked;
 - правка [agent-frameworks-summary.md](../../../research/agent-frameworks-summary.md) — +38/−19: строка #42, счётчики 41/41 → 42/42, Executive Summary, рекомендации, тренды (agent loop / SKILL.md / MCP / compression / security / sub-agents / error classification / уровни абстракции), языковая таблица, §14, Change History;
 - новый отчёт аналитика [2026-12-21_10-45_orchestration-flow-kit-research.md](../system-analyst/2026-12-21_10-45_orchestration-flow-kit-research.md) — 98 строк, untracked;
-- правка [TASK-research-orchestration-flow-kit.todo.md](../../../../todo/TASK-research-orchestration-flow-kit.todo.md) — +29/−28: чекбоксы, Change History;
+- правка [TASK-research-orchestration-flow-kit.todo.md](../../../../todo/done/TASK-research-orchestration-flow-kit.todo.md) — +29/−28: чекбоксы, Change History;
 - правка [EPIC-research-agent-frameworks-comparison.todo.md](../../../../todo/EPIC-research-agent-frameworks-comparison.todo.md) — +2/−1: строка этапа 1t, Change History; чекбокс стадии намеренно не отмечен.
 
 **Задача:** TASK-research-orchestration-flow-kit (эпик EPIC-research-agent-frameworks-comparison, этап 1t)
@@ -71,12 +71,12 @@
 **Требуемое исправление:** «74 файла» (и, если угодно, «74 = инвентарь репозитория, тест `test_manifest.py` зелёный»).
 
 ### N-2. «7 skipped — совместимость с `session-metrics`» и «243 проверки зелёные» неточны
-**Где:** [comparison](../../../research/framework-comparisons/orchestration-flow-kit-comparison.md):17; [отчёт аналитика](../system-analyst/2026-12-21_10-45_orchestration-flow-kit-research.md):41 и :44; [сводка](../../../research/agent-frameworks-summary.md):62; [задача](../../../../todo/TASK-research-orchestration-flow-kit.todo.md):174; [эпик](../../../../todo/EPIC-research-agent-frameworks-comparison.todo.md):260.
+**Где:** [comparison](../../../research/framework-comparisons/orchestration-flow-kit-comparison.md):17; [отчёт аналитика](../system-analyst/2026-12-21_10-45_orchestration-flow-kit-research.md):41 и :44; [сводка](../../../research/agent-frameworks-summary.md):62; [задача](../../../../todo/done/TASK-research-orchestration-flow-kit.todo.md):174; [эпик](../../../../todo/EPIC-research-agent-frameworks-comparison.todo.md):260.
 **Факт (перезапуск):** `test_review_round.py` — 131 тест, `OK (skipped=7)`. Пропуски распадаются на **6** × `session-metrics plugin not available` (`PluginContract`) и **1** × `real restricted check needs macOS sandbox-exec` (`test_restricted_process_reads_scratch_copies_and_not_the_task_card`). Все сущностные прогоны зелёные, но формулировка «7 skipped — совместимость с внешним плагином `session-metrics`» приписывает плагину все семь, а «243 проверки зелёные» считает skipped тесты зелёными: строго — **236 passed + 7 skipped = 243**.
 **Требуемое исправление:** везде писать «131 тест, 7 skipped (6 — нет внешнего плагина `session-metrics`, 1 — macOS-only restricted check)», сумму — «243 проверки: 236 passed, 7 skipped».
 
 ### N-3. План реализации не отмечен, хотя отчёт аналитика утверждает обратное
-**Где:** [TASK-research-orchestration-flow-kit.todo.md](../../../../todo/TASK-research-orchestration-flow-kit.todo.md):93–99 — все семь пунктов плана `- [ ]`; [отчёт аналитика](../system-analyst/2026-12-21_10-45_orchestration-flow-kit-research.md):23 — «Отмечены чекбоксы: Must Have 13, Should Have 4, **план 7**, DoD 7».
+**Где:** [TASK-research-orchestration-flow-kit.todo.md](../../../../todo/done/TASK-research-orchestration-flow-kit.todo.md):93–99 — все семь пунктов плана `- [ ]`; [отчёт аналитика](../system-analyst/2026-12-21_10-45_orchestration-flow-kit-research.md):23 — «Отмечены чекбоксы: Must Have 13, Should Have 4, **план 7**, DoD 7».
 **Факт:** Must Have 13/13 ✅, Should Have 4/4 ✅, DoD 7/7 ✅, Won't Have 5/5 не отмечены ✅ — а план 0/7. Правило проекта: «Прогресс фиксируется чекбоксами `[ ]` / `[x]` в плане реализации» ([todo/AGENTS.md](../../../../todo/AGENTS.md):141). Поскольку все семь шагов фактически выполнены, отчёт о процессе описывает состояние, которого нет.
 **Требуемое исправление:** отметить план 7/7 (или явно записать, почему план остаётся открытым) и привести формулировку в отчёте аналитика в соответствие; при необходимости — новая запись в Change History.
 
@@ -104,7 +104,7 @@
 
 - **O-1. «5 аспектов» и шесть пунктов.** [comparison](../../../research/framework-comparisons/orchestration-flow-kit-comparison.md):46, :86, :179 — «5 аспектов», после чего перечислены 6 пунктов. Источник говорит «five aspects, six if the sixth applies» (`skills/handoff/SKILL.md:93,97–102`), так что счёт верен, но нумерация 1–6 рядом с «5 аспектов» выглядит как ошибка счёта. Стоит написать «пять обязательных аспектов; шестой — условный (change-specific boundary)».
 - **O-2. Неточная группировка и словоупотребление в отчёте аналитика.** [Отчёт](../system-analyst/2026-12-21_10-45_orchestration-flow-kit-research.md):31 — `review_round.py` указан внутри «5 расширений `extensions/`», хотя это скрипт скилла `skills/handoff/scripts/`; там же «EN-версия **билинейна**» — вероятно, имелось в виду «двуязычная/параллельная».
-- **O-3. Три разных числа для одной команды `php vendor/bin/todo-md validate`.** Постановка ([задача](../../../../todo/TASK-research-orchestration-flow-kit.todo.md):121) — «23 file(s), 3 warning(s)» (состояние на 2026-12-18); отчёт аналитика (:88) — «25 file(s), 3 warning(s)» (на 10:45); у меня сейчас — «12 file(s), 0 error(s), 2 warning(s)», потому что часть задач уехала в `done`. Это не ошибка аналитика, но без пометки «на дату/на момент» читатель видит противоречие. Заодно: в :88 сказано «все 3 предупреждения пред-существующие (пустой `assignee` и legacy-`pr` у эпика)» — названы два источника на три предупреждения; третий не назван.
+- **O-3. Три разных числа для одной команды `php vendor/bin/todo-md validate`.** Постановка ([задача](../../../../todo/done/TASK-research-orchestration-flow-kit.todo.md):121) — «23 file(s), 3 warning(s)» (состояние на 2026-12-18); отчёт аналитика (:88) — «25 file(s), 3 warning(s)» (на 10:45); у меня сейчас — «12 file(s), 0 error(s), 2 warning(s)», потому что часть задач уехала в `done`. Это не ошибка аналитика, но без пометки «на дату/на момент» читатель видит противоречие. Заодно: в :88 сказано «все 3 предупреждения пред-существующие (пустой `assignee` и legacy-`pr` у эпика)» — названы два источника на три предупреждения; третий не назван.
 - **O-4. Легенда вердиктов сводки расходится с фактическим употреблением (pre-existing).** [Сводка](../../../research/agent-frameworks-summary.md):73 — легенда `🟡 dependency`, тогда как все строки, включая новую #42, используют 🟡 для «заимствовать паттерны». Строка #42 это не вводит, но при касании таблицы стоило бы поправить легенду отдельной правкой.
 - **O-5. «Посимвольно» про manifest-валидатор.** [Сводка](../../../research/agent-frameworks-summary.md):508 — «manifest == инвентарь репозитория, **посимвольно**»; `test_manifest.py` сравнивает **отсортированный список путей** (равенство множеств/списка), а не содержимое файлов. Лучше «совпадение списка путей (sorted, без дублей)».
 
@@ -279,7 +279,7 @@
 - [todo/AGENTS.md](../../../../todo/AGENTS.md) — регламент задач и чекбоксов плана
 - [orchestration-flow-kit-comparison.md](../../../research/framework-comparisons/orchestration-flow-kit-comparison.md), [agent-frameworks-summary.md](../../../research/agent-frameworks-summary.md)
 - [Отчёт аналитика](../system-analyst/2026-12-21_10-45_orchestration-flow-kit-research.md)
-- [TASK-research-orchestration-flow-kit.todo.md](../../../../todo/TASK-research-orchestration-flow-kit.todo.md), [EPIC-research-agent-frameworks-comparison.todo.md](../../../../todo/EPIC-research-agent-frameworks-comparison.todo.md)
+- [TASK-research-orchestration-flow-kit.todo.md](../../../../todo/done/TASK-research-orchestration-flow-kit.todo.md), [EPIC-research-agent-frameworks-comparison.todo.md](../../../../todo/EPIC-research-agent-frameworks-comparison.todo.md)
 - Предшествующее ревью трека: [2026-12-21_10-07_afactory-research-review.md](2026-12-21_10-07_afactory-research-review.md)
 
 ---

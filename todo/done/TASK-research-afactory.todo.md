@@ -3,7 +3,7 @@ type: docs
 created: 2026-11-26 12:43:53 (1795697033)
 due: 
 started: 2026-12-21 09:35:50 UTC (1797845750)
-completed: 
+completed: 2026-12-21 11:31:19 UTC (1797852679)
 cancelled: 
 value: V3
 complexity: C3
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/research-agent-frameworks-batch
-pr: 
-status: review
+pr: https://github.com/prikotov/task-orchestrator/pull/606
+status: done
 ---
 
 # TASK-research-afactory: Research: afactory (PakhomovAlexander) — мульти-агентная coding factory: review/task-конвейеры над Claude/Codex
@@ -167,3 +167,4 @@ afactory — молодая (2026-08-22), но активно развиваем
 | 2026-12-21 10:12:30 UTC (1797847950) | Аналитик Шерлок (pi@glm-5.3-flash~high) | Зафиксировано УТВЕРЖДЕНИЕ тимлида (передано владельцем при постановке доработки): осознанные отклонения от буквальной постановки утверждены — (1) объект исследования `v0.15.4` вместо `v0.15.2`; (2) строка сводной таблицы #41 вместо #40 (номер #40 занят Paseo stage 1s); (3) счётчики 41/41 вместо 40/40. Чекбоксы Must Have/план/DoD остаются `[x]`; к затронутым пунктам добавлены аннотации «фактически #41/41». Формулировки постановки не переписывались (соответствует правилам функционального ревью `docs/guide/review-functional.md`: осознанное отступление = запись в файле задачи с причиной и утверждением тимлида). |
 | 2026-12-21 10:12:30 UTC (1797847950) | Аналитик Шерлок (pi@glm-5.3-flash~high) | Доработка по ревью Бэка Пуаро (docs/agents/reports/code-reviewer-backend/2026-12-21_10-07_afactory-research-review.md, вердикт CHANGES REQUESTED): R1 — в comparison-отчёте добавлен §7.1 «Bounded repair после embedded review и политика раундов ревью» (первоисточники `docs/task-execution/bounded-repair.md`, `schemas/task-catalog-v2.json`, `docs/task-execution/heavy-review.md`), переформулированы §1/§12/§13: «нет chain-level конструктора `fix_iterations`; функциональный аналог — bounded repair + политика раундов `max_rounds`/`clean_rounds`/`allow_targeted_repairs`»; синхронно обновлены summary (строка #41, Executive Summary №1/№3, §1 трендов, §14) и эпик (строка 1r) — там добавлены свои записи Change History. N1 — пять раннеров claude/codex/pi/antigravity/kimi-cli перечислены в §1/§10/§12 и mermaid, плюс строка #41. N2 — «~сотню пинов» заменено на фактические 37 пинов пакетов / 6 воркеров. N4 — исправлен гомоглиф «постатейным». N5 — «post-artem» заменено проверяемым описанием атрибутов телеметрии. N6 — уточнён отчёт 2026-12-21_09-49 (18 разделов, 13 Must Have, front matter аналитик не менял). O1 — ранжирование безопасности переформулировано через критерий breadth без «после Codex». O2 — методика привязки снапшотов добавлена в §0 comparison-отчёта. O5 — категоричность «onboard-превью token-free» снижена до проверяемого. Front matter задачи не менялся. |
 | 2026-12-21 10:22:00 UTC (1797848520) | Аналитик Шерлок (pi@glm-5.3-flash~high) | Второй проход по верификации ревьюера (§11 отчёта docs/agents/reports/code-reviewer-backend/2026-12-21_10-07_afactory-research-review.md): O10 — к «раннеры только Claude/Codex/Pi» (§«Связь с треком») добавлена аннотация-постфикс об утверждении постановки и фактических пяти runner-адаптерах; формулировка постановки сохранена дословно. Правки в других артефактах (N1-r/N2-r/N9/O8/O12 — comparison-отчёт и summary; O9 — эпик) описаны в Change History соответствующих файлов и в fix-отчёте docs/agents/reports/system-analyst/2026-12-21_10-13_afactory-review-fixes.md (раздел «Второй проход»). Front matter не менялся. |
+| 2026-12-21 | Тимлид Алекс (pi) | Ревью и два верификационных прохода — APPROVE (§12 отчёта code-reviewer-backend 2026-12-21_10-07); замечания R1, N1–N9 и O1–O10 закрыты (осознанные отклонения от постановки утверждены записью в Change History). Задача переведена в `done`, перенесена в `todo/done/`, PR: https://github.com/prikotov/task-orchestrator/pull/606. |
