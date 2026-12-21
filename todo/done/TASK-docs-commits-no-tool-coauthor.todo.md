@@ -3,7 +3,7 @@ type: docs
 created: 2026-12-20 05:11:10 UTC (1797743470)
 due: 
 started: 2026-12-21 03:40:23 UTC (1797824423)
-completed: 
+completed: 2026-12-21 05:40:16 UTC (1797831616)
 cancelled: 
 value: V2
 complexity: C1
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: task/docs-commits-no-tool-coauthor
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/604
+status: done
 ---
 
 # TASK-docs-commits-no-tool-coauthor: Добавить в регламент коммитов правило соавторства (Co-authored-by — только люди, инструменты не указываются)
@@ -56,7 +56,7 @@ status: in_progress
     *   `AGENTS.md` — раздел «Формат коммитов» (строки 232–237: сейчас там только Conventional Commits и ссылка на `docs/git-workflow/commits.md`).
 *   **Текущее поведение:** регламент коммитов не упоминает `Co-authored-by` ни запрещая, ни разрешая (разведка 2026-12-20: `grep -rni co-authored` по git-отслеживаемым файлам — 0 упоминаний). Трейлеры соавторства добавлялись агентами по умолчанию (привычка харнесса), ничем не регулируются.
 *   **Прецеденты для переиспользования:** стиль коротких подразделов `docs/git-workflow/commits.md` с примерами («Breaking changes», «Черновые коммиты»); стиль однострочных правил корневого `AGENTS.md`; регламент трейлера `Local-Check-Proof` (строка 119 `commits.md`) — образец того, как документ описывает «правильные» трейлеры.
-*   **Критичные конвенции:** проверки документации — `make md-links`, `validate-language` (`.coding-standard.php`); сам объект правки — [Коммиты (Commits)](../docs/git-workflow/commits.md); упоминание классов кода не требуется (код не трогается).
+*   **Критичные конвенции:** проверки документации — `make md-links`, `validate-language` (`.coding-standard.php`); сам объект правки — [Коммиты (Commits)](../../docs/git-workflow/commits.md); упоминание классов кода не требуется (код не трогается).
 *   **Границы (Out of Scope):** переписывание истории Git и чистка прошлых коммитов/ветек (включая `release/*`, теги, `main-backup-pre-filter`, где старые трейлеры сохраняются как историческая правда); автоматическая валидация трейлеров (git-хуки, CI) — при желании отдельная задача; правки `docs/git-workflow/pull-request.md`, `docs/guide/agent-identity.md`, `docs/research/coding-agents/*`, скиллов и ролей агентов; правки кода, конфигов CI и Makefile.
 
 ## 3. Требования, MoSCoW (Requirements)

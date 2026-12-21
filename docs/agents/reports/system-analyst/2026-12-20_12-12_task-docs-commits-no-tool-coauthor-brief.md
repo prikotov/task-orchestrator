@@ -2,14 +2,14 @@
 
 **Роль:** Аналитик Шерлок (system_analyst)
 **Дата:** 2026-12-20
-**Объект:** `todo/TASK-docs-commits-no-tool-coauthor.todo.md` (постановка); разведка: `docs/git-workflow/commits.md`, `AGENTS.md`, git-история, скиллы/роли
+**Объект:** `todo/done/TASK-docs-commits-no-tool-coauthor.todo.md` (постановка); разведка: `docs/git-workflow/commits.md`, `AGENTS.md`, git-история, скиллы/роли
 **Задача:** TASK-docs-commits-no-tool-coauthor
 
 ---
 
 ## Постановка задачи (кратко)
 
-Создана задача `TASK-docs-commits-no-tool-coauthor` (файл `todo/TASK-docs-commits-no-tool-coauthor.todo.md`, статус `todo`, без коммита и пуша — по указанию владельца).
+Создана задача `TASK-docs-commits-no-tool-coauthor` (файл `todo/done/TASK-docs-commits-no-tool-coauthor.todo.md`, статус `todo`, без коммита и пуша — по указанию владельца).
 
 **Суть:** зафиксировать в регламенте коммитов правило — соавторами (`Co-authored-by`) могут быть только люди, внёсшие реальный вклад; инструменты, раннеры и любые другие программы (pi, ghostty, linux, CI-системы и т.п.) не указываются как соавторы.
 
