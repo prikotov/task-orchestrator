@@ -233,6 +233,7 @@ AGENTS.md — обязательные правила для AI-агента в 
 
 * Проект использует стандарт [Conventional Commits](https://www.conventionalcommits.org/).
 * Формат: `<type>(<scope>): <subject>`
+* Соавторы (`Co-authored-by`) — только люди; инструменты не указываются — см. [Коммиты (Commits)](docs/git-workflow/commits.md).
 
 Подробные правила создания коммитов и примеры смотри в инструкции [Коммиты (Commits)](docs/git-workflow/commits.md)
 
