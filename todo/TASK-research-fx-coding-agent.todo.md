@@ -2,7 +2,7 @@
 type: docs
 created: 2026-12-05 07:51:39 (1796457099)
 due: 
-started: 
+started: 2026-12-21 07:50:44 UTC (1797839444)
 completed: 
 cancelled: 
 value: V3
@@ -13,14 +13,14 @@ cost_fact:
 depends_on: 
 epic: EPIC-research-coding-agents-comparison
 author: Тимлид Алекс (pi@glm-5.3-flash~high)
-assignee: 
+assignee: Аналитик Шерлок (pi@glm-5.3-flash~high)
 consultants: []
 reviewer: 
 approver: 
 informed: []
-branch: 
+branch: task/research-coding-agents-batch
 pr: 
-status: todo
+status: review
 ---
 
 # TASK-research-fx-coding-agent: Ресёрч: fx (Vercel Labs) — CLI coding agent на Zig
@@ -64,42 +64,42 @@ status: todo
 ## 3. Требования, MoSCoW (Requirements)
 
 ### 🔴 Обязательно (Must Have)
-- [ ] **Критерии 1–10** по единой методологии эпика (К1 промпт, К2 роль, К3 скиллы, К4 AGENTS.md, К5 .agents/skills/, К6 JSON-режим, К7 токены, К8 free tier, К9 провайдеры, К10 лицензия) — с evidence (цитаты/снимки документации и CLI)
-- [ ] Акцент на интеграционных блокерах: К6 (headless/JSON для сабагент-запуска — есть ли он, потоковый ли) и К1 (замена/дополнение системного промпта под роль)
-- [ ] Вердикт: подходит / частично подходит / не подходит — с обоснованием и баллами (макс. 30)
-- [ ] SDK-оценка libfx отдельным профилем: контракт встраивания (storage/tools/network под контролем приложения), WASM-ограничения (JSPI), пригодность для программной интеграции в task-orchestrator
-- [ ] Строка в `docs/research/coding-agents-summary.md` обновлена; декларации сайта (стоимость, «концise tool schemas») сверены по документации/репозиторию
+- [x] **Критерии 1–10** по единой методологии эпика (К1 промпт, К2 роль, К3 скиллы, К4 AGENTS.md, К5 .agents/skills/, К6 JSON-режим, К7 токены, К8 free tier, К9 провайдеры, К10 лицензия) — с evidence (цитаты/снимки документации и CLI)
+- [x] Акцент на интеграционных блокерах: К6 (headless/JSON для сабагент-запуска — есть ли он, потоковый ли) и К1 (замена/дополнение системного промпта под роль)
+- [x] Вердикт: подходит / частично подходит / не подходит — с обоснованием и баллами (макс. 30)
+- [x] SDK-оценка libfx отдельным профилем: контракт встраивания (storage/tools/network под контролем приложения), WASM-ограничения (JSPI), пригодность для программной интеграции в task-orchestrator
+- [x] Строка в `docs/research/coding-agents-summary.md` обновлена; декларации сайта (стоимость, «концise tool schemas») сверены по документации/репозиторию
 
 ### 🟡 Желательно (Should Have)
-- [ ] Сопоставление философии fx (Zig-минимализм, ленивые скиллы/MCP) с нашими лидерами (Pi/OMP) — что из их экономии контекста релевантно запуску наших сабагентов
-- [ ] Кросс-ссылка на `TASK-research-microsoft-freehand` (трек подходов): сопоставить «минимализм инструментов» двух продуктов, не смешивая их
-- [ ] Проверка установки (setup.sh → бинарник) в песочнице без ключей: фактический CLI-хелп, доступность `fx ask` без фонового сервиса
+- [x] Сопоставление философии fx (Zig-минимализм, ленивые скиллы/MCP) с нашими лидерами (Pi/OMP) — что из их экономии контекста релевантно запуску наших сабагентов
+- [x] Кросс-ссылка на `TASK-research-microsoft-freehand` (трек подходов): сопоставить «минимализм инструментов» двух продуктов, не смешивая их
+- [x] Проверка установки (setup.sh → бинарник) в песочнице без ключей: фактический CLI-хелп, доступность `fx ask` без фонового сервиса
 
 ### ⚫ Won't Have (Не будем делать)
 - [ ] Код интеграции, бенчмарки производительности, реверс закрытых компонентов, покупка подписок
 
 ## 4. План реализации (Implementation Plan)
-1. [ ] Добыть содержание: https://fx.sh/docs/ (через llms-full.txt), репозиторий vercel-labs/fx (README, changelog, публичный код), setup.sh; зафиксировать дату обращения
-2. [ ] Актуализировать методологию и формат: `docs/research/coding-agents-summary.md`, прецеденты отчётов (deepseek-harness, nanocoder, deepagents)
-3. [ ] Проверить критерии по документации и (по возможности) локальному CLI в песочнице; декларации пометить явно
-4. [ ] Оценить 10 критериев; составить вердикт с баллами; отдельно — SDK-профиль libfx
-5. [ ] Создать отчёт `docs/research/coding-agents/fx-comparison.md` и строку в `docs/research/coding-agents-summary.md`
-6. [ ] Аналитический отчёт в `docs/agents/reports/system-analyst/`; обновить change history эпика; `make md-links validate-todo validate-language`
+1. [x] Добыть содержание: https://fx.sh/docs/ (через llms-full.txt), репозиторий vercel-labs/fx (README, changelog, публичный код), setup.sh; зафиксировать дату обращения
+2. [x] Актуализировать методологию и формат: `docs/research/coding-agents-summary.md`, прецеденты отчётов (deepseek-harness, nanocoder, deepagents)
+3. [x] Проверить критерии по документации и (по возможности) локальному CLI в песочнице; декларации пометить явно
+4. [x] Оценить 10 критериев; составить вердикт с баллами; отдельно — SDK-профиль libfx
+5. [x] Создать отчёт `docs/research/coding-agents/fx-comparison.md` и строку в `docs/research/coding-agents-summary.md`
+6. [x] Аналитический отчёт в `docs/agents/reports/system-analyst/`; обновить change history эпика; `make md-links validate-todo validate-language`
 
 ## 5. Критерии приёмки (Definition of Done)
-- [ ] Отчёт создан: все 10 критериев оценены с evidence, вердикт с баллами сформулирован
-- [ ] К6 и К1 (интеграционные блокеры) разобраны явно — с фактическим CLI-поверхностью, а не маркетинговым описанием
-- [ ] SDK-профиль libfx оценён отдельно (включая ограничения WASM/JSPI)
-- [ ] Строка в `docs/research/coding-agents-summary.md` добавлена/обновлена
-- [ ] Аналитический отчёт создан
-- [ ] `php vendor/bin/todo-md validate TASK-research-fx-coding-agent` — зелёный
+- [x] Отчёт создан: все 10 критериев оценены с evidence, вердикт с баллами сформулирован
+- [x] К6 и К1 (интеграционные блокеры) разобраны явно — с фактическим CLI-поверхностью, а не маркетинговым описанием
+- [x] SDK-профиль libfx оценён отдельно (включая ограничения WASM/JSPI)
+- [x] Строка в `docs/research/coding-agents-summary.md` добавлена/обновлена
+- [x] Аналитический отчёт создан
+- [x] `php vendor/bin/todo-md validate TASK-research-fx-coding-agent` — зелёный
 
 ## 6. Самопроверка (Verification)
 ```bash
 php vendor/bin/todo-md validate TASK-research-fx-coding-agent
 ```
 - Ожидаемый вывод: валидация без ошибок; фактический вывод: `OK` (прогон автора при постановке — успешно).
-- После выполнения задачи (прогоняет исполнитель; сейчас артефактов ещё нет — прогон невозможен, см. Правило A):
+- После выполнения задачи (прогон исполнителя 2026-12-21; артефакты на месте):
 ```bash
 ls docs/research/coding-agents/fx-comparison.md
 grep -n "fx" docs/research/coding-agents-summary.md | head
@@ -133,3 +133,6 @@ make md-links validate-todo validate-language
 | Дата | Автор | Изменение |
 | :--- | :--- | :--- |
 | 2026-12-05 07:51:39 (1796457099) | Тимлид Алекс (pi@glm-5.3-flash~high) | Создание задачи |
+| 2026-12-21 08:04:11 (1797840251) | Аналитик Шерлок (pi@glm-5.3-flash~high) | Исследование выполнено по fx v0.0.21 (снапшот 2026-12-21; от постановки v0.0.18 вышли 0.0.19–0.0.21). Вердикт CLI: ✅ Подходит (8/10, 27/30) — К6 ✅ (`--json` + `--stream-events` JSONL + `--no-save` + `--timeout` + ACP; проверено в песочнице без ключей вплоть до структурированного JSON-отказа `MissingCredentials`), К1 ⚠️ (замена `--system` есть, append-флага нет; append — только профили/ACP, профили не работают с `fx ask`). SDK-профиль libfx: 8/10 (нативный событийный стрим + durability уникально для трека, но 8 миграционных гайдов libfx за 8 релизов, WASM требует JSPI, AGENTS.md-слой не входит; для PHP-оркестратора нужен Node-sidecar). К5 проверен на реальном проекте (`fx doctor skills` просканировал `.agents/skills/`, правило симлинков воспроизведено). Отчёт: `docs/research/coding-agents/fx-comparison.md`; сводная таблица — fx #4 (25 исследований). |
+| 2026-12-21 15:25:29 (1797841529) | Аналитик Шерлок (pi@glm-5.3-flash~high) | Доработка по ревью 2026-12-21 (CHANGES REQUESTED, см. docs/agents/reports/code-reviewer-backend/2026-12-21_15-18_fx-coding-agent-research-review.md). R-1: примечания Части 1 приведены к именам агентов без позиций рейтинга (ZCode/dsh/OpenCode), дельта-ссылка dsh на «Детальные отчёты» сверена и сохранена. R-2: сноска `*` расширена до общего правила (SDK 9/10 у Deep Agents и DeepSeek Harness, 8/10 у fx/libfx, со ссылками); строка fx #25 в «Детальных отчётах» выровнена с `*`. N-1: счётчики §5.1/§5.3 пересчитаны на знаменатель 25 с fx (9 строк §5.1, включая устранение знаменателей 22/23, и 3 пункта §5.3). N-2/O-7: отчёт 15-05 — front matter описан фактически, validate-todo — 3 pre-existing предупреждения. N-3: пояснён счётчик doctor («0 ok» = проверка с предупреждением, не скиллы) + контрольный прогон с внутренним симлинком. N-4: Node-sidecar, `@earendil-works/pi-ai` + `--mode rpc`, release-notes. N-5/O-5: блок расхождений деклараций лендинга (размер ~6mb vs 7.91/17.55 МиБ, Safari 27+ vs Chrome/Edge, стек just-bash). N-6: атрибуция hot-reload/multi-repo (changelog 0.0.21) vs additional workspaces (docs). O-1 (устаревшие «21» в эпике) — вне этой задачи. Прогоны: todo-md validate, md-links, validate-todo, validate-language — зелёные. Отчёт о доработке: docs/agents/reports/system-analyst/2026-12-21_15-25_fx-coding-agent-review-fixes.md. |
+| 2026-12-21 15:36:33 (1797842193) | Аналитик Шерлок (pi@glm-5.3-flash~high) | Второй проход по верификационному ревью §9 отчёта 15-18 (R-3, N-7). R-3: deepseek-harness-comparison.md — из заголовка таблицы «Сравнение с ближайшими аналогами» убраны позиции рейтинга (`omp (#1) / Pi (#2) / Deep Agents (#4) / OpenCode (#5)` → имена без номеров; вариант R-1, устойчив к перенумерациям; актуальные позиции на момент правки — Deep Agents #5, OpenCode #6). Grep-развёртка по docs/research/coding-agents/ на старые позиции #4/#5/#6/#22 в контексте рейтинга: других сломанных ссылок нет (dsh :8/:268/:279 — «#22» это номер исследования трека и строка append-only таблицы «Детальные отчёты», валидно; «omp #1» в :249 актуален; summary/fx-comparison чисты). Сопутствующая правка того же класса: в :249 убран позиционный квантификатор «кандидат в топ-5» (после вставки fx «выше OpenCode» = #6, а не топ-5), содержательное сравнение «выше OpenCode» сохранено. N-7: счётчики правок в записи 15:25 исправлены на фактические — 9 строк §5.1, 3 пункта §5.3 (в fix-отчёте 15-25 числа были верны с первого прохода). Прогоны: todo-md validate, md-links, validate-language — зелёные. Отчёт: docs/agents/reports/system-analyst/2026-12-21_15-25_fx-coding-agent-review-fixes.md (раздел «Второй проход»). |

@@ -1,7 +1,7 @@
 # Coding Agents — Сводная таблица сравнения (финальная версия)
 
 **Дата создания:** 2026-05-09
-**Дата обновления:** 2026-09-21 (24 исследования)
+**Дата обновления:** 2026-12-21 (25 исследований; fx #4 — [fx-comparison.md](coding-agents/fx-comparison.md))
 **Эпик:** [EPIC-research-coding-agents-comparison](../../todo/EPIC-research-coding-agents-comparison.todo.md)
 **Автор:** Аналитик (Шерлок)
 
@@ -26,35 +26,38 @@
 | 1 | **omp (Oh My Pi)** | MIT | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **30** | ✅ Подходит (10/10) |
 | 2 | **Pi Coding Agent** | MIT | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **30** | ✅ Подходит (10/10) |
 | 3 | **Qwen Code** | A-2.0 | ✅ | ✅ | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ✅ | ✅ | **27** | ✅ Подходит (8/10) |
-| 4 | **Deep Agents Code / SDK** | MIT | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ⚠️ | ✅ | ✅ | ✅ | ✅ | **27** | ⚠️ Частично (7/10; SDK 9/10*) |
-| 5 | **OpenCode CLI** | MIT | ✅ | ✅ | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ | ✅ | ✅ | **26** | ⚠️ Частично (7/10) |
-| 6 | **DeepSeek Harness** | MIT | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | **26** | ⚠️ Частично (7/10; SDK 9/10*) |
-| 7 | **Hermes Agent** | MIT | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | **25** | ⚠️ Частично (7/10) |
-| 8 | **Goose** | A-2.0 | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ⚠️ | ✅ | ✅ | ✅ | **24** | ⚠️ Частично (7/10) |
-| 9 | **Zeroclaw** | MIT/A-2.0 | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ | **23** | ⚠️ Частично (6/10) |
-| 10 | **Codebuff** | A-2.0 | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ✅ | **23** | ⚠️ Частично (6/10) |
-| 11 | **hax** | MIT | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ❌ | ⚠️ | ✅ | ⚠️ | ✅ | **23** | ⚠️ Частично (6/10) |
-| 12 | **Gemini CLI** | A-2.0 | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | **22** | ⚠️ Частично (6/10) |
-| 13 | **Kilo Code CLI** | MIT | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | **22** | ⚠️ Частично (6/10) |
-| 14 | **Nanocoder** | MIT | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ❌ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | **22** | ⚠️ Частично (7/10) |
-| 15 | **Claude Code** | Пропр. | ✅ | ✅ | ⚠️ | ⚠️ | ❌ | ✅ | ✅ | ❌ | ⚠️ | ❌ | **21** | ⚠️ Частично (7/10) |
-| 16 | **OpenClaw** | MIT | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ✅ | ❌ | ⚠️ | ✅ | ✅ | ✅ | **21** | ❌ Не подходит (4/10) |
-| 17 | **NanoClaw** | MIT | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ❌ | ⚠️ | ✅ | ⚠️ | ✅ | **21** | ❌ Не подходит (4/10) |
-| 18 | **Warp AI (Oz)** | AGPL | ⚠️ | ⚠️ | ✅ | ⚠️ | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ✅ | **20** | ⚠️ Частично (7/10) |
-| 19 | **Crush** | FSL | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ⚠️ | ⚠️ | ✅ | ✅ | ⚠️ | **20** | ⚠️ Частично (6/10) |
-| 20 | **Codex CLI** | A-2.0 | ⚠️ | ⚠️ | ⚠️ | ✅ | ❌ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ✅ | **19** | ⚠️ Частично (6/10) |
-| 21 | **Factory Droid** | Пропр. | ⚠️ | ⚠️ | ⚠️ | ✅ | ⚠️ | ✅ | ⚠️ | ❌ | ⚠️ | ❌ | **17** | ⚠️ Частично (6/10) |
-| 22 | **ZCode (Z.AI)** | Пропр. | ❌ | ❌ | ⚠️ | ✅ | ❌ | ⚠️ | ✅ | ⚠️ | ✅ | ❌ | **19** | ⚠️ Условно (6/10) — дельта 2026-11-09, см. примечание ниже |
-| 23 | **codehamr** | MIT | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ⚠️ | ✅ | ⚠️ | ✅ | **16** | ❌ Не подходит (4/10) |
-| 24 | **GitHub Copilot CLI** | Пропр. | ⚠️ | ⚠️ | ❌ | ⚠️ | ❌ | ⚠️ | ❌ | ⚠️ | ❌ | ❌ | **12** | ❌ Не подходит (3/10) |
+| 4 | **fx (Vercel Labs)** | A-2.0 | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ✅ | **27** | ✅ Подходит (8/10; SDK libfx 8/10*) |
+| 5 | **Deep Agents Code / SDK** | MIT | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ⚠️ | ✅ | ✅ | ✅ | ✅ | **27** | ⚠️ Частично (7/10; SDK 9/10*) |
+| 6 | **OpenCode CLI** | MIT | ✅ | ✅ | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ | ✅ | ✅ | **26** | ⚠️ Частично (7/10) |
+| 7 | **DeepSeek Harness** | MIT | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | **26** | ⚠️ Частично (7/10; SDK 9/10*) |
+| 8 | **Hermes Agent** | MIT | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | **25** | ⚠️ Частично (7/10) |
+| 9 | **Goose** | A-2.0 | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ⚠️ | ✅ | ✅ | ✅ | **24** | ⚠️ Частично (7/10) |
+| 10 | **Zeroclaw** | MIT/A-2.0 | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ | **23** | ⚠️ Частично (6/10) |
+| 11 | **Codebuff** | A-2.0 | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ✅ | **23** | ⚠️ Частично (6/10) |
+| 12 | **hax** | MIT | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ❌ | ⚠️ | ✅ | ⚠️ | ✅ | **23** | ⚠️ Частично (6/10) |
+| 13 | **Gemini CLI** | A-2.0 | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | **22** | ⚠️ Частично (6/10) |
+| 14 | **Kilo Code CLI** | MIT | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | **22** | ⚠️ Частично (6/10) |
+| 15 | **Nanocoder** | MIT | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ❌ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | **22** | ⚠️ Частично (7/10) |
+| 16 | **Claude Code** | Пропр. | ✅ | ✅ | ⚠️ | ⚠️ | ❌ | ✅ | ✅ | ❌ | ⚠️ | ❌ | **21** | ⚠️ Частично (7/10) |
+| 17 | **OpenClaw** | MIT | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ✅ | ❌ | ⚠️ | ✅ | ✅ | ✅ | **21** | ❌ Не подходит (4/10) |
+| 18 | **NanoClaw** | MIT | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ❌ | ⚠️ | ✅ | ⚠️ | ✅ | **21** | ❌ Не подходит (4/10) |
+| 19 | **Warp AI (Oz)** | AGPL | ⚠️ | ⚠️ | ✅ | ⚠️ | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ✅ | **20** | ⚠️ Частично (7/10) |
+| 20 | **Crush** | FSL | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ⚠️ | ⚠️ | ✅ | ✅ | ⚠️ | **20** | ⚠️ Частично (6/10) |
+| 21 | **Codex CLI** | A-2.0 | ⚠️ | ⚠️ | ⚠️ | ✅ | ❌ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ✅ | **19** | ⚠️ Частично (6/10) |
+| 22 | **Factory Droid** | Пропр. | ⚠️ | ⚠️ | ⚠️ | ✅ | ⚠️ | ✅ | ⚠️ | ❌ | ⚠️ | ❌ | **17** | ⚠️ Частично (6/10) |
+| 23 | **ZCode (Z.AI)** | Пропр. | ❌ | ❌ | ⚠️ | ✅ | ❌ | ⚠️ | ✅ | ⚠️ | ✅ | ❌ | **19** | ⚠️ Условно (6/10) — дельта 2026-11-09, см. примечание ниже |
+| 24 | **codehamr** | MIT | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ⚠️ | ✅ | ⚠️ | ✅ | **16** | ❌ Не подходит (4/10) |
+| 25 | **GitHub Copilot CLI** | Пропр. | ⚠️ | ⚠️ | ❌ | ⚠️ | ❌ | ⚠️ | ❌ | ⚠️ | ❌ | ❌ | **12** | ❌ Не подходит (3/10) |
 
 > **Примечание:** omp и Pi имеют одинаковую формальную сумму 30/30, но omp занимает первое место как надмножество Pi: сохраняет критичный JSON/headless surface (поверхность запуска без интерфейса) и добавляет Rust-core, LSP/DAP, native subagents, advisor, memory, ACP и 40+ провайдеров. Pi остаётся стабильным baseline (базовой точкой) и fallback (резервом).
+>
+> **Примечание (fx #4 vs Deep Agents #5):** равная сумма 27/30 — fx выше по качественной пригодности для сабагент-запуска: полный К6 (headless-контракт ✅ против ⚠️) и вердикт ✅ Подходит против ⚠️ Частично. Детали — в [fx-comparison.md](coding-agents/fx-comparison.md).
 
-> `*` SDK 9/10 — отдельная качественная оценка программного API по шкале 10 (НЕ часть CLI-суммы; не складывается и не усредняется с ней). Покритериально: К1–К5, К7–К10 ✅; К6 ⚠️ (ACP/`astream` есть, но готового `watch-subagent.sh` JSONL contract нет — нужен Python-runner или ACP/client adapter). Именно К6 ограничивает итог до 9/10. Детальная SDK-таблица по 10 критериям — в [deepagents-comparison.md](coding-agents/deepagents-comparison.md).
+> `*` SDK — отдельная качественная оценка программного API по шкале 10 (НЕ часть CLI-суммы; не складывается и не усредняется с ней). Значения: **9/10** у Deep Agents ([deepagents-comparison.md](coding-agents/deepagents-comparison.md)) и DeepSeek Harness ([deepseek-harness-comparison.md](coding-agents/deepseek-harness-comparison.md)); **8/10** у fx/libfx ([fx-comparison.md](coding-agents/fx-comparison.md), раздел «SDK-профиль libfx»). Для 9/10 покритериально: К1–К5, К7–К10 ✅; К6 ⚠️ (ACP/`astream` есть, но готового `watch-subagent.sh` JSONL contract нет — нужен Python-runner или ACP/client adapter) — именно К6 ограничивает итог до 9/10; детальная SDK-таблица по 10 критериям — в deepagents-comparison.md. Для 8/10 fx: событийный стрим и durability уникально сильны для трека, но контракт libfx нестабилен в 0.0.x (8 миграционных гайдов), WASM требует JSPI, контекстный слой (AGENTS.md/скиллы) не входит — приложение собирает его само.
 >
-> **Дельта-обновление 2026-11-09 (строка #22, ZCode desktop v3.17.2):** внутри desktop-пакета обнаружен штатный headless CLI (`zcode-cli` 0.17.1): `--prompt`/`--json`, OAuth `login zai|bigmodel`, потоковый протокол `app-server` («ZCode Protocol» v1: `session/setModel` `{providerId, modelId}`, `session/send`, `provider/refreshRegistry`), Anthropic-совместимые эндпоинты подписок (Individual Coding Plan `https://api.z.ai/api/anthropic`; Start plan `https://zcode.z.ai/api/v1/zcode-plan/anthropic`, модель `GLM-5.3-Flash`). Пересмотр: К6 ❌→⚠️, К7 ⚠️→✅, 17→19/30, вердикт ❌→⚠️ Условно (6/10). Ограничения: интерфейс публично не документирован, CLI распространяется только внутри desktop-пакета, системный промпт на запуск не подставить (К1 ❌). Позиция в рейтинге не пересортирована (дельта-правка одной строки). Детали — в [zcode-coding-agent-comparison.md](coding-agents/zcode-coding-agent-comparison.md), раздел «Обновление 2026-11-09».
+> **Дельта-обновление 2026-11-09 (ZCode desktop v3.17.2):** внутри desktop-пакета обнаружен штатный headless CLI (`zcode-cli` 0.17.1): `--prompt`/`--json`, OAuth `login zai|bigmodel`, потоковый протокол `app-server` («ZCode Protocol» v1: `session/setModel` `{providerId, modelId}`, `session/send`, `provider/refreshRegistry`), Anthropic-совместимые эндпоинты подписок (Individual Coding Plan `https://api.z.ai/api/anthropic`; Start plan `https://zcode.z.ai/api/v1/zcode-plan/anthropic`, модель `GLM-5.3-Flash`). Пересмотр: К6 ❌→⚠️, К7 ⚠️→✅, 17→19/30, вердикт ❌→⚠️ Условно (6/10). Ограничения: интерфейс публично не документирован, CLI распространяется только внутри desktop-пакета, системный промпт на запуск не подставить (К1 ❌). Позиция в рейтинге не пересортирована (дельта-правка одной строки). Детали — в [zcode-coding-agent-comparison.md](coding-agents/zcode-coding-agent-comparison.md), раздел «Обновление 2026-11-09».
 >
-> Для DeepSeek Harness (#6, 26/30) SDK-оценка 9/10 по той же шкале: К1–К5, К8–К10 ✅, К6 ✅ (JSON-RPC turns API + cancellation), К7 ⚠️ (токен-метр и usage в JSONL-логах есть, $ — нет) и минус за preview-статус runtime. При равной сумме 26 с OpenCode (#5) dsh ниже из-за developer preview без релизов. Детально — в [deepseek-harness-comparison.md](coding-agents/deepseek-harness-comparison.md).
+> Для DeepSeek Harness (26/30) SDK-оценка 9/10 по той же шкале: К1–К5, К8–К10 ✅, К6 ✅ (JSON-RPC turns API + cancellation), К7 ⚠️ (токен-метр и usage в JSONL-логах есть, $ — нет) и минус за preview-статус runtime. При равной сумме 26 с OpenCode dsh ниже из-за developer preview без релизов. Детально — в [deepseek-harness-comparison.md](coding-agents/deepseek-harness-comparison.md).
 >
 > **Дельта-обновление 2026-12-21 (строка #22 таблицы «Детальные отчёты», DeepSeek Harness):** X-статья @DeepSeekHarness «Exploring Super-agent Design: Towards a More Autonomous Agent System» ([статус `2116857257245987236`](https://x.com/DeepSeekHarness/status/2116857257245987236), 2026-11-01) — архитектурный манифест Super-agent (двухуровневая Router/Worker, событийные Trigger-и, полнодуплекс, разделение compute/state/сред, Watchdog); части дизайна реализованы в исследовательском прототипе [`deepseek-ai/dsh-superagent-prototype`](https://github.com/deepseek-ai/dsh-superagent-prototype) (MIT, 2026-10-31), не в продукте. Продуктовая дельта с снапшота `47f9438` (2026-08-13): 50 prerelease-релизов (первый `dsh-v0.1.0-rc.7` 2026-08-17, последний `dsh-v0.3.0-rc.4` 2026-12-17), npm 0.3.0-rc.4, PyPI 0.3.0rc2, ≥10 000 коммитов, звёзды ≈116,8k→298k; новые пакеты `team` (AgentTeam) и `connector`. К6 (headless печатает только финальный текст, без JSONL-событий stdout) и preview-фактор не изменились (README по-прежнему «Developer preview … COMPATIBILITY-BREAKING CHANGES»), К7 без $; вердикт без изменений: ⚠️ Частично (7/10, 26/30; SDK 9/10). Поправка к заметке выше: «без релизов» устарело — релизная дисциплина появилась, но все 50 релизов — prerelease. Детали — в [deepseek-harness-comparison.md](coding-agents/deepseek-harness-comparison.md), раздел «Обновление 2026-12-21».
 
@@ -62,7 +65,7 @@
 
 ## Часть 2. Детальная сводная таблица по 10 критериям
 
-### 2.1. Open Source агенты (20 из 24)
+### 2.1. Open Source агенты (21 из 25)
 
 #### Критерий 1. Системный промпт (замена / дополнение)
 
@@ -88,6 +91,7 @@
 | **NanoClaw** | ❌ Нет CLI | ❌ Нет CLI | `instructions.prepend.md` (group) ⚠️ | `instructions.prepend.md` + `memory/` ⚠️ |
 | **hax** | `HAX_SYSTEM_PROMPT` env (`@path`, `(none)`) ⚠️ | `HAX_SYSTEM_PROMPT_APPEND` env ⚠️ | Пресет `system_prompt` ✅ | Пресет `system_prompt_append` ✅ |
 | **codehamr** | ❌ Нет — промпт зашит в бинарник (`go:embed`) | ❌ Нет | ❌ Нет | ❌ Нет |
+| **fx** | `fx ask --system <text>` ✅ (замена базового промпта; AGENTS.md/скиллы продолжают действовать) | ❌ Нет (append — только профили и ACP) | Профиль `prompt.md` + `"prompt": "replace"` ✅ | Профиль `prompt.md` + `"prompt": "append"` ✅ (но `--profile` не работает с `fx ask`) |
 
 #### Критерий 2. Промпт агента / Роль
 
@@ -113,6 +117,7 @@
 | **NanoClaw** | Multi-agent routing (agent groups) ⚠️ | ✅ Контейнерная изоляция |
 | **hax** | Пресеты-как-роли (`--preset`, `HAX_PRESET`) ⚠️ | ✅ Процессная (`hax -p` фоновые задачи) |
 | **codehamr** | ❌ Нет ролей/сабагентов («no sub-agents») | — |
+| **fx** | Agent profiles (tools/model/effort/mode/prompt) + нативные subagents ⚠️ (`--profile` интерактивен; headless-роль — `--system`) | ✅ Subagent-профили (строгий из двух режимов), 2 уровня вложенности |
 
 #### Критерий 3. Скиллы
 
@@ -138,6 +143,7 @@
 | **NanoClaw** | ⚠️ SKILL.md есть, но иной концепт (install workflows) | ❌ Нет CLI | ⚠️ DB-колонка `skills` per-group |
 | **hax** | ✅ `SKILL.md` из коробки | ⚠️ Нет `--skill`; `no_skills`/`--bare` (всё или ничего) | ❌ Все глобальны |
 | **codehamr** | ❌ Нет системы скиллов («no skill system») | — | — |
+| **fx** | ✅ SKILL.md (agentskills.io), ленивая загрузка | ✅ `/skills install/create/remove` + tool `install_skill`; per-run фильтра нет | ⚠️ Гейтинг через `tools` профиля (`skill`/`toolbox`) |
 
 #### Критерий 4. AGENTS.md (контекстные файлы)
 
@@ -163,6 +169,7 @@
 | **NanoClaw** | ❌ Нет автообнаружения | ⚠️ Генерируемый (read-only) | `instructions.prepend.md` | Нет |
 | **hax** | ✅ Глобальный + иерархия git-корень→cwd | — | `~/.config/hax/AGENTS.md` | ✅ `no_agents_md`/`--bare`/`--raw` |
 | **codehamr** | ❌ Правила проекта — в чат | — | — | — (нечего отключать) |
+| **fx** | ✅ CWD + walk-up + вложенные + `~/.fx/AGENTS.md` | ❌ Не читается (только как цель симлинка) | `AGENTS.md` (единственный формат) | ✅ `context: false` в `.fx.json` |
 
 #### Критерий 5. `.agents/skills/` автосканирование
 
@@ -188,6 +195,7 @@
 | **NanoClaw** | ⚠️ Только для Codex-provider | `.claude-shared/skills/`, `container/skills/` | Ручное копирование в группу |
 | **hax** | ✅ | `~/.config/hax/skills/` | Symlink |
 | **codehamr** | ❌ | — | ❌ Не поддерживается |
+| **fx** | ✅ `.agents/skills/` + `~/.agents/skills/` (проверено на этом репозитории) | `.fx/skills/`, `~/.fx/skills/`; симлинк внутрь workspace; `skill_symlink_authorities` | Symlink `.agents/skills -> docs/agents/skills` ✅ |
 
 #### Критерий 6. Запуск как сабагент (JSON-режим)
 
@@ -213,6 +221,7 @@
 | **NanoClaw** | ❌ Plain text / gateway | Нет | Host-sweep SLA | ❌ |
 | **hax** | ❌ Нет стрима; чистый stdout в `-p` | ✅ `--no-session` | `max_turns`, `bash.timeout`; внешний timeout | ❌ |
 | **codehamr** | ❌ Только интерактивный TUI (`-p`/JSON нет) | — Сессий нет вовсе, но headless нет | ⚠️ bash-таймаут задаёт модель (кап 3600s) | ❌ |
+| **fx** | ✅ `--json` (объект) + `--stream-events` (JSONL: turn/tool/result) | ✅ `--no-save` (caveat: без сабагентов) | ✅ `--timeout` (shell) + внешний | ✅ tool_start/tool_end + result; text deltas нет |
 
 #### Критерий 7. Токены и стоимость
 
@@ -238,6 +247,7 @@
 | **NanoClaw** | ⚠️ `.jsonl` transcripts на диске | ❌ Нет CLI | ❌ |
 | **hax** | ⚠️ Stats-строка stderr (внутренний учёт полный) | ⚠️ `$` по каталогу models.dev (`~` = оценка) | ❌ |
 | **codehamr** | ⚠️ Статус-бар TUI (`usage`/`PromptTokens`, живая оценка) | ❌ Нет `$`; только % бюджета HamrPass (`X-Budget-Remaining`) | ❌ |
+| **fx** | ✅ `usage` в `--json` (+ per-subagent, cache read/write) | ✅ `fx usage --json` (spend по периодам/моделям; не в объекте ответа) | ✅ Разбивка по моделям в `fx usage`/`/usage` |
 
 #### Критерий 8. Free tier / стоимость
 
@@ -263,6 +273,7 @@
 | **NanoClaw** | MIT | ✅ | ✅ OneCLI vault | ✅ Ollama (LM Studio через OpenCode) |
 | **hax** | MIT | ✅ | ✅ Ключи в env | ✅ llama.cpp first-class, Ollama, compatible |
 | **codehamr** | MIT | ✅ | ✅ Ключ в config.yaml (`${VAR}`-ссылки) | ✅ Ollama, vLLM, LM Studio first-class (Responses API) |
+| **fx** | Apache-2.0 | ✅ Бесплатный CLI, no telemetry | ✅ Ключи в env; `.key`-файлы профиля | ✅ Ollama/vLLM/LM Studio через custom connections (3 протокола, loopback без HTTPS) |
 
 #### Критерий 9. Провайдеры и модели
 
@@ -288,6 +299,7 @@
 | **NanoClaw** | 4 пути | Claude (default), OpenCode, Codex, Ollama | ❌ (через OpenCode) | ✅ Ollama |
 | **hax** | 10 + custom | OpenAI, Anthropic, Codex, OpenRouter, OpenCode Zen/Go, llama.cpp, Ollama | ✅ | ✅ llama.cpp/Ollama first-class |
 | **codehamr** | 1 протокол (OpenAI Responses API) | Ollama, vLLM, LM Studio, OpenAI, HamrPass | ⚠️ Через Responses-совместимый профиль | ✅ First-class |
+| **fx** | 4 built-in + custom connections | AI Gateway (каталог 273 моделей — проверено), Google, Codex, Grok | ⚠️ Через custom connection | ✅ Ollama/vLLM (loopback) |
 
 #### Критерий 10. Лицензия
 
@@ -313,8 +325,9 @@
 | **NanoClaw** | MIT | ✅ TypeScript/Node.js | ✅ Независимая база | ⚠️ Anthropic-centric + OneCLI |
 | **hax** | MIT | ✅ Нативный C | ✅ Независимая база | ❌ Нет (caveat: молодой проект до v1.0) |
 | **codehamr** | MIT | ✅ Go | ✅ Независимая база | ❌ Нет (caveat: молодой проект без semver; автообновление на старте, отключается env) |
+| **fx** | Apache-2.0 | ✅ Zig | ✅ | ❌ Нет (данные локальны, no telemetry; caveat: experimental 0.0.x, дефолт — Gateway Vercel) |
 
-### 2.2. Проприетарные агенты (4 из 24)
+### 2.2. Проприетарные агенты (4 из 25)
 
 | Агент | К1 Промпт | К2 Роль | К3 Скиллы | К4 AGENTS.md | К5 .agents/skills/ | К6 JSON-режим | К7 Токены | К8 Free tier | К9 Провайдеры | К10 Лицензия | Вердикт |
 |-------|-----------|---------|-----------|--------------|--------------------|---------------|-----------|--------------|---------------|-------------|---------|
@@ -447,15 +460,15 @@ qwen -p "$PROMPT" --output-format stream-json --yolo \
 
 | Паттерн | Агенты | Частота |
 |---------|--------|---------|
-| **Agent Skills standard** | omp, Pi, Qwen, Deep Agents, OpenCode, Goose, Crush, Hermes, Warp, Kilo, Codex, Gemini, OpenClaw, Zeroclaw, Codebuff, ZCode, NanoClaw, DeepSeek Harness, hax | 19/24 (79%) |
-| **AGENTS.md автосканирование** | omp, Pi, Qwen, Deep Agents, OpenCode, Hermes, Goose, Codex, Gemini, Kilo, Crush, Codebuff, ZCode, Nanocoder, DeepSeek Harness, hax | 16/24 (67%) |
-| **`.agents/skills/` автосканирование** | omp, Pi, Qwen, Deep Agents, OpenCode, Hermes, Goose, Gemini, Kilo, Crush, OpenClaw, Warp, Codebuff, DeepSeek Harness, hax | 15/24 (63%) |
-| **JSON/JSONL/RPC headless** | omp, Pi, Qwen, Deep Agents (ACP, не JSONL), Claude, OpenCode, Goose, Gemini, Kilo, Codex, Warp, Zeroclaw, Factory Droid, Nanocoder, DeepSeek Harness (SDK/ACP) | 15/24 (63%) |
-| **Ephemeral / no-session** | omp, Pi, Goose, Codex, Zeroclaw, hax | 6/23 (26%) |
-| **`--append-system-prompt`** | omp, Pi, Qwen, Claude | 4/22 (18%) |
-| **CLI-фильтрация/выбор скиллов** | omp, Pi, Deep Agents, Hermes, Warp | 5/22 (23%) |
-| **Стоимость в $ в CLI/JSON** | omp, Pi, Claude, OpenCode, Zeroclaw | 5/22 (23%) |
-| **Кастомные агенты / native subagents** | omp, Deep Agents, OpenCode, Kilo, Claude, Droid, Codebuff, Warp, Nanocoder, NanoClaw, DeepSeek Harness, hax | 12/24 (50%) |
+| **Agent Skills standard** | omp, Pi, Qwen, Deep Agents, OpenCode, Goose, Crush, Hermes, Warp, Kilo, Codex, Gemini, OpenClaw, Zeroclaw, Codebuff, ZCode, NanoClaw, DeepSeek Harness, hax, fx | 20/25 (80%) |
+| **AGENTS.md автосканирование** | omp, Pi, Qwen, Deep Agents, OpenCode, Hermes, Goose, Codex, Gemini, Kilo, Crush, Codebuff, ZCode, Nanocoder, DeepSeek Harness, hax, fx | 17/25 (68%) |
+| **`.agents/skills/` автосканирование** | omp, Pi, Qwen, Deep Agents, OpenCode, Hermes, Goose, Gemini, Kilo, Crush, OpenClaw, Warp, Codebuff, DeepSeek Harness, hax, fx | 16/25 (64%) |
+| **JSON/JSONL/RPC headless** | omp, Pi, Qwen, Deep Agents (ACP, не JSONL), Claude, OpenCode, Goose, Gemini, Kilo, Codex, Warp, Zeroclaw, Factory Droid, Nanocoder, DeepSeek Harness (SDK/ACP), fx (`--json`/`--stream-events`/ACP) | 16/25 (64%) |
+| **Ephemeral / no-session** | omp, Pi, Goose, Codex, Zeroclaw, hax, fx (`--no-save`) | 7/25 (28%) |
+| **`--append-system-prompt`** | omp, Pi, Qwen, Claude | 4/25 (16%) |
+| **CLI-фильтрация/выбор скиллов** | omp, Pi, Deep Agents, Hermes, Warp | 5/25 (20%) |
+| **Стоимость в $ в CLI/JSON** | omp, Pi, Claude, OpenCode, Zeroclaw, fx (только `fx usage --json`; в объекте ответа ask `$` нет) | 6/25 (24%) |
+| **Кастомные агенты / native subagents** | omp, Deep Agents, OpenCode, Kilo, Claude, Droid, Codebuff, Warp, Nanocoder, NanoClaw, DeepSeek Harness, hax, fx | 13/25 (52%) |
 
 ### 5.2. Пробелы — что не покрывается единым стандартом
 
@@ -470,11 +483,11 @@ qwen -p "$PROMPT" --output-format stream-json --yolo \
 ### 5.3. Экосистемные тренды
 
 1. **omp меняет baseline:** Pi больше не вершина по возможностям, а стабильное подмножество omp.
-2. **Agent Skills standard закрепился:** формат `SKILL.md` поддерживает 79% исследованных агентов.
-3. **AGENTS.md стал cross-agent стандартом:** 16 из 24 агентов явно поддерживают или совместимы через импортеры.
+2. **Agent Skills standard закрепился:** формат `SKILL.md` поддерживает 80% исследованных агентов.
+3. **AGENTS.md стал cross-agent стандартом:** 17 из 25 агентов явно поддерживают или совместимы через импортеры.
 4. **Native/Rust hot path:** omp и ряд новых агентов выносят поиск/парсинг/инструменты в нативный слой ради скорости.
 5. **Subagents становятся first-class:** omp (`task`), Deep Agents (`subagents`), Codebuff (`spawn_agents`), Warp (inter-agent messaging) показывают тренд к внутренней оркестрации.
-6. **ACP/RPC растут как интеграционные протоколы:** 10 из 24 агентов (42%) имеют ACP/RPC или близкий editor/host protocol surface: omp, Deep Agents (`dcode --acp`), Nanocoder (`--acp`), Factory Droid (JSON-RPC), Goose, Kilo, Hermes, OpenClaw, Zeroclaw, DeepSeek Harness (ACP-сервер + JSON-RPC SDK). При этом ACP/RPC не равен готовому JSONL-контракту `watch-subagent`: нужен host/client adapter.
+6. **ACP/RPC растут как интеграционные протоколы:** 11 из 25 агентов (44%) имеют ACP/RPC или близкий editor/host protocol surface: omp, Deep Agents (`dcode --acp`), Nanocoder (`--acp`), Factory Droid (JSON-RPC), Goose, Kilo, Hermes, OpenClaw, Zeroclaw, DeepSeek Harness (ACP-сервер + JSON-RPC SDK), fx (`fx acp`). При этом ACP/RPC не равен готовому JSONL-контракту `watch-subagent`: нужен host/client adapter.
 7. **Memory и hindsight:** omp добавляет project-scoped memory, что сближает CLI-agent с долгоживущим knowledge base (базой знаний).
 
 ### 5.4. Рекомендации по дальнейшему развитию
@@ -520,12 +533,13 @@ qwen -p "$PROMPT" --output-format stream-json --yolo \
 | 22 | DeepSeek Harness | [deepseek-harness-comparison.md](coding-agents/deepseek-harness-comparison.md) | ⚠️ Частично (7/10; SDK 9/10*) — дельта 2026-12-21 |
 | 23 | hax | [hax-comparison.md](coding-agents/hax-comparison.md) | ⚠️ Частично (6/10) |
 | 24 | codehamr | [codehamr-comparison.md](coding-agents/codehamr-comparison.md) | ❌ Не подходит (4/10) |
+| 25 | fx (Vercel Labs) | [fx-comparison.md](coding-agents/fx-comparison.md) | ✅ Подходит (8/10; SDK libfx 8/10*) |
 
 ---
 
 ## Приложение. Сводка по группам
 
-### Open Source (20 из 24)
+### Open Source (21 из 25)
 
 | Агент | Язык | Лицензия | Провайдеры | Score / вердикт |
 |-------|------|----------|------------|-----------------|
@@ -549,8 +563,9 @@ qwen -p "$PROMPT" --output-format stream-json --yolo \
 | OpenClaw | TypeScript/Node.js | MIT | 40+ | 4/10 |
 | NanoClaw | TypeScript/Node.js | MIT | 4 пути | 4/10 |
 | codehamr | Go | MIT | 1 протокол (OpenAI Responses API) | 4/10 |
+| fx (Vercel Labs) | Zig | Apache-2.0 | 4 built-in + Gateway + custom connections | 8/10 (#4) |
 
-### Проприетарные (4 из 24)
+### Проприетарные (4 из 25)
 
 | Агент | Язык | Провайдеры | Цена | Score |
 |-------|------|------------|------|-------|
