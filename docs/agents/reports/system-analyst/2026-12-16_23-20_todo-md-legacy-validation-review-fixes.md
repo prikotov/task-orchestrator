@@ -36,7 +36,7 @@
 
 В трех файлах, где front matter уже был каноничен и менялись только строки «История изменений», формулировка записи сужена: «(author/assignee и строки «История изменений»)» → «(строки «История изменений»)»:
 
-* `todo/TASK-research-afactory.todo.md:165`
+* `todo/done/TASK-research-afactory.todo.md:165`
 * `todo/EPIC-research-approaches-comparison.todo.md:154`
 * `todo/EPIC-research-orchestration-articles.todo.md:165`
 
