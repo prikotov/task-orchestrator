@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.1] - 2026-12-22
+
+[Сравнение v0.16.0...v0.16.1](https://github.com/prikotov/task-orchestrator/compare/v0.16.0...v0.16.1)
+
+Патч-релиз: сохранение `started_at` сессии динамической цепочки при перезаписи, правило о соавторах коммитов и обновление dev-зависимости `prikotov/git-workflow` до `v0.4.4`. Несовместимых изменений нет.
+
+### Fixed
+
+- DynamicLoop: `ChainSessionWriter` сохраняет `started_at` сессии при последующих записях состояния (#608); добавлен `ChainSessionWriterStartedAtTest`.
+
+### Docs
+
+- `AGENTS.md`: добавлена ссылка на правило о запрете инструментов в `Co-authored-by` (#604).
+
+### Changed
+
+- `prikotov/git-workflow` (dev-зависимость) обновлён с `v0.4.3` до `v0.4.4` (#604).
+
 ## [0.16.0] - 2026-12-19
 
 [Сравнение v0.15.1...v0.16.0](https://github.com/prikotov/task-orchestrator/compare/v0.15.1...v0.16.0)
