@@ -22,9 +22,17 @@ use TaskOrchestrator\Common\Module\DynamicLoop\Infrastructure\Exception\SessionN
  * прежней сессии (roundFiles, invocation, budget, resumedState) — жизненный
  * цикл экземпляра не зависит от порядка вызовов startSession()/resumeSession().
  * Инвариант закреплён ChainSessionWriterStateResetTest.
+ *
+ * sessionStartedAt выставляется только в паре с complexity — в startSession()
+ * и resumeSession(); поэтому complexity — маркер активной сессии, а само поле
+ * не может остаться null при активной сессии. Инвариант чистого старта
+ * распространяется и на время: после resume новая сессия (startSession())
+ * начинает со своим started_at и не наследует восстановленное значение.
  */
 final class ChainSessionWriter
 {
+    private const string TIMESTAMP_FORMAT = 'Y-m-d\TH:i:sP';
+
     private ?string $currentSessionDir = null;
     private string $chainName = '';
     private string $topic = '';
@@ -38,6 +46,8 @@ final class ChainSessionWriter
     private array $invocation = [];
     private ?DynamicLoopBudgetVo $budget = null;
     private ?int $complexity = null;
+    /** Время старта сессии для started_at (формат TIMESTAMP_FORMAT); null — активной сессии нет. */
+    private ?string $sessionStartedAt = null;
     private ?DynamicLoopSessionStateVo $resumedState = null;
 
     public function __construct(
@@ -57,6 +67,11 @@ final class ChainSessionWriter
      * прежней сессии не наследуются. Инвариант закреплён тестом:
      * удаление любого сброса ниже роняет ChainSessionWriterStateResetTest.
      *
+     * started_at в session.json фиксируется здесь один раз и сохраняется
+     * при всех последующих перезаписях файла (logInvocation(), setBudget(),
+     * updateSessionState(), completeSession(), interruptSession());
+     * updated_at продолжает обновляться при каждой записи.
+     *
      * @param list<string> $participants
      *
      * @throws InfrastructureExceptionInterface при отказе файловой операции
@@ -73,7 +88,9 @@ final class ChainSessionWriter
         $this->participants = $participants;
         $this->maxRounds = $maxRounds;
         $this->complexity = $complexity;
-        $dirName = (new DateTimeImmutable('now'))->format('Y-m-d_H-i-s');
+        $now = new DateTimeImmutable('now');
+        $this->sessionStartedAt = $now->format(self::TIMESTAMP_FORMAT);
+        $dirName = $now->format('Y-m-d_H-i-s');
         $sessionDir = sprintf('%s/%s/%s', $this->chainsSessionDir, $chainName, $dirName);
         $this->storage->createDirectory($sessionDir);
         $real = realpath($sessionDir);
@@ -160,7 +177,7 @@ final class ChainSessionWriter
     {
         $this->assertActiveSession();
         $this->writeSessionJson('completed', $totalSteps, $reason);
-        $now = (new DateTimeImmutable('now'))->format('Y-m-d\TH:i:sP');
+        $now = (new DateTimeImmutable('now'))->format(self::TIMESTAMP_FORMAT);
         $this->storage->writeFile($this->currentSessionDir . '/result.md', sprintf(
             "# %s: %s\n\n## Synthesis\n%s\n\n## Metrics\n- Total rounds: %d\n- Total time: %.1fs\n- Total tokens: %d / %d\n- Total cost: \$%.4f\n- Completed at: %s\n",
             ucfirst($this->chainName), $this->topic, $synthesis ?? '(no synthesis)',
@@ -194,7 +211,7 @@ final class ChainSessionWriter
             return;
         }
         $this->writeSessionJson('interrupted', 0, $reason);
-        $now = (new DateTimeImmutable('now'))->format('Y-m-d\TH:i:sP');
+        $now = (new DateTimeImmutable('now'))->format(self::TIMESTAMP_FORMAT);
         $budgetInfo = ($reason === 'budget_exceeded' && $this->budget !== null) ? sprintf(
             "\n- Budget limit: %s\n- Max cost per step: %s%s",
             $this->budgetFormatter->formatBudgetValue($this->budget->getMaxCostTotal()),
@@ -228,6 +245,13 @@ final class ChainSessionWriter
      * Обязательные system/user/role приводятся к объявленной форме string:
      * не-строка (включая null) эквивалентна отсутствию ключа — fallback ''.
      *
+     * started_at восстанавливается из session.json: последующие перезаписи
+     * файла сохраняют исходное время старта. Валидным считается значение —
+     * непустая строка, разбираемая в формате TIMESTAMP_FORMAT; иное (ключ
+     * отсутствует, значение не строкового типа, пустая или неразбираемая
+     * строка) даёт документированный fallback — текущее время; resume при
+     * этом не падает.
+     *
      * @throws InfrastructureExceptionInterface если каталог не найден,
      *         session.json повреждён или отказала файловая операция
      */
@@ -246,6 +270,12 @@ final class ChainSessionWriter
         $this->facilitator = $data['facilitator'] ?? '';
         $this->participants = array_values($data['participants'] ?? []);
         $this->maxRounds = $data['max_rounds'] ?? 0;
+        $startedAt = $data['started_at'] ?? null;
+        $this->sessionStartedAt = is_string($startedAt)
+            && $startedAt !== ''
+            && DateTimeImmutable::createFromFormat(self::TIMESTAMP_FORMAT, $startedAt) !== false
+            ? $startedAt
+            : (new DateTimeImmutable('now'))->format(self::TIMESTAMP_FORMAT);
         $this->roundFiles = $this->parseRoundFiles($data['rounds'] ?? []);
         /** @var array<string, mixed> $invocation invocation пишется только из buildInvocation() — ключи строковые */
         $invocation = is_array($data['invocation'] ?? null) ? $data['invocation'] : [];
@@ -432,14 +462,25 @@ final class ChainSessionWriter
      * при расширении формы правятся и белый список здесь, и разбор
      * в parseRoundFiles() — телевой roundtrip сторожит
      * ChainSessionWriterRoundTripAllFieldsTest.
+     *
+     * started_at берётся из состояния экземпляра (фиксируется startSession(),
+     * восстанавливается resumeSession()) и потому не меняется при перезаписях;
+     * updated_at — время текущей записи.
+     *
+     * Гейт активной сессии — complexity: маркер выставляется в паре с
+     * sessionStartedAt (инвариант класса, см. class docblock). Проверка
+     * sessionStartedAt ниже защищает этот инвариант при будущих правках и
+     * сужает тип до строки — иначе started_at мог бы записаться как null.
      */
     private function writeSessionJson(string $status, int $completedSteps, string $reason = ''): void
     {
         if ($this->complexity === null) {
             throw new NoActiveSessionException();
         }
+        /** Защита инварианта пары (см. docblock выше). */
+        $startedAt = $this->sessionStartedAt ?? throw new NoActiveSessionException();
 
-        $now = (new DateTimeImmutable('now'))->format('Y-m-d\TH:i:sP');
+        $now = (new DateTimeImmutable('now'))->format(self::TIMESTAMP_FORMAT);
         $rounds = [];
         foreach ($this->roundFiles as $step => $files) {
             $entry = [
@@ -478,7 +519,7 @@ final class ChainSessionWriter
             'rounds' => $rounds, 'invocation' => $this->invocation,
             'budget' => $this->budget !== null ? $this->budgetFormatter->buildBudgetData($this->budget) : null,
             'status' => $status, 'completion_reason' => $reason !== '' ? $reason : null,
-            'started_at' => $now, 'updated_at' => $now,
+            'started_at' => $startedAt, 'updated_at' => $now,
         ];
         $this->storage->writeFile(
             $this->currentSessionDir . '/session.json',
