@@ -3,7 +3,7 @@ type: chore
 created: 2026-12-22 12:04:06 UTC (1797941046)
 due: 
 started: 2026-12-22 12:04:41 UTC (1797941081)
-completed: 
+completed: 2026-12-22 12:11:20 UTC (1797941480)
 cancelled: 
 value: V2
 complexity: C2
@@ -19,8 +19,8 @@ reviewer:
 approver: 
 informed: []
 branch: release/0.16.1
-pr: 
-status: in_progress
+pr: https://github.com/prikotov/task-orchestrator/pull/609
+status: done
 ---
 
 # TASK-release-v0-16-1-preparation: Подготовить релиз v0.16.1
@@ -52,11 +52,11 @@ status: in_progress
 
 ## 3. Требования, MoSCoW (Requirements)
 ### 🔴 Обязательно (Must Have)
-- [ ] Версия `0.16.1` (`patch`): в `v0.16.0..HEAD` только `fix` (#608) и `docs`/`chore` (#604).
-- [ ] `CHANGELOG.md`: секция `[0.16.1] - 2026-12-22` с compare-ссылкой `v0.16.0...v0.16.1`, короткой summary-строкой и явным указанием отсутствия несовместимых изменений.
-- [ ] `docs/releases/v0.16.1/release-plan.md` по шаблону `docs/git-workflow/templates/release-plan.template.md`.
-- [ ] Предрелизные проверки зелёные: `composer validate --strict`, `vendor/bin/phpunit`, `vendor/bin/psalm`, `vendor/bin/deptrac`, `make phar-smoke PHAR_EXPECTED_VERSION=dev`, `make phar-e2e`.
-- [ ] PR `release/0.16.1` → `main` создан от имени `prikotov-agent[bot]` с меткой `pi`, задача переведена в `done` до апрува.
+- [x] Версия `0.16.1` (`patch`): в `v0.16.0..HEAD` только `fix` (#608) и `docs`/`chore` (#604).
+- [x] `CHANGELOG.md`: секция `[0.16.1] - 2026-12-22` с compare-ссылкой `v0.16.0...v0.16.1`, короткой summary-строкой и явным указанием отсутствия несовместимых изменений.
+- [x] `docs/releases/v0.16.1/release-plan.md` по шаблону `docs/git-workflow/templates/release-plan.template.md`.
+- [x] Предрелизные проверки зелёные: `composer validate --strict`, `vendor/bin/phpunit`, `vendor/bin/psalm`, `vendor/bin/deptrac`, `make phar-smoke PHAR_EXPECTED_VERSION=dev`, `make phar-e2e`.
+- [x] PR `release/0.16.1` → `main` создан от имени `prikotov-agent[bot]` с меткой `pi`, задача переведена в `done` до апрува.
 ### ⚫ Won't Have (Не будем делать)
 - Изменение кода в `src/`/`tests/`, слияние PR и публикация тега в рамках подготовки, правка опубликованных тегов.
 
@@ -68,10 +68,10 @@ status: in_progress
 5. [ ] Создать PR `release/0.16.1` → `main` и перевести задачу в `done`.
 
 ## 5. Критерии приёмки (Definition of Done)
-- [ ] `CHANGELOG.md` содержит секцию `[0.16.1] - 2026-12-22` с составом `fix`/`docs`/`chore` диапазона `v0.16.0..HEAD`.
-- [ ] `docs/releases/v0.16.1/release-plan.md` содержит метаданные, состав, риски, порядок публикации, проверки до/после, действия при проблеме.
-- [ ] Предрелизные проверки зелёные (composer validate --strict, phpunit, psalm, deptrac, phar-smoke, phar-e2e).
-- [ ] PR `release/0.16.1` → `main` создан и ждёт апрува владельца.
+- [x] `CHANGELOG.md` содержит секцию `[0.16.1] - 2026-12-22` с составом `fix`/`docs`/`chore` диапазона `v0.16.0..HEAD`.
+- [x] `docs/releases/v0.16.1/release-plan.md` содержит метаданные, состав, риски, порядок публикации, проверки до/после, действия при проблеме.
+- [x] Предрелизные проверки зелёные (composer validate --strict, phpunit, psalm, deptrac, phar-smoke, phar-e2e).
+- [x] PR `release/0.16.1` → `main` создан и ждёт апрува владельца: https://github.com/prikotov/task-orchestrator/pull/609.
 
 ## 6. Самопроверка (Verification)
 ```bash
@@ -91,9 +91,9 @@ php vendor/bin/todo-md validate
 - `make phar-e2e` требует Box — Box доступен.
 
 ## 8. Источники (Sources)
-- [ ] [RELEASE-POLICY.md](../docs/releases/RELEASE-POLICY.md)
-- [ ] [release.md](../docs/git-workflow/release.md)
-- [ ] Образцы прошлых релизов: [release-plan.md v0.16.0](../docs/releases/v0.16.0/release-plan.md), задача `todo/done/TASK-release-v0-16-0-preparation.todo.md`
+- [x] [RELEASE-POLICY.md](../../docs/releases/RELEASE-POLICY.md)
+- [x] [release.md](../../docs/git-workflow/release.md)
+- [x] Образцы прошлых релизов: [release-plan.md v0.16.0](../../docs/releases/v0.16.0/release-plan.md), задача `todo/done/TASK-release-v0-16-0-preparation.todo.md`
 
 ## 9. Комментарии (Comments)
 
